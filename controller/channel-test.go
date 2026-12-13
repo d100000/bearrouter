@@ -219,6 +219,8 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 		requestPath = strings.Replace(requestPath, ":generateContent", ":streamGenerateContent", 1)
 	}
 	c.Request = httptest.NewRequestWithContext(ctx, http.MethodPost, requestPath, nil)
+	// Internal probes have no client. Do not log httptest's placeholder address.
+	c.Request.RemoteAddr = ""
 
 	cache, err := model.GetUserCache(testUserID)
 	if err != nil {

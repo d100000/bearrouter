@@ -58,6 +58,7 @@ const profile: UserProfile = {
   setting: JSON.stringify({
     notify_type: 'email',
     quota_warning_threshold: 500000,
+    record_ip_log: false,
   }),
 }
 
@@ -182,9 +183,7 @@ describe('security page migration', () => {
     expect(
       await within(verification).findByText('Two-Factor Authentication')
     ).toBeVisible()
-    expect(
-      within(verification).getByRole('switch', { name: 'Record IP Address' })
-    ).toBeVisible()
+    expect(within(verification).getByText('Record IP Address')).toBeVisible()
     expect(verification).toHaveClass('xl:sticky', 'xl:top-0')
     expect(verification.parentElement).toHaveClass(
       'grid',
@@ -196,8 +195,8 @@ describe('security page migration', () => {
       await within(access).findByText('No active login sessions')
     ).toBeVisible()
     expect(
-      screen.getByRole('switch', { name: 'Record IP Address' })
-    ).toBeVisible()
+      screen.queryByRole('switch', { name: 'Record IP Address' })
+    ).not.toBeInTheDocument()
     expect(
       within(screen.getByRole('region', { name: 'Account Actions' })).getByRole(
         'button',

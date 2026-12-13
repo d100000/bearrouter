@@ -40,6 +40,7 @@ const log = usageLogSchema.parse({
   content: '',
   model_name: longName,
   username: 'production-admin',
+  ip: '2001:db8:1111:2222:3333:4444:5555:6666',
   channel: 372,
   channel_name: longName,
   token_name: 'backend-production-token',
@@ -229,11 +230,32 @@ it.each([false, true])(
   }
 )
 
+it('shows the full request IPv6 address when tapping the mobile IP field', async () => {
+  const user = userEvent.setup()
+  renderLogs({ admin: false })
+  await user.click(screen.getByRole('button', { name: `IP: ${log.ip}` }))
+  const dialog = await screen.findByRole('dialog', { name: 'IP' })
+  expect(within(dialog).getByText(log.ip)).toBeVisible()
+})
+
+it('omits the mobile IP field for historical requests and top-up callbacks', () => {
+  renderLogs({
+    logs: [
+      { ...log, ip: '' },
+      { ...log, id: 2, type: 1 },
+    ],
+  })
+  expect(screen.queryByText('IP')).not.toBeInTheDocument()
+  expect(screen.queryByText(log.ip)).not.toBeInTheDocument()
+})
+
 it('hides sensitive names and disables full-text inspection when privacy is enabled', async () => {
   const user = userEvent.setup()
   renderLogs()
   await user.click(screen.getByRole('button', { name: 'Hide sensitive data' }))
   expect(screen.queryByText('production-admin')).not.toBeInTheDocument()
+  expect(screen.queryByText(log.ip)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^IP:/ })).not.toBeInTheDocument()
   expect(
     screen.queryByRole('button', { name: /Channel:/ })
   ).not.toBeInTheDocument()

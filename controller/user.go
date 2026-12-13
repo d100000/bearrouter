@@ -23,6 +23,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/sjson"
 	"gorm.io/gorm"
 )
 
@@ -493,6 +494,12 @@ func GetSelf(c *gin.Context) {
 // administrator-only remarks.
 func buildSelfUserData(user *model.User) map[string]any {
 	userSetting := user.GetSetting()
+	// Older clients read this flag from the serialized settings. Keep other
+	// keys intact even when the stored settings predate mandatory IP logging.
+	setting, err := sjson.SetRaw(user.Setting, "record_ip_log", "true")
+	if err != nil {
+		setting = `{"record_ip_log":true}`
+	}
 	permissions := calculateUserPermissions(user.Role)
 	permissions["admin_permissions"] = authz.Capabilities(user.Id, user.Role)
 	return map[string]any{
@@ -521,7 +528,7 @@ func buildSelfUserData(user *model.User) map[string]any {
 		"aff_history_quota":    user.AffHistoryQuota,
 		"inviter_id":           user.InviterId,
 		"linux_do_id":          user.LinuxDOId,
-		"setting":              user.Setting,
+		"setting":              setting,
 		"stripe_customer":      user.StripeCustomer,
 		"sidebar_modules":      userSetting.SidebarModules, // 正确提取sidebar_modules字段
 		"permissions":          permissions,
@@ -1390,7 +1397,6 @@ type UpdateUserSettingRequest struct {
 	UpstreamModelUpdateNotifyEnabled *bool   `json:"upstream_model_update_notify_enabled,omitempty"`
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
-	RecordIpLog                      bool    `json:"record_ip_log"`
 }
 
 func UpdateUserSetting(c *gin.Context) {
@@ -1486,7 +1492,7 @@ func UpdateUserSetting(c *gin.Context) {
 	settings.NotifyType = req.QuotaWarningType
 	settings.QuotaWarningThreshold = req.QuotaWarningThreshold
 	settings.AcceptUnsetRatioModel = req.AcceptUnsetModelRatioModel
-	settings.RecordIpLog = req.RecordIpLog
+	settings.RecordIpLog = true
 	if req.QuotaWarningEnabled != nil {
 		settings.QuotaWarningEnabled = req.QuotaWarningEnabled
 	}

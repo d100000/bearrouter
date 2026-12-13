@@ -643,6 +643,21 @@ func TestManageUserQuotaCacheUsesCommittedIntegerDifference(t *testing.T) {
 	}
 }
 
+func TestSelfReportsMandatoryRequestIPLogging(t *testing.T) {
+	for _, stored := range []string{"", `{"record_ip_log":false,"language":"zhCN","extra":"kept"}`} {
+		user := &model.User{Setting: stored, Role: common.RoleCommonUser}
+		data := buildSelfUserData(user)
+		var settings map[string]any
+		require.NoError(t, common.UnmarshalJsonStr(data["setting"].(string), &settings))
+		assert.Equal(t, true, settings["record_ip_log"])
+		if stored != "" {
+			assert.Equal(t, "zhCN", settings["language"])
+			assert.Equal(t, "kept", settings["extra"])
+		}
+		assert.Equal(t, stored, user.Setting)
+	}
+}
+
 // Saving notification settings starts from what the user stored: fields the
 // form does not manage stay, and switches an older client leaves out keep
 // their stored values. Only administrators change the channel and upstream
@@ -662,9 +677,10 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 	}
 	kept := func(setting dto.UserSetting) dto.UserSetting {
 		setting.Language, setting.SidebarModules, setting.BillingPreference = stored.Language, stored.SidebarModules, stored.BillingPreference
+		setting.RecordIpLog = true
 		return setting
 	}
-	switchesChanged := `{"notify_type":"email","quota_warning_threshold":0,"quota_warning_enabled":true,"channel_notify_enabled":false,"upstream_model_update_notify_enabled":false}`
+	switchesChanged := `{"notify_type":"email","quota_warning_threshold":0,"quota_warning_enabled":true,"channel_notify_enabled":false,"upstream_model_update_notify_enabled":false,"record_ip_log":false}`
 	for _, tc := range []struct {
 		name        string
 		role        int
@@ -680,7 +696,7 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 			want: kept(dto.UserSetting{
 				NotifyType: dto.NotifyTypeWebhook, WebhookUrl: "https://example.com/hook", WebhookSecret: "hook-secret",
 				QuotaWarningThreshold: 2000, QuotaWarningEnabled: &off, ChannelNotifyEnabled: &on, UpstreamModelUpdateNotifyEnabled: true,
-				AcceptUnsetRatioModel: true, RecordIpLog: true,
+				AcceptUnsetRatioModel: true,
 			}),
 		},
 		{

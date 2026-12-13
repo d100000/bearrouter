@@ -21,6 +21,7 @@ import { GitBranch, Sparkles, KeyRound } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { TruncatedCell } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -684,6 +685,24 @@ export function useCommonLogsColumns(
       size: 160,
     })
     columns.push(
+      {
+        accessorKey: 'ip',
+        header: t('IP'),
+        size: 144,
+        cell: function RequestIpCell({ row }) {
+          const { sensitiveVisible } = useUsageLogsContext()
+          const log = row.original
+          if (!isTimingLogType(log.type)) return null
+          if (!log.ip) return '—'
+          if (!sensitiveVisible) return '••••'
+
+          return (
+            <TruncatedCell className='max-w-40 font-mono' tabIndex={0}>
+              {log.ip}
+            </TruncatedCell>
+          )
+        },
+      },
       {
         accessorKey: 'model_name',
         header: t('Model'),

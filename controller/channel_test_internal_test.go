@@ -846,6 +846,9 @@ func TestFundingTextProbeAndSeparateLogDatabase(t *testing.T) {
 			var logs []model.Log
 			require.NoError(t, logDB.Find(&logs).Error)
 			require.Len(t, logs, 2)
+			for _, log := range logs {
+				assert.Empty(t, log.Ip, "an internal probe has no client IP")
+			}
 			assert.Contains(t, logs[0].Other, `"test_purpose":"channel_funding_recovery"`)
 			assert.Contains(t, logs[0].Other, snapshot.BindingID)
 			assert.NotContains(t, logs[0].Other, "funding-disabled-key")

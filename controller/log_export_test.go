@@ -81,6 +81,45 @@ func useLogExportDatabases(t *testing.T, mainDB *gorm.DB, logDB *gorm.DB, mainTy
 	})
 }
 
+func verifyRequestLogIP(t *testing.T) {
+	t.Helper()
+	previousLogs, previousExport := common.LogConsumeEnabled, common.DataExportEnabled
+	common.LogConsumeEnabled, common.DataExportEnabled = true, false
+	t.Cleanup(func() { common.LogConsumeEnabled, common.DataExportEnabled = previousLogs, previousExport })
+	require.NoError(t, model.DB.AutoMigrate(&model.User{}))
+	for _, tc := range []struct {
+		user                    model.User
+		remote, forwarded, want string
+	}{
+		{model.User{Id: 11, Username: "new-user", AffCode: "ip-new"}, "203.0.113.7:8000", "198.51.100.8", "203.0.113.7"},
+		{model.User{Id: 12, Username: "legacy-user", AffCode: "ip-old", Setting: `{"record_ip_log":false}`}, "127.0.0.1:8000", "2001:db8::42", "2001:db8::42"},
+	} {
+		require.NoError(t, model.DB.Create(&tc.user).Error)
+		c, engine := gin.CreateTestContext(httptest.NewRecorder())
+		require.NoError(t, engine.SetTrustedProxies([]string{"127.0.0.1"}))
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+		c.Request.RemoteAddr = tc.remote
+		c.Request.Header.Set("X-Forwarded-For", tc.forwarded)
+		c.Set("username", tc.user.Username)
+		model.RecordConsumeLog(c, tc.user.Id, model.RecordConsumeLogParams{Other: model.NewLogOther()})
+		model.RecordErrorLog(c, tc.user.Id, 0, "", "", "upstream error", 0, 0, false, "", model.NewLogOther())
+
+		list := callLogHandler(t, GetUserLogs, tc.user.Id, common.RoleCommonUser, "")[0]
+		require.Equal(t, true, list["success"])
+		items := list["data"].(map[string]any)["items"].([]any)
+		require.Len(t, items, 2)
+		for _, item := range items {
+			assert.Equal(t, tc.want, item.(map[string]any)["ip"])
+		}
+		assert.ElementsMatch(t, []any{float64(model.LogTypeConsume), float64(model.LogTypeError)},
+			[]any{items[0].(map[string]any)["type"], items[1].(map[string]any)["type"]})
+		export := callLogHandler(t, ExportAllLogs, 3, common.RoleAdminUser, "username="+tc.user.Username)
+		require.Len(t, export, 3)
+		assert.Equal(t, tc.want, export[0]["ip"])
+		assert.Equal(t, tc.want, export[1]["ip"])
+	}
+}
+
 func TestLogExportDatabaseMatrix(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	previousMaster := common.IsMasterNode
@@ -121,6 +160,13 @@ func TestLogExportDatabaseMatrix(t *testing.T) {
 			var version string
 			require.NoError(t, model.LOG_DB.Raw(versionSQL).Scan(&version).Error)
 			t.Logf("log database: %s %s", tc.kind, version)
+			t.Run("request IP", func(t *testing.T) {
+				if tc.kind != "clickhouse" {
+					primary, _ := newAuditTestDatabase(t, tc.kind, dsn)
+					useLogExportDatabases(t, primary, model.LOG_DB, mainType, tc.typ)
+				}
+				verifyRequestLogIP(t)
+			})
 			now := time.Now().Unix()
 			seedExportLogs(t, mainDB, model.LOG_DB, now)
 			query := fmt.Sprintf("start_timestamp=%d&end_timestamp=%d", now-2*24*3600, now+3600)
