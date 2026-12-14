@@ -35,6 +35,7 @@ import { StrictMode, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { serverTraffic } from '@/features/traffic/__tests__/fixture'
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
@@ -154,7 +155,10 @@ beforeEach(() => {
       },
     ],
   }
-  vi.spyOn(api, 'get').mockImplementation(async (_url, config) => {
+  vi.spyOn(api, 'get').mockImplementation(async (url, config) => {
+    if (url === '/api/performance/traffic') {
+      return { data: { success: true, data: serverTraffic } }
+    }
     const params = config?.params as
       | { group?: string; model?: string; stream?: boolean }
       | undefined
@@ -266,7 +270,11 @@ describe('routing dashboard interactions', () => {
   test('StrictMode remount loads a fresh snapshot instead of reusing the cancelled first request', async () => {
     vi.mocked(api.get).mockRestore()
     const transport = vi.fn<AxiosAdapter>(async (config) => ({
-      data: { success: true, data: snapshot },
+      data: {
+        success: true,
+        data:
+          config.url === '/api/performance/traffic' ? serverTraffic : snapshot,
+      },
       status: 200,
       statusText: 'OK',
       headers: {},
@@ -444,7 +452,10 @@ describe('routing dashboard interactions', () => {
     render(<Scheduling />, { wrapper: Wrapper })
     await screen.findByText('model-a')
     await waitFor(() => expect(client.isFetching()).toBe(0))
-    expect(api.get).toHaveBeenCalledTimes(1)
+    expect(
+      vi.mocked(api.get).mock.calls.filter(([url]) => url === '/api/scheduling')
+    ).toHaveLength(1)
+    expect(screen.getByText('84.5 GB')).toBeVisible()
     snapshot.model = 'model-b'
     snapshot.channels = channels
     await act(async () => {
@@ -793,6 +804,7 @@ describe('routing dashboard interactions', () => {
     })
     render(<Scheduling />, { wrapper: Wrapper })
     await screen.findByText('Native routing')
+    expect(screen.queryByText('Server traffic')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Routing configuration' })
     ).not.toBeInTheDocument()
@@ -813,7 +825,16 @@ describe('routing dashboard interactions', () => {
 
   test('a failed dashboard request offers retry and an empty result explains how to start', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.get).mockRejectedValueOnce(new Error('Service unavailable'))
+    const get = vi.mocked(api.get).getMockImplementation()
+    if (!get) throw new Error('Missing scheduling API fixture')
+    let unavailable = true
+    vi.mocked(api.get).mockImplementation((url, config) => {
+      if (unavailable && url === '/api/scheduling') {
+        unavailable = false
+        return Promise.reject(new Error('Service unavailable'))
+      }
+      return get(url, config)
+    })
     snapshot.groups = []
     snapshot.models = []
     snapshot.model = ''
@@ -828,6 +849,7 @@ describe('routing dashboard interactions', () => {
     expect(
       await screen.findByText('No channel routes configured')
     ).toBeVisible()
+    expect(screen.getByText('84.5 GB')).toBeVisible()
     expect(
       screen.getByRole('button', { name: 'Routing configuration' })
     ).toBeDisabled()

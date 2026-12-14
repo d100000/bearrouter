@@ -104,6 +104,11 @@ channel.upstream_update_more_omitted: " ({{.Count}} more omitted)"
 distributor.channel_outside_schedule: "This channel is outside its availability schedule"
 distributor.supplier_unavailable: "This upstream supplier is temporarily unavailable"
 
+# Server traffic alerts
+traffic.warning_subject: "Server traffic warning"
+traffic.limit_subject: "Monthly traffic limit reached"
+traffic.notice_content: "Node {{.Node}} has used {{.Used}} GB of {{.Limit}} GB. Next reset at {{.Reset}}. Routing is unchanged."
+
 # Upstream channel funding notifications
 funding.notice_subject: "Channel {{.Name}} (#{{.Id}}): funding alert, {{.Count}} affected keys"
 funding.recovery_subject: "Channel {{.Name}} (#{{.Id}}): funding recovered, {{.Count}} keys"

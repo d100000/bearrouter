@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -120,7 +121,7 @@ func TestChannelNoticesFollowEachAdministratorsSwitch(t *testing.T) {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
-	require.NoError(t, database.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.User{}))
+	require.NoError(t, database.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.User{}, &model.SystemTask{}))
 	require.NoError(t, model.AutoMigrateUpstreamCredentialSchema(database))
 	require.NoError(t, model.AutoMigrateChannelLimitSchema(database))
 	model.DB = database
@@ -169,8 +170,15 @@ func TestChannelNoticesFollowEachAdministratorsSwitch(t *testing.T) {
 	}
 	channel := &model.Channel{Name: "notice-review", Key: "fixture-key", Type: 1, Status: common.ChannelStatusEnabled, Group: "default", Models: "test-model"}
 	require.NoError(t, channel.Insert())
+	before := storedSyncTopics(t)[model.SyncTopicChannels]
 
 	DisableChannel(types.ChannelError{ChannelId: channel.Id, ChannelName: channel.Name, AutoBan: true}, "upstream failed")
+	// The automatic disable queues a delayed sync. Let it commit before the
+	// synchronous enable and before cleanup swaps the shared test database.
+	require.Eventually(t, func() bool {
+		revisions, err := model.GetLatestSyncRevisions()
+		return err == nil && revisions[model.SyncTopicChannels] > before
+	}, 5*time.Second, 25*time.Millisecond)
 	EnableChannel(channel.Id, "", channel.Name)
 	NotifyChannelWatchers(dto.NotifyTypeChannelTest, func(lang string) (string, string) {
 		return i18n.Translate(lang, i18n.MsgChannelTestCompletedSubject), i18n.Translate(lang, i18n.MsgChannelTestCompletedContent)

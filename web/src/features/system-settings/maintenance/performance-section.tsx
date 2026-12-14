@@ -50,6 +50,7 @@ import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { ServerTraffic } from '@/features/traffic'
 import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -539,6 +540,8 @@ export function PerformanceSection(props: Props) {
           </div>
         </SettingsForm>
       </Form>
+
+      <ServerTraffic />
 
       <Separator />
 

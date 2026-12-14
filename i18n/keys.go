@@ -131,6 +131,12 @@ const (
 )
 
 const (
+	MsgTrafficWarningSubject = "traffic.warning_subject"
+	MsgTrafficLimitSubject   = "traffic.limit_subject"
+	MsgTrafficNoticeContent  = "traffic.notice_content"
+)
+
+const (
 	MsgFundingNoticeSubject       = "funding.notice_subject"
 	MsgFundingRecoverySubject     = "funding.recovery_subject"
 	MsgFundingNoticeEntry         = "funding.notice_entry"

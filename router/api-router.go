@@ -269,6 +269,8 @@ func SetApiRouter(router *gin.Engine) {
 			performanceRoute.GET("/stats", controller.GetPerformanceStats)
 			performanceRoute.GET("/resources", controller.GetSystemResources)
 			performanceRoute.GET("/resources/history", controller.GetSystemResourceHistory)
+			performanceRoute.GET("/traffic", middleware.DisableCache(), controller.GetSystemTraffic)
+			performanceRoute.PUT("/traffic", middleware.DisableCache(), controller.UpdateSystemTraffic)
 			performanceRoute.DELETE("/disk_cache", controller.ClearDiskCache)
 			performanceRoute.POST("/reset_stats", controller.ResetPerformanceStats)
 			performanceRoute.POST("/gc", controller.ForceGC)

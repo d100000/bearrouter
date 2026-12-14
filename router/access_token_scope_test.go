@@ -165,14 +165,19 @@ func TestErrorAnalysisRoutesRequireDashboardSession(t *testing.T) {
 	}
 }
 
-func TestSystemResourceRoutesRequireOpsRead(t *testing.T) {
+func TestSystemResourceRoutesRequireOpsScope(t *testing.T) {
 	engine := newAccessTokenScopeTestEngine(t)
-	for _, path := range []string{"/api/performance/resources", "/api/performance/resources/history"} {
-		rule, exists := middleware.AccessTokenRouteRule("GET " + path)
+	for _, tc := range []struct{ method, path, scope string }{
+		{http.MethodGet, "/api/performance/resources", "ops:read"},
+		{http.MethodGet, "/api/performance/resources/history", "ops:read"},
+		{http.MethodGet, "/api/performance/traffic", "ops:read"},
+		{http.MethodPut, "/api/performance/traffic", "ops:write"},
+	} {
+		rule, exists := middleware.AccessTokenRouteRule(tc.method + " " + tc.path)
 		require.True(t, exists)
-		assert.Equal(t, "ops:read", rule.Scope())
+		assert.Equal(t, tc.scope, rule.Scope())
 		recorder := httptest.NewRecorder()
-		engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		engine.ServeHTTP(recorder, httptest.NewRequest(tc.method, tc.path, nil))
 		assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 	}
 }

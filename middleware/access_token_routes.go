@@ -205,6 +205,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/performance/stats":                   accessTokenScopeRule("ops:read"),
 	"GET /api/performance/resources":               accessTokenScopeRule("ops:read"),
 	"GET /api/performance/resources/history":       accessTokenScopeRule("ops:read"),
+	"GET /api/performance/traffic":                 accessTokenScopeRule("ops:read"),
+	"PUT /api/performance/traffic":                 accessTokenScopeRule("ops:write"),
 	"DELETE /api/performance/disk_cache":           accessTokenScopeRule("ops:write"),
 	"POST /api/performance/reset_stats":            accessTokenScopeRule("ops:write"),
 	"POST /api/performance/gc":                     accessTokenScopeRule("ops:write"),

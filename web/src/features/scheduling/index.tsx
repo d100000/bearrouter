@@ -35,6 +35,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ServerTraffic } from '@/features/traffic'
 import { toIntlLocale } from '@/i18n/languages'
 import {
   ADMIN_PERMISSION_ACTIONS,
@@ -173,6 +174,7 @@ export function Scheduling() {
               'Monitor channel health and route each model request with live performance and capacity signals.'
             )}
           </p>
+          <ServerTraffic />
           {!canRead && (
             <ErrorState
               title={t('Access Forbidden')}

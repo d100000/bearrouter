@@ -105,6 +105,11 @@ channel.upstream_update_more_omitted: "（其余 {{.Count}} 个已省略）"
 distributor.channel_outside_schedule: "渠道当前不在有效时间内"
 distributor.supplier_unavailable: "上游供应商暂时不可用"
 
+# Server traffic alerts
+traffic.warning_subject: "服务器流量预警"
+traffic.limit_subject: "服务器流量已达到月度限额"
+traffic.notice_content: "节点 {{.Node}} 本周期已用 {{.Used}} GB，月度限额为 {{.Limit}} GB。下次重置时间为 {{.Reset}}。调度策略保持不变。"
+
 # Upstream channel funding notifications
 funding.notice_subject: "渠道 {{.Name}}（#{{.Id}}）欠费提醒：影响 {{.Count}} 个 Key"
 funding.recovery_subject: "渠道 {{.Name}}（#{{.Id}}）资金状态恢复：{{.Count}} 个 Key"

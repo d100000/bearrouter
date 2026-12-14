@@ -136,7 +136,7 @@ func RunChannelFundingNotifications(ctx context.Context) error {
 			return nil
 		}
 		deliveryStatus, detail := "sent", ""
-		if !fundingNotificationDestination(user.Email, userSetting) {
+		if !hasNotificationDestination(user.Email, userSetting) {
 			deliveryStatus, detail = "missing_address", "Notification destination is not configured"
 		} else {
 			title, content := renderFundingNotification(channel, rows, group[0].Kind, userSetting.Language)
@@ -157,20 +157,6 @@ func RunChannelFundingNotifications(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-func fundingNotificationDestination(email string, setting dto.UserSetting) bool {
-	switch setting.NotifyType {
-	case "", dto.NotifyTypeEmail:
-		return strings.TrimSpace(setting.NotificationEmail) != "" || strings.TrimSpace(email) != ""
-	case dto.NotifyTypeWebhook:
-		return setting.WebhookUrl != ""
-	case dto.NotifyTypeBark:
-		return setting.BarkUrl != ""
-	case dto.NotifyTypeGotify:
-		return setting.GotifyUrl != "" && setting.GotifyToken != ""
-	}
-	return false
 }
 
 func renderFundingNotification(channel *model.Channel, rows []model.ChannelFundingIncident, kind, lang string) (string, string) {

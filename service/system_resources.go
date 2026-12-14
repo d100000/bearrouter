@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/shirou/gopsutil/cpu"
+	"github.com/shirou/gopsutil/host"
 	"github.com/shirou/gopsutil/mem"
 	gnet "github.com/shirou/gopsutil/net"
 )
@@ -38,7 +39,9 @@ func StartSystemResourceMonitor() {
 	systemResourceMonitorOnce.Do(func() {
 		go func() {
 			var sampler systemResourceSampler
-			var savedMinute int64 = -1
+			var savedMinute, trafficMinute int64 = -1, -1
+			bootTime, _ := host.BootTime()
+			node := common.GetNodeIdentity().Name
 			var cleanedAt time.Time
 			ticker := time.NewTicker(5 * time.Second)
 			defer ticker.Stop()
@@ -47,12 +50,35 @@ func StartSystemResourceMonitor() {
 				latestSystemResources.Store(&point)
 				if minute := point.Timestamp / 60; minute != savedMinute {
 					ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-					err := model.SaveSystemResourceSample(ctx, common.GetNodeIdentity().Name, point)
+					err := model.SaveSystemResourceSample(ctx, node, point)
 					cancel()
 					if err != nil {
 						common.SysError(common.LogText("failed to persist system resource sample: %s", err.Error()))
 					} else {
 						savedMinute = minute
+					}
+				}
+				if minute := point.Timestamp / 60; minute != trafficMinute && len(sampler.previousNetwork) > 0 {
+					counters := make(map[string]model.TrafficCounters, len(sampler.previousNetwork))
+					for name, nic := range sampler.previousNetwork {
+						counters[name] = model.TrafficCounters{Uploaded: nic.BytesSent, Downloaded: nic.BytesRecv}
+					}
+					ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+					state, err := model.SaveSystemTrafficReading(ctx, node, point.Timestamp, int64(bootTime), counters)
+					cancel()
+					if err != nil {
+						common.SysError(common.LogText("failed to persist server traffic: %s", err.Error()))
+					} else {
+						trafficMinute = minute
+						if state.Config != "" {
+							go func() {
+								ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+								defer cancel()
+								if err := checkTrafficAlert(ctx, state, time.Now()); err != nil {
+									common.SysError(common.LogText("failed to check server traffic alert: %s", err.Error()))
+								}
+							}()
+						}
 					}
 				}
 				if time.Since(cleanedAt) >= time.Hour {
@@ -62,6 +88,12 @@ func StartSystemResourceMonitor() {
 					cleanedAt = time.Now()
 					if err != nil {
 						common.SysError(common.LogText("failed to prune system resource samples: %s", err.Error()))
+					}
+					ctx, cancel = context.WithTimeout(context.Background(), 3*time.Second)
+					err = model.DeleteExpiredSystemTrafficSamples(ctx, time.Now().Add(-trafficHistoryRetention).Unix())
+					cancel()
+					if err != nil {
+						common.SysError(common.LogText("failed to prune server traffic samples: %s", err.Error()))
 					}
 				}
 				<-ticker.C

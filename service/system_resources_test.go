@@ -2,12 +2,19 @@ package service
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/glebarez/sqlite"
 	"github.com/shirou/gopsutil/cpu"
 	gnet "github.com/shirou/gopsutil/net"
@@ -94,11 +101,15 @@ func TestSystemResourceDatabaseMatrix(t *testing.T) {
 			require.NoError(t, err)
 			sqlDB, err := db.DB()
 			require.NoError(t, err)
-			oldDB := model.DB
+			oldDB, oldType, oldNode := model.DB, common.MainDatabaseType(), common.NodeName
+			common.SetMainDatabaseType(common.DatabaseType(dialect))
+			common.NodeName = "网关-東京-α"
 			model.DB = db
+			tables := []any{&model.SystemResourceSample{}, &model.SystemTrafficState{}, &model.SystemTrafficSample{}}
 			t.Cleanup(func() {
-				model.DB = oldDB
-				require.NoError(t, db.Migrator().DropTable(&model.SystemResourceSample{}))
+				model.DB, common.NodeName = oldDB, oldNode
+				common.SetMainDatabaseType(oldType)
+				require.NoError(t, db.Migrator().DropTable(tables...))
 				require.NoError(t, sqlDB.Close())
 			})
 			var version string
@@ -109,7 +120,7 @@ func TestSystemResourceDatabaseMatrix(t *testing.T) {
 			require.NoError(t, db.Raw(versionQuery).Scan(&version).Error)
 			t.Logf("%s version: %s", dialect, version)
 			for range 2 {
-				require.NoError(t, db.AutoMigrate(&model.SystemResourceSample{}))
+				require.NoError(t, db.AutoMigrate(tables...))
 			}
 			ctx := context.Background()
 			base := time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC).Unix()
@@ -131,7 +142,7 @@ func TestSystemResourceDatabaseMatrix(t *testing.T) {
 			// Repeated migration with existing data must preserve nulls, zeroes,
 			// large byte quantities, node isolation and composite uniqueness.
 			for range 2 {
-				require.NoError(t, db.AutoMigrate(&model.SystemResourceSample{}))
+				require.NoError(t, db.AutoMigrate(tables...))
 			}
 			points, err := model.ListSystemResourceSamples(ctx, node, base-1, base+180)
 			require.NoError(t, err)
@@ -147,6 +158,229 @@ func TestSystemResourceDatabaseMatrix(t *testing.T) {
 			cancel()
 			_, err = model.ListSystemResourceSamples(cancelled, node, base-1, base+180)
 			require.ErrorIs(t, err, context.Canceled)
+			verifySystemTraffic(t, node)
 		})
 	}
+}
+
+func TestSystemResourceTrafficCycles(t *testing.T) {
+	cfg := TrafficConfig{LimitGB: 1.123, Upload: true, ResetDay: 31, ResetTime: "03:15", UTCOffsetMinutes: 345, WarningPercent: 80}
+	require.True(t, cfg.valid())
+	for _, tc := range []struct{ now, start, end string }{
+		{"2027-02-27T21:29:59Z", "2027-01-30T21:30:00Z", "2027-02-27T21:30:00Z"},
+		{"2027-02-27T21:30:00Z", "2027-02-27T21:30:00Z", "2027-03-30T21:30:00Z"},
+		{"2028-03-01T00:00:00Z", "2028-02-28T21:30:00Z", "2028-03-30T21:30:00Z"},
+		{"2027-01-01T00:00:00Z", "2026-12-30T21:30:00Z", "2027-01-30T21:30:00Z"},
+	} {
+		now, err := time.Parse(time.RFC3339, tc.now)
+		require.NoError(t, err)
+		start, end := cfg.cycle(now)
+		assert.Equal(t, tc.start, time.Unix(start, 0).UTC().Format(time.RFC3339))
+		assert.Equal(t, tc.end, time.Unix(end, 0).UTC().Format(time.RFC3339))
+	}
+	for _, patch := range []string{
+		`{"limit_gb":-1}`, `{"limit_gb":1.0001}`, `{"limit_gb":1000001}`, `{"upload":false}`,
+		`{"reset_day":0}`, `{"reset_day":32}`, `{"reset_time":"24:00"}`, `{"reset_time":"2:00"}`,
+		`{"utc_offset_minutes":7}`, `{"utc_offset_minutes":855}`, `{"warning_percent":0}`, `{"warning_percent":100}`,
+	} {
+		invalid := cfg
+		require.NoError(t, common.UnmarshalJsonStr(patch, &invalid))
+		assert.False(t, invalid.valid(), patch)
+	}
+}
+
+func verifySystemTraffic(t *testing.T, node string) {
+	t.Helper()
+	ctx := context.Background()
+	empty, err := SystemTraffic(ctx, node, nil)
+	require.NoError(t, err)
+	assert.Zero(t, empty.LastSampleAt)
+	assert.True(t, empty.Partial)
+	assert.Equal(t, "unlimited", empty.Status)
+	assert.Nil(t, empty.ProjectedBytes)
+	assert.Equal(t, []string{node}, empty.Nodes)
+	cfg := TrafficConfig{LimitGB: 1.5, Download: true, ResetDay: 1, ResetTime: "00:00", WarningPercent: 80, Notify: true}
+	_, err = SystemTraffic(ctx, "bogus", &cfg)
+	require.ErrorIs(t, err, ErrTrafficNode)
+	_, err = SystemTraffic(ctx, node, &TrafficConfig{})
+	require.ErrorIs(t, err, ErrTrafficConfig)
+	_, err = SystemTraffic(ctx, node, &cfg)
+	require.NoError(t, err)
+	start := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC).Unix()
+	// Capture the rolling window boundary and two samples 30 seconds either
+	// side of the monthly reset. The large pre-monitor totals are excluded.
+	const initial = 1_000_000_000_000
+	for _, point := range []struct {
+		offset int64
+		mb     uint64
+	}{
+		{-86460, 0}, {-86340, 120}, {-30, 300}, {30, 900}, {45, 1200}, {60, 1200},
+	} {
+		_, err = model.SaveSystemTrafficReading(ctx, node, start+point.offset, 100, map[string]model.TrafficCounters{
+			"eth0": {Uploaded: initial + point.mb*1e6, Downloaded: initial + point.mb*2e6},
+		})
+		require.NoError(t, err)
+	}
+	_, err = model.SaveSystemTrafficReading(ctx, node, start+120, 100, nil)
+	require.NoError(t, err)
+	_, err = model.SaveSystemTrafficReading(ctx, "other", start, 100, map[string]model.TrafficCounters{"eth0": {Uploaded: 50}})
+	require.NoError(t, err)
+	other, err := SystemTraffic(ctx, "other", nil)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{node, "other"}, other.Nodes)
+	assert.Equal(t, "unlimited", other.Status)
+	assert.Zero(t, other.UsedBytes)
+	state, err := model.GetSystemTrafficState(ctx, node)
+	require.NoError(t, err)
+	now := time.Unix(start+60, 0)
+	snapshot, err := trafficSnapshot(ctx, state, now)
+	require.NoError(t, err)
+	assert.Equal(t, cfg, snapshot.Config)
+	assert.Equal(t, []string{"eth0"}, snapshot.Interfaces)
+	assert.Equal(t, now.Unix(), snapshot.LastSampleAt)
+	assert.Equal(t, int64(600_000_000), snapshot.UploadedBytes)
+	assert.Equal(t, int64(1_200_000_000), snapshot.DownloadedBytes)
+	assert.Equal(t, snapshot.DownloadedBytes, snapshot.UsedBytes)
+	assert.Equal(t, int64(2_160_000_000), snapshot.Last24hBytes)
+	assert.Equal(t, "warning", snapshot.Status)
+	assert.False(t, snapshot.Partial, "the gap was before the current cycle")
+	assert.Nil(t, snapshot.ProjectedBytes)
+
+	// Claims survive process restarts, allow escalation and retry expired leases.
+	claimed, err := state.ClaimTrafficAlert(ctx, start, 1, start+60, start+660)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	claimed, err = state.ClaimTrafficAlert(ctx, start, 1, start+61, start+661)
+	require.NoError(t, err)
+	assert.False(t, claimed)
+	claimed, err = state.ClaimTrafficAlert(ctx, start, 1, start+660, start+1260)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	require.NoError(t, state.FinishTrafficAlert(ctx, start, 1, start+1260))
+	_, err = SystemTraffic(ctx, node, &cfg)
+	require.NoError(t, err)
+	claimed, err = state.ClaimTrafficAlert(ctx, start, 1, start+1300, start+1900)
+	require.NoError(t, err)
+	assert.False(t, claimed)
+	claimed, err = state.ClaimTrafficAlert(ctx, start, 2, start+1300, start+1900)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	require.NoError(t, state.FinishTrafficAlert(ctx, start, 2, start+1900))
+
+	cfg.Upload = true
+	_, err = SystemTraffic(ctx, node, &cfg)
+	require.NoError(t, err)
+	state, err = model.GetSystemTrafficState(ctx, node)
+	require.NoError(t, err)
+	both, err := trafficSnapshot(ctx, state, now)
+	require.NoError(t, err)
+	assert.Equal(t, "exceeded", both.Status)
+	assert.Equal(t, int64(1_800_000_000), both.UsedBytes)
+	assert.Equal(t, int64(3_240_000_000), both.Last24hBytes)
+	claimed, err = state.ClaimTrafficAlert(ctx, start, 2, start+1900, start+2500)
+	require.NoError(t, err)
+	assert.True(t, claimed, "a new policy re-arms alerts")
+
+	// Reboot, counter rollback and interface replacement must not invent
+	// traffic. Healthy interfaces continue to contribute independently.
+	for _, point := range []struct {
+		offset, boot int64
+		counters     map[string]model.TrafficCounters
+	}{
+		{120, 101, map[string]model.TrafficCounters{"eth0": {Uploaded: 2 * initial, Downloaded: 2 * initial}}},
+		{180, 101, map[string]model.TrafficCounters{"eth0": {Uploaded: 10}, "eth1": {Uploaded: initial}}},
+		{240, 101, map[string]model.TrafficCounters{"eth0": {Uploaded: 60}, "eth1": {Uploaded: 0}}},
+	} {
+		state, err = model.SaveSystemTrafficReading(ctx, node, start+point.offset, point.boot, point.counters)
+		require.NoError(t, err)
+	}
+	assert.Equal(t, int64(1_200_000_050), state.Uploaded)
+	assert.Equal(t, int64(2_400_000_000), state.Downloaded)
+	assert.Equal(t, start+240, state.LastGapAt)
+	require.NoError(t, model.DeleteExpiredSystemTrafficSamples(ctx, start-3600))
+	up, down, err := state.TrafficSince(ctx, start)
+	require.NoError(t, err)
+	assert.Equal(t, int64(600_000_050), up)
+	assert.Equal(t, int64(1_200_000_000), down)
+}
+
+func TestSystemResourceTrafficProjection(t *testing.T) {
+	now := time.Date(2026, 11, 2, 1, 0, 0, 0, time.UTC)
+	state := model.SystemTrafficState{
+		ObservedSince: now.Add(-time.Hour).Unix(), LastSampleAt: now.Unix(), Uploaded: 3600, Downloaded: 5000,
+		Config: `{"reset_time":"00:00","upload":true,"download":false,"limit_gb":1}`,
+	}
+	snapshot, err := trafficSnapshot(context.Background(), state, now)
+	require.NoError(t, err)
+	require.NotNil(t, snapshot.ProjectedBytes)
+	assert.Equal(t, int64(3600)+snapshot.CycleEnd-now.Unix(), *snapshot.ProjectedBytes)
+	assert.Equal(t, "normal", snapshot.Status)
+	stale, err := trafficSnapshot(context.Background(), state, now.Add(3*time.Minute))
+	require.NoError(t, err)
+	assert.True(t, stale.Partial)
+	assert.Nil(t, stale.ProjectedBytes)
+}
+
+func TestSystemResourceTrafficAlerts(t *testing.T) {
+	previousDB, previousRedis := model.DB, common.RedisEnabled
+	previousWorker, previousClient, previousLimit := system_setting.WorkerUrl, httpClient, constant.NotifyLimitCount
+	fetch := system_setting.GetFetchSetting()
+	previousProtection := fetch.EnableSSRFProtection
+	t.Cleanup(func() {
+		model.DB, common.RedisEnabled = previousDB, previousRedis
+		system_setting.WorkerUrl, httpClient, constant.NotifyLimitCount = previousWorker, previousClient, previousLimit
+		fetch.EnableSSRFProtection = previousProtection
+	})
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "alerts.db")), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+	require.NoError(t, db.AutoMigrate(&model.SystemTrafficState{}, &model.SystemTrafficSample{}, &model.User{}))
+	model.DB, common.RedisEnabled = db, false
+	var mu sync.Mutex
+	var titles []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload WebhookPayload
+		if assert.NoError(t, common.DecodeJson(r.Body, &payload)) {
+			assert.Contains(t, payload.Content, "edge-1")
+			mu.Lock()
+			titles = append(titles, r.URL.Path+" "+payload.Title)
+			mu.Unlock()
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+	system_setting.WorkerUrl, httpClient, constant.NotifyLimitCount = "", server.Client(), 100
+	fetch.EnableSSRFProtection = false
+	for _, u := range []struct {
+		name         string
+		role, status int
+	}{
+		{"root", common.RoleRootUser, common.UserStatusEnabled},
+		{"admin", common.RoleAdminUser, common.UserStatusEnabled},
+		{"disabled", common.RoleRootUser, common.UserStatusDisabled},
+	} {
+		settings, err := common.Marshal(dto.UserSetting{Language: "zhCN", NotifyType: dto.NotifyTypeWebhook, WebhookUrl: server.URL + "/" + u.name})
+		require.NoError(t, err)
+		require.NoError(t, db.Create(&model.User{Username: u.name, AffCode: u.name, Role: u.role, Status: u.status, Setting: string(settings)}).Error)
+	}
+	ctx := context.Background()
+	cfg := TrafficConfig{LimitGB: 1, Upload: true, ResetDay: 1, ResetTime: "00:00", WarningPercent: 80, Notify: true}
+	raw, err := common.Marshal(cfg)
+	require.NoError(t, err)
+	require.NoError(t, model.SaveSystemTrafficConfig(ctx, "edge-1", string(raw)))
+	now := time.Date(2026, 11, 30, 23, 56, 0, 0, time.UTC)
+	for minute, mb := range []uint64{0, 800, 850, 1000, 1010, 1810} {
+		at := now.Add(time.Duration(minute) * time.Minute)
+		state, err := model.SaveSystemTrafficReading(ctx, "edge-1", at.Unix(), 100, map[string]model.TrafficCounters{
+			"eth0": {Uploaded: mb * 1e6, Downloaded: mb * 2e6},
+		})
+		require.NoError(t, err)
+		require.NoError(t, checkTrafficAlert(ctx, state, at))
+		require.NoError(t, checkTrafficAlert(ctx, state, at))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, []string{"/root 服务器流量预警", "/root 服务器流量已达到月度限额", "/root 服务器流量预警"}, titles)
 }

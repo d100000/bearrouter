@@ -390,6 +390,8 @@ func migrateDB() error {
 		&PerfMetricCollector{},
 		&SystemInstance{},
 		&SystemResourceSample{},
+		&SystemTrafficState{},
+		&SystemTrafficSample{},
 		&SystemTask{},
 		&SystemTaskLock{},
 		&ErrorAnalysisArtifact{},

@@ -55,7 +55,7 @@ func notifyAdmins(notifyType string, receives func(role int, setting dto.UserSet
 	sentCount := 0
 	for _, user := range users {
 		userSetting := user.GetSetting()
-		if !receives(user.Role, userSetting) {
+		if !receives(user.Role, userSetting) || !hasNotificationDestination(user.Email, userSetting) {
 			continue
 		}
 		subject, content := render(userSetting.Language)
@@ -66,6 +66,20 @@ func notifyAdmins(notifyType string, receives func(role int, setting dto.UserSet
 		sentCount++
 	}
 	return sentCount
+}
+
+func hasNotificationDestination(email string, setting dto.UserSetting) bool {
+	switch setting.NotifyType {
+	case "", dto.NotifyTypeEmail:
+		return strings.TrimSpace(setting.NotificationEmail) != "" || strings.TrimSpace(email) != ""
+	case dto.NotifyTypeWebhook:
+		return setting.WebhookUrl != ""
+	case dto.NotifyTypeBark:
+		return setting.BarkUrl != ""
+	case dto.NotifyTypeGotify:
+		return setting.GotifyUrl != "" && setting.GotifyToken != ""
+	}
+	return false
 }
 
 func NotifyUser(userId int, userEmail string, userSetting dto.UserSetting, data dto.Notify) error {
