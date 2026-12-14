@@ -386,6 +386,15 @@ func GetRandomSatisfiedChannel(
 		return nil, errors.New(fmt.Sprintf("no channel found, group: %s, model: %s, priority: %d", group, model, targetPriority))
 	}
 
+	return PickWeightedChannel(targetChannels)
+}
+
+// PickWeightedChannel selects among channels at the same priority. A set
+// with only zero weights is distributed uniformly.
+func PickWeightedChannel(targetChannels []*Channel) (*Channel, error) {
+	if len(targetChannels) == 0 {
+		return nil, errors.New("no channel found")
+	}
 	weights := make([]uint, len(targetChannels))
 	for i, channel := range targetChannels {
 		weights[i] = uint(channel.GetWeight())

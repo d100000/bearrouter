@@ -329,11 +329,11 @@ func GetLatestSystemTaskIDs(taskTypes []string) (map[string]int64, error) {
 	}
 	if rows.Next() {
 		if err := rows.Scan(dest...); err != nil {
-			return nil, err
+			return nil, reportDirectDatabaseError(DB, err)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, reportDirectDatabaseError(DB, err)
 	}
 	for i, taskType := range taskTypes {
 		if latest[i].Valid {
@@ -621,9 +621,9 @@ func (task *SystemTask) ToResponse() SystemTaskResponse {
 		Status:    task.Status,
 		ActiveKey: task.ActiveKey,
 		Payload:   decodeSystemTaskJSONValue(task.Payload),
-		State:     decodeSystemTaskJSONValue(string(task.State)),
-		Result:    decodeSystemTaskJSONValue(string(task.Result)),
-		Error:     task.Error,
+		State:     decodeSystemTaskJSONValue(common.PublicErrorFieldsJSON(string(task.State))),
+		Result:    decodeSystemTaskJSONValue(common.PublicErrorFieldsJSON(string(task.Result))),
+		Error:     common.PublicErrorText(task.Error),
 		LockedBy:  task.LockedBy,
 		CreatedAt: task.CreatedAt,
 		UpdatedAt: task.UpdatedAt,

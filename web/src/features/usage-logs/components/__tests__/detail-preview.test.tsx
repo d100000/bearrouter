@@ -190,6 +190,40 @@ test('opens an uncharged stream failure from its error marker with the keyboard'
   expect(marker).toHaveFocus()
 })
 
+test('a no-output stream failure keeps its warning label and uncharged details', async () => {
+  const user = userEvent.setup()
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <DetailPreview
+          columnId='created_at'
+          quota={0}
+          type={5}
+          isAdmin={false}
+          other={{
+            empty_failure: true,
+            stream_failure: {
+              code: 'empty_stream',
+              type: 'upstream_error',
+              message: 'The upstream returned no output.',
+              no_charge: true,
+              has_output: false,
+            },
+          }}
+        />
+      </QueryClientProvider>
+    </I18nextProvider>
+  )
+
+  await user.click(
+    screen.getByRole('button', { name: 'No-output failure · Not charged' })
+  )
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText('No-output failure')).toBeVisible()
+  expect(within(dialog).getByText('Not charged')).toBeVisible()
+  expect(within(dialog).getByText('empty_stream')).toBeVisible()
+})
+
 test('opens recovered retry details without marking the successful response as uncharged', async () => {
   const user = userEvent.setup()
   render(

@@ -272,7 +272,7 @@ func TestUpdateChannelStatusBumpsChannels(t *testing.T) {
 				assert.Equal(t, step.bump, before != revision(), step.name)
 				automatic := step.usingKey != ""
 				before = revision()
-				flushChannelStatusBump()
+				flushChannelStatusBump(DB)
 				assert.Equal(t, automatic, before != revision(), "%s: coalesced bump", step.name)
 			}
 			// A burst of automatic changes adds one sync task.
@@ -281,13 +281,30 @@ func TestUpdateChannelStatusBumpsChannels(t *testing.T) {
 			before := revision()
 			require.True(t, UpdateChannelStatus(other.Id, "key-c", common.ChannelStatusAutoDisabled, "burst"))
 			require.True(t, UpdateChannelStatus(single.Id, "key-a", common.ChannelStatusAutoDisabled, "burst"))
-			flushChannelStatusBump()
-			flushChannelStatusBump()
+			flushChannelStatusBump(DB)
+			flushChannelStatusBump(DB)
 			var tasks int64
 			require.NoError(t, DB.Model(&SystemTask{}).Where("type = ? AND id > ?", SyncTaskType(SyncTopicChannels), before).Count(&tasks).Error)
 			assert.EqualValues(t, 1, tasks)
 		})
 	}
+}
+
+func TestChannelStatusSyncStaysOnTheDatabaseThatChanged(t *testing.T) {
+	setupChannelStatusTest(t)
+	original := DB
+	channel := Channel{Name: "original", Key: "key", Status: common.ChannelStatusEnabled, Group: "default", Models: "test-model"}
+	require.NoError(t, channel.Insert())
+	before := channelsRevision(t)
+	require.True(t, UpdateChannelStatus(channel.Id, "key", common.ChannelStatusAutoDisabled, "unavailable"))
+
+	useChannelMatrixDatabase(t, "sqlite")
+	current := channelsRevision(t)
+	flushChannelStatusBump(original)
+	assert.Equal(t, current, channelsRevision(t))
+	var tasks int64
+	require.NoError(t, original.Model(&SystemTask{}).Where("type = ? AND id > ?", SyncTaskType(SyncTopicChannels), before).Count(&tasks).Error)
+	assert.EqualValues(t, 1, tasks)
 }
 
 // The master runs a plugin's scheduled hook when a key is disabled

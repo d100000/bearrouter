@@ -45,7 +45,11 @@ type SyncTaskPayload struct {
 // reloads still carry the change to the other nodes. Data that no periodic
 // reload covers bumps with bumpSyncTopic inside its write transaction.
 func BumpSyncTopic(topic string) {
-	if err := addSyncTask(DB, topic); err != nil {
+	bumpSyncTopicBestEffort(DB, topic)
+}
+
+func bumpSyncTopicBestEffort(db *gorm.DB, topic string) {
+	if err := addSyncTask(db, topic); err != nil {
 		common.SysError(common.LogText("failed to bump sync topic %s: %v", topic, err))
 	}
 }

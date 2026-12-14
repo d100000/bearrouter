@@ -39,7 +39,7 @@ export function LogRequestStatus(props: {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const other = parseLogOther(props.log.other)
-  const config = getLogTypeConfig(props.log.type)
+  const config = getLogTypeConfig(props.log.type, other)
 
   const recovered =
     other?.stream_retry?.recovered === true && !other.stream_failure
@@ -56,9 +56,10 @@ export function LogRequestStatus(props: {
     )
   }
 
-  let label = isUnchargedStreamFailure(props.log, other)
-    ? `${t('Error')} · ${t('Not charged')}`
-    : t('Error')
+  let label = t(config.label)
+  if (isUnchargedStreamFailure(props.log, other)) {
+    label = `${label} · ${t('Not charged')}`
+  }
   if (recovered) label = t('Succeeded after retry')
 
   return (
@@ -76,7 +77,7 @@ export function LogRequestStatus(props: {
       >
         <StatusBadge
           label={label}
-          variant={recovered ? 'success' : 'danger'}
+          variant={recovered ? 'success' : (config.color as StatusVariant)}
           icon={recovered ? RotateCcw : AlertTriangle}
           copyable={false}
           className='h-auto min-h-5 px-0 text-xs [&_span]:whitespace-normal'

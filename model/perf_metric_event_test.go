@@ -46,19 +46,19 @@ func TestPerfMetricEventDatabaseMatrix(t *testing.T) {
 			var driver gorm.Dialector
 			switch dialect.name {
 			case "sqlite":
-				driver = sqlite.Open(filepath.Join(t.TempDir(), "events.db"))
+				driver = sqliteDialector{sqlite.Dialector{DSN: filepath.Join(t.TempDir(), "events.db")}}
 			case "mysql":
 				if os.Getenv(dialect.env) == "" {
 					t.Skip("set " + dialect.env + " to run this database")
 				}
-				driver = mysql.Open(os.Getenv(dialect.env))
+				driver = mysqlMigrationDialector{mysql.Dialector{Config: &mysql.Config{DSN: os.Getenv(dialect.env)}}}
 			case "postgres":
 				if os.Getenv(dialect.env) == "" {
 					t.Skip("set " + dialect.env + " to run this database")
 				}
 				driver = postgresMigrationDialector{postgres.Dialector{Config: &postgres.Config{DSN: os.Getenv(dialect.env), PreferSimpleProtocol: true}}}
 			}
-			db, err := gorm.Open(driver, newGormConfig(dialect.name == "sqlite"))
+			db, err := openDatabase(driver, dialect.name != "postgres")
 			require.NoError(t, err)
 			sqlDB, err := db.DB()
 			require.NoError(t, err)

@@ -86,10 +86,14 @@ func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *t
 	RecordRelayErrorLog(c, channelError.ChannelId, err, relayInfo)
 }
 
+// RecordRelayErrorLog writes the error log of a failed relay request when
+// error logs are on, and always for a stream the upstream ended without
+// output. channelId is 0 for a request that reached no channel.
 func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo) {
 	upstreamURLs := common.UpstreamAddresses(c)
 	streamFailure := relayInfo != nil && relayInfo.StreamFailure != nil && relayInfo.StreamFailure.Error != nil
-	if streamFailure || constant.ErrorLogEnabled && types.IsRecordErrorLog(err) {
+	emptyFailure := relayInfo != nil && relayInfo.StreamStatus.EndedWithoutEvent()
+	if streamFailure || (constant.ErrorLogEnabled || emptyFailure) && types.IsRecordErrorLog(err) {
 		userId := c.GetInt("id")
 		tokenName := c.GetString("token_name")
 		modelName := c.GetString("original_model")
@@ -102,6 +106,9 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 		other.SetPublic("error_type", err.GetErrorType())
 		other.SetPublic("error_code", err.GetErrorCode())
 		other.SetPublic("status_code", err.StatusCode)
+		if emptyFailure {
+			other.SetPublic("empty_failure", true)
+		}
 		AppendRelayLogAdminInfo(c, relayInfo, other)
 		appendRequestPluginRecord(relayInfo, other)
 		AppendResponseModelLogInfo(relayInfo, other)

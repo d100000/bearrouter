@@ -1192,19 +1192,27 @@ func WithPluginCredentialRefreshLock(ctx context.Context, channelID int, refresh
 		if deadline, ok := ctx.Deadline(); ok {
 			wait = max(int(time.Until(deadline)/time.Second), 0)
 		}
-		return DB.WithContext(ctx).Connection(func(conn *gorm.DB) error {
+		db := DB.WithContext(ctx)
+		var refreshErr error
+		err := db.Connection(func(conn *gorm.DB) error {
 			var acquired sql.NullInt64
 			if err := conn.Raw("SELECT GET_LOCK(?, ?)", name, wait).Row().Scan(&acquired); err != nil {
 				return err
 			}
 			if acquired.Int64 != 1 {
-				return ErrPluginRefreshLockTimeout
+				refreshErr = ErrPluginRefreshLockTimeout
+				return nil
 			}
 			// The lock belongs to this connection until released, whatever
 			// happened to ctx meanwhile.
 			defer conn.WithContext(context.Background()).Exec("DO RELEASE_LOCK(?)", name)
-			return refresh()
+			refreshErr = refresh()
+			return nil
 		})
+		if err != nil {
+			return reportDirectDatabaseError(db, err)
+		}
+		return refreshErr
 	case common.UsingMainDatabase(common.DatabaseTypePostgreSQL):
 		// The commit releases the lock; it must not fail because ctx ended
 		// while refresh ran.
@@ -1352,7 +1360,8 @@ func updateChannelStatus(channelId int, usingKey string, status int, reason stri
 	channel := &Channel{}
 	changed := false
 	bump := usingKey == "" && status != common.ChannelStatusAutoDisabled
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	db := DB
+	err := db.Transaction(func(tx *gorm.DB) error {
 		if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
 			if err := tx.Model(&Channel{}).Where("id = ?", channelId).UpdateColumn("id", gorm.Expr("id")).Error; err != nil {
 				return err
@@ -1434,11 +1443,11 @@ func updateChannelStatus(channelId int, usingKey string, status int, reason stri
 		return false
 	}
 	if changed && bump {
-		BumpSyncTopic(SyncTopicChannels)
+		bumpSyncTopicBestEffort(db, SyncTopicChannels)
 	} else if changed {
 		// Other nodes must stop routing to a disabled channel or key before
 		// their own failures or the periodic sync find it.
-		bumpChannelsCoalesced()
+		bumpChannelsCoalesced(db)
 	}
 	if !changed && cachedChannelStatusMatches(channel) {
 		// Nothing was written and this node already routes by the stored
@@ -1458,32 +1467,33 @@ func updateChannelStatus(channelId int, usingKey string, status int, reason stri
 // sync task, and every node reloads once, instead of once per channel.
 var channelStatusBumpDelay = time.Second
 
-var channelStatusBump struct {
+var channelStatusBump = struct {
 	sync.Mutex
-	timer *time.Timer
-}
+	timers map[*gorm.DB]*time.Timer
+}{timers: make(map[*gorm.DB]*time.Timer)}
 
-// bumpChannelsCoalesced bumps the channels topic within channelStatusBumpDelay.
-// The bump runs after every change committed before it, so none is missed.
-func bumpChannelsCoalesced() {
+// Coalesce only writes to the same database. A delayed callback must never
+// publish to a different database if the active connection has changed.
+func bumpChannelsCoalesced(db *gorm.DB) {
 	channelStatusBump.Lock()
 	defer channelStatusBump.Unlock()
-	if channelStatusBump.timer == nil {
-		channelStatusBump.timer = time.AfterFunc(channelStatusBumpDelay, flushChannelStatusBump)
+	if channelStatusBump.timers[db] == nil {
+		channelStatusBump.timers[db] = time.AfterFunc(channelStatusBumpDelay, func() {
+			flushChannelStatusBump(db)
+		})
 	}
 }
 
-// flushChannelStatusBump adds the pending coalesced bump now.
-func flushChannelStatusBump() {
+func flushChannelStatusBump(db *gorm.DB) {
 	channelStatusBump.Lock()
-	pending := channelStatusBump.timer != nil
-	if pending {
-		channelStatusBump.timer.Stop()
-		channelStatusBump.timer = nil
+	timer := channelStatusBump.timers[db]
+	if timer != nil {
+		timer.Stop()
+		delete(channelStatusBump.timers, db)
 	}
 	channelStatusBump.Unlock()
-	if pending {
-		BumpSyncTopic(SyncTopicChannels)
+	if timer != nil {
+		bumpSyncTopicBestEffort(db, SyncTopicChannels)
 	}
 }
 

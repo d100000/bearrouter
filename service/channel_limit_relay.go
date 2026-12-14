@@ -47,7 +47,7 @@ func ValidateChannelLimitSupport(channel *model.Channel, settings model.ChannelL
 			return nil
 		}
 	}
-	if _, ok := jsplugin.DefaultRegistry.GetByChannelType(channel.Type); ok {
+	if len(jsplugin.DefaultRegistry.PluginsByChannelType(channel.Type)) > 0 {
 		return nil
 	}
 	return &model.ChannelLimitError{Reason: "protocol_limit_unsupported"}

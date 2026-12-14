@@ -115,6 +115,17 @@ describe('usage log CSV export', () => {
     ])
   })
 
+  test('charged no-output failures export their warning label and original cost', async () => {
+    const t = await chineseTranslator()
+    const log = {
+      ...consumeLog,
+      other: JSON.stringify({ empty_failure: true }),
+    }
+    const row = getLogCsvRow(log, false, t)
+    expect(row[1]).toBe('No-output failure')
+    expect(row).toContain('$0.5')
+  })
+
   test('cache write cell counts OpenAI 12-hour writes once as part of the total', async () => {
     const t = await chineseTranslator()
     const header = getLogCsvHeader(false, t)

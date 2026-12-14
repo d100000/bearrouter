@@ -119,6 +119,8 @@ func taskIsSubscription(task *model.Task) bool {
 // taskAdjustFunding 调整任务的资金来源（钱包或订阅），delta > 0 表示扣费，delta < 0 表示退还。
 func taskAdjustFunding(task *model.Task, delta int) error {
 	if taskIsSubscription(task) {
+		// Restoring a refund must cover the full amount. A partial charge
+		// would clear the retry marker and lose the unpaid balance.
 		return model.PostConsumeUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(delta))
 	}
 	if delta > 0 {
@@ -426,8 +428,14 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 		reason.Error(),
 	))
 
-	// 调整资金来源
-	if err := taskAdjustFunding(task, quotaDelta); err != nil {
+	// Only the final usage adjustment can stop at the subscription limit.
+	var err error
+	if taskIsSubscription(task) {
+		_, err = model.SettleUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(quotaDelta))
+	} else {
+		err = taskAdjustFunding(task, quotaDelta)
+	}
+	if err != nil {
 		logger.LogError(ctx, common.LogText("failed to adjust funding for the difference, task %s: %s", task.TaskID, err.Error()))
 		return
 	}

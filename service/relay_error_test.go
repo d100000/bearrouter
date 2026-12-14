@@ -292,7 +292,7 @@ func TestUpstreamAddressesMaskOnlyConfiguredAddresses(t *testing.T) {
 			channelType: constant.ChannelTypeAdvancedCustom,
 			origin:      "https://route.private.example",
 			message:     "dial tcp: lookup route.private.example: no such host",
-			want:        "dial tcp: lookup ***.***.example: no such host",
+			want:        "Network connection failed or server not responding",
 		},
 		{
 			name:        "environment proxy is masked on a preset channel",
@@ -300,7 +300,7 @@ func TestUpstreamAddressesMaskOnlyConfiguredAddresses(t *testing.T) {
 			baseURL:     "https://api.anthropic.com",
 			proxyEnv:    "http://egress.private.invalid:8080",
 			message:     "proxyconnect tcp: dial tcp: lookup egress.private.invalid: no such host",
-			want:        "proxyconnect tcp: dial tcp: lookup ***.***.invalid: no such host",
+			want:        "Network connection failed or server not responding",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -404,6 +404,10 @@ func TestRequestPolicyEventsReachLogAdminInfo(t *testing.T) {
 	assert.NotContains(t, other.Snapshot()["admin_info"], "request_policy", "requests without decisions do not carry an empty record")
 }
 
+// Automatic disabling only reacts to failures that say something about the
+// channel. Errors new-api raised itself before or without an upstream answer
+// never disable it, even when their text matches a disable keyword, while
+// upstream credential failures and channel errors still do.
 func TestShouldDisableChannelIgnoresLocalErrors(t *testing.T) {
 	previousAutoDisable := common.AutomaticDisableChannelEnabled
 	common.AutomaticDisableChannelEnabled = true

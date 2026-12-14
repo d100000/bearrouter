@@ -4,16 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## MANDATORY: Read AGENTS.md with the Read tool
 
-Do not treat `@AGENTS.md` as loaded. Claude Code does not reliably inline that import.
+At the start of every session and every new task, before planning, coding, reviewing, or answering a project question, Read the repo-root `AGENTS.md` in full with the Read tool. Claude Code does not reliably inline an `@AGENTS.md` import, and memory, summaries, a grep, or an earlier turn's mention are not a substitute. Follow every rule in it for the rest of the work.
 
-Before any planning, coding, reviewing, or answering a project question, you MUST call the Read tool on the repo-root file `AGENTS.md` and wait for the full contents. This is the first action of every session and every new task.
-
-Rules:
-
-- Do not start from memory, summaries, or this file alone.
-- Do not skip the Read because a previous turn mentioned AGENTS.md.
-- Do not replace the Read with a grep, glob, or partial skim.
-- After reading, follow every rule in `AGENTS.md` for the rest of the work.
 - If the task touches `web/`, also Read `web/AGENTS.md` before editing frontend files.
 - If the task touches billing as defined under **Billing rules (mandatory read gate)** in `AGENTS.md`, also Read `.agents/rules/billing.md` in full before planning or editing. Tasks outside that definition may skip it.
 - The project skills that `AGENTS.md` and `web/AGENTS.md` refer to (`shadcn-ui`, `i18n-translate`, `vercel-react-best-practices`) are plain files under `.agents/skills/<name>/SKILL.md`, not registered Claude Code skills. When a rule asks for one, Read its `SKILL.md`.
@@ -22,10 +14,10 @@ This file only adds commands and an architecture map; AGENTS.md is the source of
 
 ## Commands
 
-Backend (three Go modules: root, `relaykit/`, `tokenkit/`; there is no `go.work`):
+Backend (four Go modules: root, `relaykit/`, `tokenkit/`, `pluginkit/`; there is no `go.work`):
 
 ```bash
-make test                                   # all three modules, GOWORK=off (what CI runs)
+make test                                   # all four modules, GOWORK=off (what CI runs)
 go test ./service/ -run TestName -count=1   # single test in the root module
 cd relaykit && GOWORK=off go test ./...     # module-local; same for tokenkit
 go vet ./... && go build ./...              # CI runs both in each module

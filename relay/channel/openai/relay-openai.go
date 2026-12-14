@@ -225,7 +225,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		lastHasOutput = frame.appendAdditionalOutput(&responseTextBuilder)
 		hasNonTextOutput = lastHasOutput || hasNonTextOutput
 		lastHasOutput = lastHasOutput || strings.TrimSpace(responseTextBuilder.String()[textStart:]) != ""
-	})
+	}, helper.WithFirstResponsePredicate(hasOpenAIStreamOutput))
 
 	info.StreamStatus.RequireTerminal()
 

@@ -20,6 +20,27 @@ type RelaySettlementEvidence struct {
 	Local             *LocalSettlementEvidence   `json:"local,omitempty"`
 }
 
+// Older logs and saved analysis reports can contain raw transport diagnostics.
+// Scrub their error fields on read without rewriting historical records.
+func (e *RelaySettlementEvidence) UnmarshalJSON(data []byte) error {
+	type evidence RelaySettlementEvidence
+	if err := common.Unmarshal(data, (*evidence)(e)); err != nil {
+		return err
+	}
+	for i := range e.Upstream {
+		attempt := &e.Upstream[i]
+		if attempt.ErrorBody != "" {
+			body, truncated := SafeFailureDetail(attempt.ErrorBody, 32*1024)
+			attempt.ErrorBody = body
+			attempt.ErrorTruncated = attempt.ErrorTruncated || truncated
+		}
+	}
+	if e.Local != nil && e.Local.Error != "" {
+		e.Local.Error, _ = SafeFailureDetail(e.Local.Error, 1024)
+	}
+	return nil
+}
+
 type UpstreamResponseEvidence struct {
 	Attempt           int                        `json:"attempt"`
 	Channel           int                        `json:"channel"`
@@ -55,12 +76,12 @@ var failureCredentialPattern = regexp.MustCompile(`(?i)(["']?(?:authorization|ap
 func SafeFailureDetail(value string, limit int) (string, bool) {
 	truncated := len([]rune(value)) > limit
 	if gjson.Valid(value) {
-		object := redactFailureValue(gjson.Parse(value), 0)
+		object := redactFailureValue(gjson.Parse(common.PublicErrorFieldsJSON(value)), 0)
 		if data, err := common.Marshal(object); err == nil {
 			value = string(data)
 		}
 	} else {
-		value = failureCredentialPattern.ReplaceAllString(value, "$1[redacted]")
+		value = failureCredentialPattern.ReplaceAllString(common.PublicErrorText(value), "$1[redacted]")
 		value = SafeFailureFact(value, limit+1)
 	}
 	characters := []rune(value)
@@ -95,7 +116,7 @@ func redactFailureValue(value gjson.Result, depth int) any {
 		return result
 	}
 	if value.Type == gjson.String {
-		text := value.String()
+		text := common.PublicErrorText(value.String())
 		return SafeFailureFact(failureCredentialPattern.ReplaceAllString(text, "$1[redacted]"), len([]rune(text)))
 	}
 	// Preserve the exact provider number, including integers beyond 2^53 and
