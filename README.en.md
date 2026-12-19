@@ -16,7 +16,7 @@ Self-hosted AI gateway and LLM router built on new-api · adaptive multi-channel
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**Latest update 2026-12-19** The wallet shows a clear card for buying redemption codes. Server traffic counts only the interfaces that hold the default route, so virtual interfaces are no longer counted twice. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**Latest update 2026-12-19** The wallet shows a clear card for buying redemption codes. Merged the latest upstream new-api changes. Server traffic counts only the interfaces that hold the default route, so virtual interfaces are no longer counted twice. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
 
 [Features](#sr-purpose) · [Quick start](#sr-start) · [Routing](#sr-routing) · [Suppliers](#sr-suppliers) · [Channel limits](#sr-channel-limits) · [Configuration](#sr-config) · [Changelog](#sr-changelog) · [FAQ](#sr-faq) · [Development](#sr-development) · [Contributing](#sr-contributing) · [Upstream and license](#sr-upstream)
 
@@ -267,6 +267,7 @@ Newest first, limited to changes you notice when using the gateway. The full rec
 ### 2026-12-19
 
 - **Wallet**: the entry for buying redemption codes is now a card with a "Buy redemption code" button above the code field, instead of a line of small text below it. On phones the button takes the full width. It still appears only when an administrator has set the "Top-Up Link".
+- **Upstream sync**: merged upstream new-api up to 2026-12-19, keeping this project's routing and supplier extensions. `gemini-helium` models support thinking levels; Chat Completions requests relayed through a Responses channel accept flat custom tools (`type: custom`) and the matching `tool_choice`; a single reference image for Doubao video is sent as the first frame instead of being dropped; Bailian image models mapped to a custom upstream model ID no longer fail validation; the new environment variables `PLUGIN_CONCURRENCY`, `PLUGIN_MAX_PARKED` and `PLUGIN_IDLE_POOL_SIZE` tune each plugin's concurrency, waiting limit and idle runtime pool.
 
 ### 2026-12-18
 

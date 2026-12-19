@@ -17,7 +17,7 @@
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**最近更新 2026-12-19**　钱包页的兑换码购买入口改为醒目的购买卡片。服务器流量只统计默认路由所在的网卡，不再重复计入虚拟网卡。 · [更新日志](#sr-changelog) · [全部提交](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**最近更新 2026-12-19**　钱包页的兑换码购买入口改为醒目的购买卡片。合并上游 new-api 最新更新。服务器流量只统计默认路由所在的网卡，不再重复计入虚拟网卡。 · [更新日志](#sr-changelog) · [全部提交](https://github.com/d100000/SmartRouter-v2/commits/main/)
 
 <p>
   <a href="#sr-start"><img src="./assets/readme/quick-start.svg" alt="快速开始"></a>
@@ -274,6 +274,7 @@ SUPPLIER_CREDENTIAL_ACTIVE_KEY=v1
 ### 2026-12-19
 
 - **钱包**：兑换码购买入口从输入框下方的一行小字改为带“购买兑换码”按钮的卡片，放在兑换码输入框上方，手机上按钮占满整行。入口仍在管理员填写“充值链接”后显示。
+- **上游同步**：合并上游 new-api 截至 2026-12-19 的更新，保留本项目的调度与供应商扩展。`gemini-helium` 系列模型支持思考等级；通过 Responses 渠道转发的 Chat Completions 请求可以使用扁平写法的自定义工具（`type: custom`）及对应的 `tool_choice`；豆包视频只传一张参考图时作为首帧发送，不再丢失；百炼图片模型映射到自定义上游模型 ID 时不再校验失败；新增环境变量 `PLUGIN_CONCURRENCY`、`PLUGIN_MAX_PARKED`、`PLUGIN_IDLE_POOL_SIZE`，用于调整单个插件的并发数、等待上限和空闲运行时数量。
 
 ### 2026-12-18
 
