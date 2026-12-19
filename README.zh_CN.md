@@ -17,7 +17,7 @@
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**最近更新 2026-12-18**　服务器流量只统计默认路由所在的网卡，不再重复计入虚拟网卡。 · [更新日志](#sr-changelog) · [全部提交](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**最近更新 2026-12-19**　钱包页的兑换码购买入口改为醒目的购买卡片。服务器流量只统计默认路由所在的网卡，不再重复计入虚拟网卡。 · [更新日志](#sr-changelog) · [全部提交](https://github.com/d100000/SmartRouter-v2/commits/main/)
 
 <p>
   <a href="#sr-start"><img src="./assets/readme/quick-start.svg" alt="快速开始"></a>
@@ -270,6 +270,10 @@ SUPPLIER_CREDENTIAL_ACTIVE_KEY=v1
 ## 更新日志
 
 按日期倒序，只列出使用时能感受到的变化；完整记录见[提交历史](https://github.com/d100000/SmartRouter-v2/commits/main/)。
+
+### 2026-12-19
+
+- **钱包**：兑换码购买入口从输入框下方的一行小字改为带“购买兑换码”按钮的卡片，放在兑换码输入框上方，手机上按钮占满整行。入口仍在管理员填写“充值链接”后显示。
 
 ### 2026-12-18
 

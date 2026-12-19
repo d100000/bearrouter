@@ -16,15 +16,30 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Gift, ExternalLink, Loader2, Receipt, WalletCards } from 'lucide-react'
+import {
+  Gift,
+  ExternalLink,
+  Loader2,
+  Receipt,
+  ShoppingCart,
+  WalletCards,
+} from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from '@/components/ui/item'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TitledCard } from '@/components/ui/titled-card'
@@ -516,6 +531,37 @@ export function RechargeFormCard({
       {/* Redemption Code Section */}
       {redemptionEnabled ? (
         <div className='space-y-2.5 border-t pt-4 sm:space-y-3 sm:pt-6'>
+          {topupLink && (
+            <Item variant='outline' className='mb-4 sm:mb-5 sm:p-4'>
+              <ItemMedia>
+                <IconBadge tone='primary' size='lg'>
+                  <ShoppingCart />
+                </IconBadge>
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>{t('Need a redemption code?')}</ItemTitle>
+                <ItemDescription>
+                  {t(
+                    'Buy one on the purchase page, then come back and redeem it here.'
+                  )}
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions className='w-full sm:w-auto'>
+                <a
+                  href={topupLink}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className={buttonVariants({
+                    size: 'lg',
+                    className: 'w-full px-4 sm:w-auto',
+                  })}
+                >
+                  {t('Buy redemption code')}
+                  <ExternalLink data-icon='inline-end' aria-hidden='true' />
+                </a>
+              </ItemActions>
+            </Item>
+          )}
           <div className='flex items-center gap-2'>
             <IconBadge tone='warning' size='xs'>
               <Gift />
@@ -545,20 +591,6 @@ export function RechargeFormCard({
               {t('Redeem')}
             </Button>
           </div>
-          {topupLink && (
-            <p className='text-muted-foreground text-xs'>
-              {t('Need a redemption code?')}{' '}
-              <a
-                href={topupLink}
-                target='_blank'
-                rel='noopener noreferrer'
-                className='inline-flex items-center gap-1 underline-offset-4 hover:underline'
-              >
-                {t('Get one here')}
-                <ExternalLink className='h-3 w-3' />
-              </a>
-            </p>
-          )}
         </div>
       ) : (
         <Alert className='border-t'>
