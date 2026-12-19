@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"net"
+	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -119,11 +122,16 @@ func (sampler *systemResourceSampler) collect() model.SystemResourcePoint {
 	if interfacesErr == nil && countersErr == nil {
 		eligible := make(map[string]bool, len(interfaces))
 		for _, nic := range interfaces {
-			eligible[nic.Name] = nic.Flags&net.FlagLoopback == 0 && nic.Flags&net.FlagUp != 0
+			if nic.Flags&net.FlagLoopback == 0 && nic.Flags&net.FlagUp != 0 {
+				eligible[nic.Name] = true
+			}
 		}
+		ipv4Routes, _ := os.ReadFile("/proc/net/route")
+		ipv6Routes, _ := os.ReadFile("/proc/net/ipv6_route")
+		counted := uplinkInterfaces(eligible, string(ipv4Routes), string(ipv6Routes))
 		network = make(map[string]gnet.IOCountersStat)
 		for _, counter := range counters {
-			if eligible[counter.Name] {
+			if counted[counter.Name] {
 				network[counter.Name] = counter
 			}
 		}
@@ -140,6 +148,40 @@ func (sampler *systemResourceSampler) collect() model.SystemResourcePoint {
 		point.DiskTotal = &disk.Total
 	}
 	return point
+}
+
+// Bytes a container or tunnel exchanges with the outside also cross the
+// uplink, so counting docker0, veth* or wg0 as well would count them twice,
+// and containers starting or stopping would keep changing the set. Only the
+// interfaces that hold a default route in the Linux routing tables
+// (/proc/net/route, /proc/net/ipv6_route) count; inside a container that is
+// the container's own interface. Without such a route, or without these files
+// (macOS, Windows), every eligible interface counts.
+func uplinkInterfaces(eligible map[string]bool, ipv4Routes, ipv6Routes string) map[string]bool {
+	// RTF_UP set and RTF_REJECT clear: the kernel routes through it.
+	usable := func(flags string) bool {
+		value, err := strconv.ParseUint(flags, 16, 32)
+		return err == nil && value&0x1 != 0 && value&0x200 == 0
+	}
+	uplinks := make(map[string]bool)
+	for line := range strings.Lines(ipv4Routes) {
+		// Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT
+		fields := strings.Fields(line)
+		if len(fields) >= 8 && fields[1] == "00000000" && fields[7] == "00000000" && usable(fields[3]) && eligible[fields[0]] {
+			uplinks[fields[0]] = true
+		}
+	}
+	for line := range strings.Lines(ipv6Routes) {
+		// Destination PrefixLength Source PrefixLength NextHop Metric RefCnt Use Flags Iface
+		fields := strings.Fields(line)
+		if len(fields) == 10 && strings.Trim(fields[0], "0") == "" && fields[1] == "00" && usable(fields[8]) && eligible[fields[9]] {
+			uplinks[fields[9]] = true
+		}
+	}
+	if len(uplinks) == 0 {
+		return eligible
+	}
+	return uplinks
 }
 
 // Counter resets, interface changes, failed reads and the first sample break

@@ -266,7 +266,7 @@ describe('server traffic', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Traffic settings' }))
     const form = within(screen.getByRole('dialog'))
-    expect(form.getByText(/Virtual interfaces/)).toBeVisible()
+    expect(form.getByText(/hold the default route/)).toBeVisible()
     const limit = form.getByLabelText('Monthly traffic limit (GB)')
     await user.clear(limit)
     await user.type(limit, '60.125')

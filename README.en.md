@@ -16,7 +16,7 @@ Self-hosted AI gateway and LLM router built on new-api · adaptive multi-channel
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**Latest update 2026-12-08** Supplier channel publication resumes after a restart and uses current group permissions. GLM balance refreshes preserve active plans and show the remaining credits reported by Zhipu. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**Latest update 2026-12-18** Server traffic counts only the interfaces that hold the default route, so virtual interfaces are no longer counted twice. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
 
 [Features](#sr-purpose) · [Quick start](#sr-start) · [Routing](#sr-routing) · [Suppliers](#sr-suppliers) · [Channel limits](#sr-channel-limits) · [Configuration](#sr-config) · [Changelog](#sr-changelog) · [FAQ](#sr-faq) · [Development](#sr-development) · [Contributing](#sr-contributing) · [Upstream and license](#sr-upstream)
 
@@ -263,6 +263,10 @@ Supplier permissions, limits and recovery rules are defined in the [channel supp
 ## Changelog
 
 Newest first, limited to changes you notice when using the gateway. The full record is the [commit history](https://github.com/d100000/SmartRouter-v2/commits/main/).
+
+### 2026-12-18
+
+- **Server traffic**: only the interfaces that hold the default route are counted. Virtual interfaces such as docker0, veth and WireGuard used to be counted too, so a server running Docker or a VPN counted the same bytes more than once, and containers starting or stopping marked the current cycle as incomplete and hid the projection. The network rate in the overview counts the same interfaces. Without a default route, all active non-loopback interfaces are still counted; inside a container, only the container's own traffic is visible. **Upgrade note**: on a server that counted virtual interfaces, the cycle in progress at the upgrade keeps the bytes counted twice before it and shows as incomplete.
 
 ### 2026-12-08
 

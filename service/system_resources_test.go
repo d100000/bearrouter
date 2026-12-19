@@ -79,6 +79,66 @@ func TestSystemResourceCounterRates(t *testing.T) {
 	assert.Nil(t, point.NetworkReceive)
 }
 
+func TestSystemResourceUplinkInterfaces(t *testing.T) {
+	const ipv4Header = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+	const ipv6Unreachable = "00000000000000000000000000000000 00 00000000000000000000000000000000 00 00000000000000000000000000000000 ffffffff 00000001 00000000 00200200       lo\n"
+	dockerHost := map[string]bool{"eth0": true, "docker0": true, "veth1a2b": true, "wg0": true, "tun0": true}
+	for _, tc := range []struct {
+		name     string
+		eligible map[string]bool
+		ipv4     string
+		ipv6     string
+		want     map[string]bool
+	}{
+		{
+			name:     "container bridge, veth and tunnel traffic also crosses the uplink",
+			eligible: dockerHost,
+			ipv4: ipv4Header +
+				"eth0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n" +
+				"eth0\t0000A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n" +
+				"docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n" +
+				"wg0\t0000000A\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n" +
+				// OpenVPN redirect-gateway def1 covers 0.0.0.0/1 and 128.0.0.0/1, not the default route.
+				"tun0\t00000000\t0100080A\t0003\t0\t0\t0\t00000080\t0\t0\t0\n" +
+				"tun0\t00000080\t0100080A\t0003\t0\t0\t0\t00000080\t0\t0\t0\n",
+			ipv6: ipv6Unreachable,
+			want: map[string]bool{"eth0": true},
+		},
+		{
+			name:     "every uplink of a multi-homed host counts",
+			eligible: map[string]bool{"eth0": true, "eth1": true, "docker0": true},
+			ipv4: ipv4Header +
+				"eth0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n" +
+				"eth1\t00000000\t0101A8C0\t0003\t0\t0\t200\t00000000\t0\t0\t0\n",
+			want: map[string]bool{"eth0": true, "eth1": true},
+		},
+		{
+			name:     "IPv6-only host uses the IPv6 default route",
+			eligible: map[string]bool{"ens3": true, "docker0": true},
+			ipv4:     ipv4Header,
+			ipv6: "00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe800000000000000000000000000001 00000400 00000001 00000000 00450003     ens3\n" +
+				"fe800000000000000000000000000000 40 00000000000000000000000000000000 00 00000000000000000000000000000000 00000100 00000001 00000000 00000001     ens3\n" +
+				ipv6Unreachable,
+			want: map[string]bool{"ens3": true},
+		},
+		{
+			name:     "no routing tables outside Linux keeps every eligible interface",
+			eligible: map[string]bool{"en0": true, "utun3": true},
+			want:     map[string]bool{"en0": true, "utun3": true},
+		},
+		{
+			name:     "a default route on an interface that is down keeps every eligible interface",
+			eligible: map[string]bool{"eth1": true, "docker0": true},
+			ipv4:     ipv4Header + "eth0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n",
+			want:     map[string]bool{"eth1": true, "docker0": true},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, uplinkInterfaces(tc.eligible, tc.ipv4, tc.ipv6))
+		})
+	}
+}
+
 func TestSystemResourceDatabaseMatrix(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {

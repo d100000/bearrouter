@@ -131,7 +131,7 @@ export function TrafficSettingsDialog(props: {
         <>
           <span className='block break-all'>{props.node}</span>
           {t(
-            'Traffic includes all visible active non-loopback interfaces. Virtual interfaces may cause totals to differ from your provider’s bill.'
+            'Traffic counts the interfaces that hold the default route, so container and tunnel traffic is not counted twice. Without a default route, all active non-loopback interfaces count. Inside a container, only the container’s own traffic is visible.'
           )}
         </>
       }

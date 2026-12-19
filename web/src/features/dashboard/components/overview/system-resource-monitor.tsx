@@ -239,7 +239,7 @@ export function SystemResourceMonitor() {
           'History is sampled every minute and retained for 24 hours. Gaps indicate missing samples.'
         )}{' '}
         {t(
-          'CPU and memory reflect the host visible to the gateway. Disk uses the cache filesystem; network sums active non-loopback interfaces.'
+          'CPU and memory reflect the host visible to the gateway. Disk uses the cache filesystem; network sums the interfaces that hold the default route, or all active non-loopback interfaces if there is none.'
         )}
       </p>
     </section>

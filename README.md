@@ -17,7 +17,7 @@
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**最近更新 2026-12-08**　供应商渠道发布可在重启后继续，分组变更按最新授权执行。智谱 GLM 余额刷新保留有效套餐并显示上游剩余积分。 · [更新日志](#sr-changelog) · [全部提交](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**最近更新 2026-12-18**　服务器流量只统计默认路由所在的网卡，不再重复计入虚拟网卡。 · [更新日志](#sr-changelog) · [全部提交](https://github.com/d100000/SmartRouter-v2/commits/main/)
 
 <p>
   <a href="#sr-start"><img src="./assets/readme/quick-start.svg" alt="快速开始"></a>
@@ -270,6 +270,10 @@ SUPPLIER_CREDENTIAL_ACTIVE_KEY=v1
 ## 更新日志
 
 按日期倒序，只列出使用时能感受到的变化；完整记录见[提交历史](https://github.com/d100000/SmartRouter-v2/commits/main/)。
+
+### 2026-12-18
+
+- **服务器流量**：只统计默认路由所在的网卡。此前 docker0、veth、WireGuard 等虚拟网卡也会计入，装有 Docker 或 VPN 的服务器会把同一份流量重复计算，容器启停还会让当前周期显示为数据不完整、不再给出用量预测；概览中的网络速率同样只统计这些网卡。找不到默认路由时仍统计所有活动的非回环网卡；在容器中运行时只能统计到容器自身的流量。**升级提示**：此前统计到虚拟网卡的服务器，升级时所在周期的累计用量仍包含升级前重复计入的部分，该周期会显示为数据不完整。
 
 ### 2026-12-08
 
