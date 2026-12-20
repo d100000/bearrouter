@@ -724,6 +724,41 @@ describe('routing dashboard interactions', () => {
     expect(within(primary).getByText(/3 \/ Unlimited/)).toBeVisible()
   })
 
+  test('a dimension with supplier channels shows the platform-level weight and priority and explains the two levels', async () => {
+    const user = userEvent.setup()
+    snapshot.channels[0].platform = { supplier: true, weight: 13, priority: 7 }
+    snapshot.channels[1].platform = { supplier: false, weight: 0, priority: 4 }
+    render(<Scheduling />, { wrapper: Wrapper })
+    await user.click(await screen.findByRole('tab', { name: 'Groups' }))
+    const supplier = screen.getByRole('row', { name: /Primary/ })
+    expect(within(supplier).getByText('Supplier channel')).toBeVisible()
+    expect(within(supplier).getByText('13')).toBeVisible()
+    expect(within(supplier).getByText('Priority: 7')).toBeVisible()
+    expect(
+      within(supplier).getByText('Inside the supplier: weight 50, priority 10')
+    ).toBeVisible()
+    const platform = screen.getByRole('row', { name: /Disabled upstream/ })
+    expect(within(platform).getByText('Priority: 4')).toBeVisible()
+    expect(
+      within(platform).queryByText('Supplier channel')
+    ).not.toBeInTheDocument()
+    expect(
+      within(platform).queryByText(/Inside the supplier/)
+    ).not.toBeInTheDocument()
+    expect(screen.getByText(/routing has two levels/)).toBeVisible()
+  })
+
+  test('a dimension without supplier channels shows each channel weight and no two-level note', async () => {
+    const user = userEvent.setup()
+    render(<Scheduling />, { wrapper: Wrapper })
+    await user.click(await screen.findByRole('tab', { name: 'Groups' }))
+    const primary = screen.getByRole('row', { name: /Primary/ })
+    expect(within(primary).getByText('50')).toBeVisible()
+    expect(within(primary).getByText('Priority: 10')).toBeVisible()
+    expect(screen.queryByText('Supplier channel')).not.toBeInTheDocument()
+    expect(screen.queryByText(/routing has two levels/)).not.toBeInTheDocument()
+  })
+
   test('capacity refusals surface as a watchpoint with their bypass count', async () => {
     snapshot.summary.capacity_skips_30m = 7
     snapshot.summary.capacity_exhausted_30m = 2

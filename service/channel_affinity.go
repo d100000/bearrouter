@@ -31,7 +31,9 @@ const (
 	ginKeyChannelAffinityObserved    = "channel_affinity_observed_channel"
 	ginKeyChannelAffinityPreserved   = "channel_affinity_preserved"
 	ginKeyChannelAffinityReleased    = "channel_affinity_released"
-	ginKeyChannelAffinityTouch       = "channel_affinity_touch"
+	// The Auto group whose turn the session binding waits for.
+	ginKeyChannelAffinityDeferredGroup = "channel_affinity_deferred_group"
+	ginKeyChannelAffinityTouch         = "channel_affinity_touch"
 
 	// channelAffinitySeenPrefix marks the entry that records when a session
 	// bound below another priority tier last used its binding to that
@@ -813,9 +815,9 @@ func channelAffinityIdle(c *gin.Context, boundChannelID int) bool {
 
 // releaseChannelAffinity lets this request rebind its session to the channel
 // that serves it, even when bindings otherwise never switch on success.
-func releaseChannelAffinity(c *gin.Context, channelID int) {
+func releaseChannelAffinity(c *gin.Context, channelID int, reason string) {
 	c.Set(ginKeyChannelAffinityReleased, true)
-	RequestPolicy(c).AddEvent(PolicyEvent{ChannelID: channelID, Decision: PolicyDecision{Action: "release", Reason: "session_binding_returns_to_priority", Source: "session_rule"}})
+	RequestPolicy(c).AddEvent(PolicyEvent{ChannelID: channelID, Decision: PolicyDecision{Action: "release", Reason: reason, Source: "session_rule"}})
 }
 
 // ChannelAffinityWrite carries the conditional cache update without retaining

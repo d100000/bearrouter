@@ -155,6 +155,11 @@ export function ChannelTable(props: {
               <span className='text-muted-foreground'>
                 #{channel.channel_id}
               </span>
+              {channel.platform?.supplier && (
+                <Badge variant='outline' className='ml-2'>
+                  {t('Supplier channel')}
+                </Badge>
+              )}
             </TableCell>
             <TableCell>
               {channel.status === 1 ? t('Enabled') : t('Disabled')}
@@ -166,10 +171,22 @@ export function ChannelTable(props: {
               {weightFormatter.format(channel.effective_weight)}
             </TableCell>
             <TableCell className='tabular-nums'>
-              {number(channel.configured_weight)}
+              {number(channel.platform?.weight ?? channel.configured_weight)}
               <span className='text-muted-foreground block'>
-                {t('Priority')}: {number(channel.priority)}
+                {t('Priority')}:{' '}
+                {number(channel.platform?.priority ?? channel.priority)}
               </span>
+              {channel.platform?.supplier && (
+                <span className='text-muted-foreground block'>
+                  {t(
+                    'Inside the supplier: weight {{weight}}, priority {{priority}}',
+                    {
+                      weight: number(channel.configured_weight),
+                      priority: number(channel.priority),
+                    }
+                  )}
+                </span>
+              )}
             </TableCell>
             <TableCell className='tabular-nums'>
               {number(channel.dispatches_30m)}

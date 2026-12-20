@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { AuthSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
+import { AccessProtectionSection } from './access-protection-section'
 import { BasicAuthSection } from './basic-auth-section'
 import { BotProtectionSection } from './bot-protection-section'
 import { CustomOAuthSection } from './custom-oauth/custom-oauth-section'
@@ -111,6 +112,28 @@ const AUTH_SECTIONS = [
           TurnstileCheckEnabled: settings.TurnstileCheckEnabled,
           TurnstileSiteKey: settings.TurnstileSiteKey,
           TurnstileSecretKey: settings.TurnstileSecretKey,
+        }}
+      />
+    ),
+  },
+  {
+    id: 'access-protection',
+    titleKey: 'Sign-in and Sign-up Protection',
+    build: (settings: AuthSettings) => (
+      <AccessProtectionSection
+        defaultValues={{
+          'auth_protection.cooldown_enabled':
+            settings['auth_protection.cooldown_enabled'],
+          'auth_protection.failure_threshold':
+            settings['auth_protection.failure_threshold'],
+          'auth_protection.first_cooldown_minutes':
+            settings['auth_protection.first_cooldown_minutes'],
+          'auth_protection.repeat_cooldown_minutes':
+            settings['auth_protection.repeat_cooldown_minutes'],
+          'auth_protection.register_challenge_enabled':
+            settings['auth_protection.register_challenge_enabled'],
+          'auth_protection.register_behavior_enabled':
+            settings['auth_protection.register_behavior_enabled'],
         }}
       />
     ),

@@ -65,6 +65,9 @@ func Login(c *gin.Context) {
 	if !requirePasswordLogin(c) {
 		return
 	}
+	if refuseDuringAuthCooldown(c, model.AuthCooldownLogin) {
+		return
+	}
 	var loginRequest LoginRequest
 	err := common.DecodeJson(c.Request.Body, &loginRequest)
 	if err != nil {
@@ -101,8 +104,17 @@ func Login(c *gin.Context) {
 		case errors.Is(err, model.ErrUserEmptyCredentials):
 			common.ApiErrorT(c, "Invalid parameters")
 		default:
-			common.ApiErrorT(c, "Username or password is incorrect, or user has been banned")
+			// Counted per client address, whatever account was named.
+			if !countAuthFailure(c, model.AuthCooldownLogin) {
+				common.ApiErrorT(c, "Username or password is incorrect, or user has been banned")
+			}
 		}
+		return
+	}
+	// Requests sent in parallel all pass the first check. One that carries
+	// the right password is refused as well once the others have started the
+	// cooldown, so a burst gets no more guesses than the threshold allows.
+	if refuseDuringAuthCooldown(c, model.AuthCooldownLogin) {
 		return
 	}
 
@@ -244,11 +256,18 @@ func Register(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	var user model.User
-	if err := common.DecodeJson(c.Request.Body, &user); err != nil {
+	if refuseDuringAuthCooldown(c, model.AuthCooldownRegister) {
+		return
+	}
+	var request struct {
+		model.User
+		signupVerificationInput
+	}
+	if err := common.DecodeJson(c.Request.Body, &request); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	user := request.User
 	user.Username = strings.TrimSpace(user.Username)
 	user.Email = model.NormalizeEmail(user.Email)
 	if user.Username == "" {
@@ -257,6 +276,10 @@ func Register(c *gin.Context) {
 	}
 	if err := common.Validate.Struct(&user); err != nil {
 		common.ApiErrorT(c, "Invalid input {{error}}", map[string]any{"error": err.Error()})
+		return
+	}
+	// The question is used up here, so every later error needs a new one.
+	if !passSignupVerification(c, request.signupVerificationInput) {
 		return
 	}
 	verifiedEmail := ""
@@ -360,6 +383,9 @@ func GetAllUsers(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
 	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
 	users, total, err := model.GetAllUsers(pageInfo, sortOptions)
+	if err == nil {
+		err = attachAffiliateInfo(users)
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -390,6 +416,9 @@ func SearchUsers(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
 	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
 	users, total, err := model.SearchUsers(keyword, group, role, status, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), sortOptions)
+	if err == nil {
+		err = attachAffiliateInfo(users)
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -1063,10 +1092,6 @@ func CreateUser(c *gin.Context) {
 		}
 		if _, ok := middleware.GetSessionAuthIdentity(c); !ok {
 			common.ApiErrorT(c, "The current sign-in method does not support security verification")
-			return
-		}
-		if !common.SessionCookieSecure || !common.RequestUsesTrustedHTTPS(c.Request) {
-			common.ApiErrorT(c, "Supplier credentials require HTTPS and secure session cookies")
 			return
 		}
 	}

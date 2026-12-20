@@ -317,7 +317,7 @@ func TestSecurityLoginFactorStateDoesNotAddPasswordLoginQueries(t *testing.T) {
 	queries = 0
 	response := securityEnrollmentRequest("POST", "/api/user/login", `{"username":"enrollment-user","password":"enrollment-password"}`, "", service.AuthIdentity{}, Login)
 	assert.Contains(t, response.Body.String(), `"require_verification":true`)
-	assert.Equal(t, 2, queries, "only the existing credential lookup and the replacement factor-state lookup run before the challenge")
+	assert.Equal(t, 4, queries, "only the address cooldown lookup, the existing credential lookup, the cooldown lookup after it and the replacement factor-state lookup run before the challenge")
 }
 
 type boundLoginOAuthProvider struct {

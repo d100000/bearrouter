@@ -40,6 +40,7 @@ import type {
   TwoFAPayload,
   RegisterPayload,
   ApiResponse,
+  SignupChallengeResponse,
 } from './types'
 
 // ============================================================================
@@ -251,6 +252,15 @@ export async function register(payload: RegisterPayload): Promise<ApiResponse> {
   const res = await api.post(`/api/user/register`, payload, {
     params: { turnstile: payload.turnstile ?? '' },
   })
+  return res.data
+}
+
+// The arithmetic question a visitor answers before registering
+export async function getSignupChallenge(): Promise<SignupChallengeResponse> {
+  const res = await api.get<SignupChallengeResponse>(
+    '/api/user/register/challenge',
+    { skipAuthRefresh: true, skipErrorHandler: true, disableDuplicate: true }
+  )
   return res.data
 }
 

@@ -416,10 +416,6 @@ func GetSupplierChannel(c *gin.Context) {
 }
 
 func SaveSupplierChannel(c *gin.Context) {
-	if !common.SessionCookieSecure || !common.RequestUsesTrustedHTTPS(c.Request) {
-		common.ApiErrorT(c, "Supplier credentials require HTTPS and secure session cookies")
-		return
-	}
 	var request supplierChannelRequest
 	if !decodeSupplierRequest(c, &request, "name", "template_id", "base_url", "key", "models", "groups", "remark", "version") {
 		return
@@ -1044,10 +1040,6 @@ func SaveSupplierAccount(c *gin.Context) {
 		}
 		if _, ok := middleware.GetSessionAuthIdentity(c); !ok {
 			common.ApiErrorT(c, "The current sign-in method does not support security verification")
-			return
-		}
-		if !common.SessionCookieSecure || !common.RequestUsesTrustedHTTPS(c.Request) {
-			common.ApiErrorT(c, "Supplier credentials require HTTPS and secure session cookies")
 			return
 		}
 		user = model.User{

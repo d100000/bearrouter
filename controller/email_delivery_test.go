@@ -302,6 +302,7 @@ func TestPublicEmailResponsesDoNotWaitForDelivery(t *testing.T) {
 
 func TestRegistrationEmailRequiresSuccessfulLookupAndSingleUseCode(t *testing.T) {
 	db := setupManageUserTestDB(t)
+	disableAuthProtectionForTest(t)
 	const email = "signup@example.org"
 	register, password, verification := common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled
 	common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = true, true, true

@@ -71,6 +71,12 @@ const defaultAuthSettings: AuthSettings = {
   'passkey.allow_insecure_origin': false,
   'passkey.user_verification': 'preferred',
   'passkey.attachment_preference': '',
+  'auth_protection.cooldown_enabled': true,
+  'auth_protection.failure_threshold': 10,
+  'auth_protection.first_cooldown_minutes': 15,
+  'auth_protection.repeat_cooldown_minutes': 180,
+  'auth_protection.register_challenge_enabled': true,
+  'auth_protection.register_behavior_enabled': true,
 }
 
 export function AuthSettings() {

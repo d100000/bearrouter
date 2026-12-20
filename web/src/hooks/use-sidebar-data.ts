@@ -23,6 +23,7 @@ import {
   CreditCard,
   FileText,
   FlaskConical,
+  HandCoins,
   HeartPulse,
   Key,
   LayoutDashboard,
@@ -32,6 +33,7 @@ import {
   Radio,
   ServerCog,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Ticket,
   User,
@@ -159,6 +161,12 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             requiredRole: ROLE.ADMIN,
           },
           {
+            title: t('Sign-in Cooldowns'),
+            url: '/auth-cooldown',
+            icon: ShieldAlert,
+            requiredRole: ROLE.ADMIN,
+          },
+          {
             title: t('Scheduling Center'),
             url: '/scheduling',
             configUrls: ['/channels'],
@@ -191,6 +199,12 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Users'),
             url: '/users',
             icon: Users,
+          },
+          {
+            title: t('Commission Management'),
+            url: '/affiliate',
+            icon: HandCoins,
+            requiredRole: ROLE.ADMIN,
           },
           {
             title: t('Redemption Codes'),

@@ -9,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-contrib/static"
 	"github.com/gin-gonic/gin"
 )
@@ -119,10 +120,10 @@ func redisFixedWindowTake(ctx context.Context, key string, maxRequestNum int, du
 	return allowedValue == 1, count, ttlSeconds, nil
 }
 
-func redisRateLimiter(c *gin.Context, maxRequestNum int, duration int64, mark string) {
+func redisRateLimiter(c *gin.Context, client string, maxRequestNum int, duration int64, mark string) {
 	allowed, _, ttlSeconds, err := redisFixedWindowTake(
 		c.Request.Context(),
-		redisIPRateLimitKey(mark, c.ClientIP()),
+		redisIPRateLimitKey(mark, client),
 		maxRequestNum,
 		duration,
 	)
@@ -141,8 +142,8 @@ func redisRateLimiter(c *gin.Context, maxRequestNum int, duration int64, mark st
 	}
 }
 
-func memoryRateLimiter(c *gin.Context, maxRequestNum int, duration int64, mark string) {
-	key := mark + c.ClientIP()
+func memoryRateLimiter(c *gin.Context, client string, maxRequestNum int, duration int64, mark string) {
+	key := mark + client
 	if !inMemoryRateLimiter.Request(key, maxRequestNum, duration) {
 		writeRateLimited(c, duration)
 		return
@@ -162,15 +163,21 @@ func writeRateLimited(c *gin.Context, retryAfterSeconds int64) {
 }
 
 func rateLimitFactory(maxRequestNum int, duration int64, mark string) func(c *gin.Context) {
+	return rateLimitFactoryBy(maxRequestNum, duration, mark, (*gin.Context).ClientIP)
+}
+
+// rateLimitFactoryBy is rateLimitFactory with the requests counted under the
+// name client returns instead of the exact client address.
+func rateLimitFactoryBy(maxRequestNum int, duration int64, mark string, client func(c *gin.Context) string) func(c *gin.Context) {
 	if common.RedisEnabled {
 		return func(c *gin.Context) {
-			redisRateLimiter(c, maxRequestNum, duration, mark)
+			redisRateLimiter(c, client(c), maxRequestNum, duration, mark)
 		}
 	}
 	// It's safe to call multi times.
 	inMemoryRateLimiter.Init(common.RateLimitKeyExpirationDuration)
 	return func(c *gin.Context) {
-		memoryRateLimiter(c, maxRequestNum, duration, mark)
+		memoryRateLimiter(c, client(c), maxRequestNum, duration, mark)
 	}
 }
 
@@ -206,6 +213,22 @@ func GlobalAPIRateLimit() func(c *gin.Context) {
 func CriticalRateLimit() func(c *gin.Context) {
 	if common.CriticalRateLimitEnable {
 		return rateLimitFactory(common.CriticalRateLimitNum, common.CriticalRateLimitDuration, "CT")
+	}
+	return defNext
+}
+
+// SignupChallengeRateLimit keeps issuing sign-up questions out of the budget
+// that sign-in and sign-up attempts share. Every question is a stored row, so
+// an IPv6 client is counted by its /64 like the cooldown counts it, not by
+// each address it can use.
+func SignupChallengeRateLimit() func(c *gin.Context) {
+	if common.CriticalRateLimitEnable {
+		return rateLimitFactoryBy(common.CriticalRateLimitNum, common.CriticalRateLimitDuration, "SC", func(c *gin.Context) string {
+			if address := model.AuthCooldownAddress(c.ClientIP()); address != "" {
+				return address
+			}
+			return c.ClientIP()
+		})
 	}
 	return defNext
 }

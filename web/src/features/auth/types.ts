@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { AuthBundle } from '@/stores/auth-store'
 
+import type { SignupBehavior } from './lib/signup-behavior'
 import type { LoginResult } from './secure-verification/types'
 
 // ============================================================================
@@ -43,6 +44,23 @@ export interface RegisterPayload {
   verification_code?: string
   aff_code?: string
   turnstile?: string
+  challenge_token?: string
+  challenge_answer?: string
+  behavior?: SignupBehavior
+}
+
+export interface SignupChallengeResponse {
+  success: boolean
+  message?: string
+  code?: string
+  cooldown_seconds?: number
+  data?: {
+    enabled: boolean
+    behavior?: boolean
+    token?: string
+    question?: string
+    expires_in?: number
+  }
 }
 
 export interface PasswordResetPayload {

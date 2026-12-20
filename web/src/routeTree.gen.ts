@@ -34,6 +34,8 @@ import { Route as PricingIndexRouteImport } from './routes/pricing/index'
 import { Route as RankingsIndexRouteImport } from './routes/rankings/index'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
 import { Route as authUserResetRouteImport } from './routes/(auth)/user/reset'
+import { Route as AuthenticatedAffiliateIndexRouteImport } from './routes/_authenticated/affiliate/index'
+import { Route as AuthenticatedAuthCooldownIndexRouteImport } from './routes/_authenticated/auth-cooldown/index'
 import { Route as AuthenticatedChannelOverviewIndexRouteImport } from './routes/_authenticated/channel-overview/index'
 import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authenticated/channels/index'
 import { Route as AuthenticatedChatChatIdRouteImport } from './routes/_authenticated/chat/$chatId'
@@ -204,6 +206,18 @@ const authUserResetRoute = authUserResetRouteImport.update({
   path: '/user/reset',
   getParentRoute: () => authRouteRoute,
 } as any)
+const AuthenticatedAffiliateIndexRoute =
+  AuthenticatedAffiliateIndexRouteImport.update({
+    id: '/affiliate/',
+    path: '/affiliate/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAuthCooldownIndexRoute =
+  AuthenticatedAuthCooldownIndexRouteImport.update({
+    id: '/auth-cooldown/',
+    path: '/auth-cooldown/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedChannelOverviewIndexRoute =
   AuthenticatedChannelOverviewIndexRouteImport.update({
     id: '/channel-overview/',
@@ -501,6 +515,8 @@ export interface FileRoutesByFullPath {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/affiliate/': typeof AuthenticatedAffiliateIndexRoute
+  '/auth-cooldown/': typeof AuthenticatedAuthCooldownIndexRoute
   '/channel-overview/': typeof AuthenticatedChannelOverviewIndexRoute
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -570,6 +586,8 @@ export interface FileRoutesByTo {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/affiliate': typeof AuthenticatedAffiliateIndexRoute
+  '/auth-cooldown': typeof AuthenticatedAuthCooldownIndexRoute
   '/channel-overview': typeof AuthenticatedChannelOverviewIndexRoute
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
@@ -643,6 +661,8 @@ export interface FileRoutesById {
   '/_authenticated/models/$section': typeof AuthenticatedModelsSectionRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/_authenticated/affiliate/': typeof AuthenticatedAffiliateIndexRoute
+  '/_authenticated/auth-cooldown/': typeof AuthenticatedAuthCooldownIndexRoute
   '/_authenticated/channel-overview/': typeof AuthenticatedChannelOverviewIndexRoute
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -715,6 +735,8 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/affiliate/'
+    | '/auth-cooldown/'
     | '/channel-overview/'
     | '/channels/'
     | '/dashboard/'
@@ -784,6 +806,8 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/affiliate'
+    | '/auth-cooldown'
     | '/channel-overview'
     | '/channels'
     | '/dashboard'
@@ -856,6 +880,8 @@ export interface FileRouteTypes {
     | '/_authenticated/models/$section'
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/usage-logs/audit'
+    | '/_authenticated/affiliate/'
+    | '/_authenticated/auth-cooldown/'
     | '/_authenticated/channel-overview/'
     | '/_authenticated/channels/'
     | '/_authenticated/dashboard/'
@@ -1092,6 +1118,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/user/reset'
       preLoaderRoute: typeof authUserResetRouteImport
       parentRoute: typeof authRouteRoute
+    }
+    '/_authenticated/affiliate/': {
+      id: '/_authenticated/affiliate/'
+      path: '/affiliate'
+      fullPath: '/affiliate/'
+      preLoaderRoute: typeof AuthenticatedAffiliateIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/auth-cooldown/': {
+      id: '/_authenticated/auth-cooldown/'
+      path: '/auth-cooldown'
+      fullPath: '/auth-cooldown/'
+      preLoaderRoute: typeof AuthenticatedAuthCooldownIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/channel-overview/': {
       id: '/_authenticated/channel-overview/'
@@ -1509,6 +1549,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedModelsSectionRoute: typeof AuthenticatedModelsSectionRoute
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
   AuthenticatedUsageLogsAuditRoute: typeof AuthenticatedUsageLogsAuditRoute
+  AuthenticatedAffiliateIndexRoute: typeof AuthenticatedAffiliateIndexRoute
+  AuthenticatedAuthCooldownIndexRoute: typeof AuthenticatedAuthCooldownIndexRoute
   AuthenticatedChannelOverviewIndexRoute: typeof AuthenticatedChannelOverviewIndexRoute
   AuthenticatedChannelsIndexRoute: typeof AuthenticatedChannelsIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
@@ -1542,6 +1584,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedModelsSectionRoute: AuthenticatedModelsSectionRoute,
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,
   AuthenticatedUsageLogsAuditRoute: AuthenticatedUsageLogsAuditRoute,
+  AuthenticatedAffiliateIndexRoute: AuthenticatedAffiliateIndexRoute,
+  AuthenticatedAuthCooldownIndexRoute: AuthenticatedAuthCooldownIndexRoute,
   AuthenticatedChannelOverviewIndexRoute:
     AuthenticatedChannelOverviewIndexRoute,
   AuthenticatedChannelsIndexRoute: AuthenticatedChannelsIndexRoute,

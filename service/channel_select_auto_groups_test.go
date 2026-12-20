@@ -633,6 +633,82 @@ func TestSupplierPoolCapacityChangesApplyAcrossIdleModels(t *testing.T) {
 	assert.Zero(t, summary.CapacitySkips30m)
 }
 
+func TestSchedulingDashboardFollowsSupplierPoolLevel(t *testing.T) {
+	db := setupChannelSelectAutoGroupsTest(t)
+	require.NoError(t, db.AutoMigrate(&model.SupplierAccount{}))
+	const modelName = "supplier-dashboard-model"
+	key := scheduler.Key{Group: "default", Model: modelName}
+	setSchedulingTestConfig(t, []SchedulingConfig{{Group: "default", Model: modelName, Enabled: false, TargetSuccessRate: .95, TargetTTFTMS: 3000}})
+	require.NoError(t, db.Create(&model.SupplierAccount{SupplierID: "supplier-a", SupplyEnabled: true, AllowedTypes: "[1]", AllowedModels: modelName, Group: "default", PoolWeight: 1}).Error)
+	for id := 7501; id <= 7504; id++ {
+		createChannelSelectAutoGroupsChannel(t, db, id, "default", modelName)
+	}
+	supplierChannels, platformChannels := []int{7501, 7502}, []int{7503, 7504}
+	require.NoError(t, db.Model(&model.Channel{}).Where("id IN ?", supplierChannels).Updates(map[string]any{"owner_supplier_id": "supplier-a", "supplier_validated": true}).Error)
+	// A platform channel keeps the default weight of 0 unless an administrator sets one.
+	require.NoError(t, db.Model(&model.Channel{}).Where("id IN ?", platformChannels).Update("weight", 0).Error)
+	dashboard := func() map[int]scheduler.ChannelSnapshot {
+		model.InitChannelCache()
+		require.NoError(t, SyncSchedulingConfig())
+		routable, err := model.GetSatisfiedChannelCandidates("default", modelName, nil)
+		require.NoError(t, err)
+		candidates := make([]scheduler.Candidate, 0, len(routable))
+		for _, channel := range routable {
+			candidates = append(candidates, SchedulerCandidate(channel))
+		}
+		snapshot := scheduler.Default.Snapshot(key, candidates, false)
+		DescribeSupplierRouting(&snapshot, routable, routable, false)
+		rows := make(map[int]scheduler.ChannelSnapshot, len(snapshot.Channels))
+		for _, row := range snapshot.Channels {
+			rows[row.ChannelID] = row
+		}
+		require.Len(t, rows, 4)
+		return rows
+	}
+
+	// The supplier's pool weight of 1 beside platform weights of 0 takes every
+	// first selection; its two channels split it.
+	rows := dashboard()
+	for _, id := range supplierChannels {
+		assert.InDelta(t, .5, rows[id].SelectionProbability, 1e-12)
+		assert.InDelta(t, .5, rows[id].EffectiveWeight, 1e-12)
+		assert.Equal(t, &scheduler.PlatformRouting{Supplier: true, Weight: 1}, rows[id].Platform)
+	}
+	for _, id := range platformChannels {
+		assert.Zero(t, rows[id].SelectionProbability)
+		assert.Zero(t, rows[id].EffectiveWeight)
+		assert.Equal(t, &scheduler.PlatformRouting{}, rows[id].Platform)
+	}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	selected, err := schedulerSelectChannel(c, "default", modelName, 0, nil)
+	require.NoError(t, err)
+	require.NotNil(t, selected)
+	assert.Equal(t, "supplier-a", selected.OwnerSupplierID, "selection agrees with the dashboard")
+	EndSchedulingRequest(c)
+
+	// Equal platform weights give the supplier and each platform channel a third.
+	require.NoError(t, db.Model(&model.Channel{}).Where("id IN ?", platformChannels).Update("weight", 1).Error)
+	rows = dashboard()
+	for _, id := range supplierChannels {
+		assert.InDelta(t, 1.0/6, rows[id].SelectionProbability, 1e-12)
+	}
+	for _, id := range platformChannels {
+		assert.InDelta(t, 1.0/3, rows[id].SelectionProbability, 1e-12)
+		assert.Equal(t, &scheduler.PlatformRouting{Weight: 1}, rows[id].Platform)
+	}
+
+	// A supplier that cannot supply holds no share.
+	require.NoError(t, db.Model(&model.SupplierAccount{}).Where("supplier_id = ?", "supplier-a").Update("supply_enabled", false).Error)
+	rows = dashboard()
+	for _, id := range supplierChannels {
+		assert.Zero(t, rows[id].SelectionProbability)
+		assert.Equal(t, &scheduler.PlatformRouting{Supplier: true, Weight: 1}, rows[id].Platform)
+	}
+	for _, id := range platformChannels {
+		assert.InDelta(t, .5, rows[id].SelectionProbability, 1e-12)
+	}
+}
+
 func TestSchedulingColdFallbackSkipsUnavailableTiers(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -1146,6 +1222,119 @@ func TestSessionBindingSurvivesRequestFilter(t *testing.T) {
 			assert.Equal(t, bound, next.GetInt(ginKeyChannelAffinityUsedChannel))
 		})
 	}
+}
+
+func TestAutoGroupOrderComesBeforeSessionBinding(t *testing.T) {
+	db := setupChannelSelectAutoGroupsTest(t)
+	const name, first, bound, sibling = "auto-order-session", 6301, 6302, 6303
+	setSchedulingTestConfig(t, nil)
+	createChannelSelectAutoGroupsChannel(t, db, first, "vip", name)
+	createChannelSelectAutoGroupsChannel(t, db, bound, "default", name)
+	createChannelSelectAutoGroupsChannel(t, db, sibling, "default", name)
+	model.InitChannelCache()
+	require.NoError(t, SyncSchedulingConfig())
+
+	affinity := operation_setting.GetChannelAffinitySetting()
+	old := *affinity
+	t.Cleanup(func() { *affinity = old })
+	*affinity = operation_setting.ChannelAffinitySetting{
+		Enabled: true,
+		Rules: []operation_setting.ChannelAffinityRule{{
+			Name: t.Name(), ModelRegex: []string{".*"}, SessionMode: "prefer",
+			KeySources: []operation_setting.ChannelAffinityKeySource{{Type: "request_header", Key: "X-Session"}},
+		}},
+	}
+	newRequest := func() *gin.Context {
+		c := routingTestContext(t)
+		c.Request.Header.Set("X-Session", t.Name())
+		common.SetContextKey(c, constant.ContextKeyTokenAutoGroups, []string{"vip", "default"})
+		common.SetContextKey(c, constant.ContextKeyTokenCrossGroupRetry, true)
+		return c
+	}
+	bind := func(channelID int) {
+		seed := newRequest()
+		GetPreferredChannelByAffinity(seed, name, "auto")
+		ClearCurrentChannelAffinityCache(seed)
+		seed = newRequest()
+		_, found := GetPreferredChannelByAffinity(seed, name, "auto")
+		require.False(t, found)
+		RecordChannelAffinity(seed, channelID)
+	}
+	t.Cleanup(func() {
+		seed := newRequest()
+		GetPreferredChannelByAffinity(seed, name, "auto")
+		ClearCurrentChannelAffinityCache(seed)
+	})
+
+	// The first group can serve: it is asked before the binding in the second
+	// group, and the session then follows the channel that served it.
+	bind(bound)
+	c := newRequest()
+	retry := &RetryParam{Ctx: c, TokenGroup: "auto", ModelName: name}
+	selected, group, selectErr := SelectChannelForRequest(c, name, retry)
+	require.Nil(t, selectErr)
+	assert.Equal(t, first, selected.Id)
+	assert.Equal(t, "vip", group)
+	assert.Zero(t, c.GetInt(ginKeyChannelAffinityUsedChannel))
+
+	// The first group's attempt fails and the retry reaches the second group:
+	// the bound channel is taken there, not a weighted pick.
+	retry.IncreaseRetry()
+	selected, group, err := CacheGetRandomSatisfiedChannel(retry)
+	require.NoError(t, err)
+	require.NotNil(t, selected)
+	assert.Equal(t, bound, selected.Id)
+	assert.Equal(t, "default", group)
+	assert.Equal(t, bound, c.GetInt(ginKeyChannelAffinityUsedChannel))
+
+	// In its own group the binding is under the ordinary rule again: with
+	// switching off, a sibling that completes the request after the bound
+	// channel failed does not take the session over.
+	assert.False(t, c.GetBool(ginKeyChannelAffinityReleased))
+	c.Set("channel_id", sibling)
+	RecordChannelAffinity(c, sibling)
+	check := newRequest()
+	kept, found := GetPreferredChannelByAffinity(check, name, "auto")
+	require.True(t, found)
+	assert.Equal(t, bound, kept)
+
+	// A request the first group completes moves the binding to that group.
+	c = newRequest()
+	selected, _, selectErr = SelectChannelForRequest(c, name, &RetryParam{Ctx: c, TokenGroup: "auto", ModelName: name})
+	require.Nil(t, selectErr)
+	require.Equal(t, first, selected.Id)
+	c.Set("channel_id", first)
+	RecordChannelAffinity(c, first)
+	c = newRequest()
+	selected, _, selectErr = SelectChannelForRequest(c, name, &RetryParam{Ctx: c, TokenGroup: "auto", ModelName: name})
+	require.Nil(t, selectErr)
+	assert.Equal(t, first, selected.Id)
+	assert.Equal(t, first, c.GetInt(ginKeyChannelAffinityUsedChannel))
+
+	// With the first group out of service the request starts in the second
+	// group and takes the bound channel directly.
+	bind(bound)
+	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", first).Update("status", common.ChannelStatusManuallyDisabled).Error)
+	require.NoError(t, db.Model(&model.Ability{}).Where("channel_id = ?", first).Update("enabled", false).Error)
+	model.InitChannelCache()
+	require.NoError(t, SyncSchedulingConfig())
+	c = newRequest()
+	selected, group, selectErr = SelectChannelForRequest(c, name, &RetryParam{Ctx: c, TokenGroup: "auto", ModelName: name})
+	require.Nil(t, selectErr)
+	assert.Equal(t, bound, selected.Id)
+	assert.Equal(t, "default", group)
+	assert.Equal(t, bound, c.GetInt(ginKeyChannelAffinityUsedChannel))
+
+	// A strict session never leaves its binding for an earlier group.
+	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", first).Update("status", common.ChannelStatusEnabled).Error)
+	require.NoError(t, db.Model(&model.Ability{}).Where("channel_id = ?", first).Update("enabled", true).Error)
+	model.InitChannelCache()
+	require.NoError(t, SyncSchedulingConfig())
+	affinity.Rules[0].SessionMode = "strict"
+	c = newRequest()
+	selected, _, selectErr = SelectChannelForRequest(c, name, &RetryParam{Ctx: c, TokenGroup: "auto", ModelName: name})
+	require.Nil(t, selectErr)
+	assert.Equal(t, bound, selected.Id)
 }
 
 func TestSessionHealthBypassRequiresReservableSupplier(t *testing.T) {

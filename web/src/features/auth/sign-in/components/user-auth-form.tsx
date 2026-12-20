@@ -40,11 +40,14 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { login, wechatLoginByCode } from '@/features/auth/api'
+import { AuthCooldownNotice } from '@/features/auth/components/auth-cooldown-notice'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
 import { loginFormSchema } from '@/features/auth/constants'
+import { useAuthCooldown } from '@/features/auth/hooks/use-auth-cooldown'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
+import { readAuthCooldownSeconds } from '@/features/auth/lib/auth-cooldown'
 import { beginPasskeyLogin, finishPasskeyLogin } from '@/features/auth/passkey'
 import {
   requestPasskeyAssertion,
@@ -101,6 +104,8 @@ export function UserAuthForm({
     consumeTurnstileToken,
   } = useTurnstile()
   const { handleLoginResult } = useAuthRedirect()
+  const { remaining: cooldownRemaining, start: startCooldown } =
+    useAuthCooldown()
 
   const hasUserAgreement = Boolean(status?.user_agreement_enabled)
   const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
@@ -180,6 +185,8 @@ export function UserAuthForm({
         if (await handleLoginResult(res.data, redirectTo)) {
           toast.success(t('Welcome back!'))
         }
+      } else if (readAuthCooldownSeconds(res) > 0) {
+        startCooldown(readAuthCooldownSeconds(res))
       } else {
         handleServerError(createServerError(res, loginFailedMessage))
       }
@@ -388,11 +395,13 @@ export function UserAuthForm({
               )}
             />
 
+            <AuthCooldownNotice flow='login' remaining={cooldownRemaining} />
+
             {/* Submit Button */}
             <Button
               type='submit'
               className='mt-2 w-full justify-center gap-2'
-              disabled={isLoading}
+              disabled={isLoading || cooldownRemaining > 0}
             >
               {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
               {t('Sign in')}

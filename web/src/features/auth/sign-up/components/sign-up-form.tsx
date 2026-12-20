@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -44,12 +44,17 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { register, wechatLoginByCode } from '@/features/auth/api'
+import { AuthCooldownNotice } from '@/features/auth/components/auth-cooldown-notice'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
+import { SignupChallengeField } from '@/features/auth/components/signup-challenge-field'
 import { registerFormSchema } from '@/features/auth/constants'
+import { useAuthCooldown } from '@/features/auth/hooks/use-auth-cooldown'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useEmailVerification } from '@/features/auth/hooks/use-email-verification'
+import { useSignupChallenge } from '@/features/auth/hooks/use-signup-challenge'
 import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
+import { readAuthCooldownSeconds } from '@/features/auth/lib/auth-cooldown'
 import {
   getAffiliateCode,
   saveAffiliateCode,
@@ -121,6 +126,27 @@ export function SignUpForm({
     status?.data?.oauth_register_enabled ??
     true
   const hasWeChatLogin = Boolean(status?.wechat_login)
+  const challenge = useSignupChallenge(
+    Boolean(registrationEnabled && passwordRegisterEnabled)
+  )
+  const { remaining: cooldownRemaining, start: startCooldown } =
+    useAuthCooldown()
+  const challengeCooldown = challenge.cooldownSeconds
+  useEffect(() => {
+    if (challengeCooldown > 0) startCooldown(challengeCooldown)
+  }, [challengeCooldown, startCooldown])
+  // The server sends no question during a cooldown, so one is asked for
+  // when the countdown reaches zero.
+  const wasCoolingDown = useRef(false)
+  const refreshChallenge = challenge.refresh
+  useEffect(() => {
+    if (cooldownRemaining > 0) {
+      wasCoolingDown.current = true
+    } else if (wasCoolingDown.current) {
+      wasCoolingDown.current = false
+      refreshChallenge()
+    }
+  }, [cooldownRemaining, refreshChallenge])
 
   const wechatQrCodeUrl = useMemo(() => {
     return (
@@ -177,10 +203,30 @@ export function SignUpForm({
       }
     }
 
+    if (challenge.failed) {
+      // The server may require the question, so it is loaded before sending.
+      toast.error(t('The verification question could not be loaded.'))
+      challenge.refresh()
+      return
+    }
+    if (challenge.required && !challenge.answer.trim()) {
+      toast.error(t('Please answer the verification question'))
+      return
+    }
+    if (challenge.required && challenge.expired()) {
+      // Sending it would only count as a failed attempt.
+      toast.error(
+        t('The verification question has expired. Please answer the new one.')
+      )
+      challenge.refresh()
+      return
+    }
+
     const turnstileToken = consumeTurnstileToken()
     if (turnstileToken === null) return
 
     setIsLoading(true)
+    let created = false
     try {
       const res = await register({
         username: data.username,
@@ -189,11 +235,15 @@ export function SignUpForm({
         verification_code: verificationCode || undefined,
         aff_code: getAffiliateCode(),
         turnstile: turnstileToken,
+        ...(challenge.required ? await challenge.submission() : {}),
       })
 
       if (res?.success) {
+        created = true
         toast.success(t('Account created! Please sign in'))
         redirectToLogin()
+      } else if (readAuthCooldownSeconds(res) > 0) {
+        startCooldown(readAuthCooldownSeconds(res))
       } else {
         handleServerError(createServerError(res, t('Failed to create account')))
       }
@@ -203,6 +253,8 @@ export function SignUpForm({
       )
     } finally {
       setIsLoading(false)
+      // The server uses a question up on every attempt.
+      if (!created && challenge.required) challenge.refresh()
     }
   }
 
@@ -386,6 +438,24 @@ export function SignUpForm({
           </>
         )}
 
+        <SignupChallengeField challenge={challenge} disabled={isLoading} />
+        {challenge.failed && cooldownRemaining === 0 && (
+          <Alert variant='destructive'>
+            <AlertDescription className='flex items-center justify-between gap-2'>
+              {t('The verification question could not be loaded.')}
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={challenge.refresh}
+              >
+                {t('Retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        <AuthCooldownNotice flow='register' remaining={cooldownRemaining} />
+
         {/* Turnstile */}
         {isTurnstileEnabled && (
           <div className='mt-2'>
@@ -430,7 +500,8 @@ export function SignUpForm({
               isLoading ||
               isSendingCode ||
               (requiresLegalConsent && !agreedToLegal) ||
-              !turnstileReady
+              !turnstileReady ||
+              cooldownRemaining > 0
             }
           >
             {isLoading ? <Loader2 className='h-4 w-4 animate-spin' /> : null}

@@ -67,6 +67,9 @@ var auditContentTemplates = map[string]string{
 	"channel.upstream_apply":     "Applied upstream model changes to channel (ID: ${id})",
 	"channel.upstream_apply_all": "Applied upstream model changes to ${count} channels",
 
+	"user.affiliate_update": "Set the inviter level of user ${username} (ID: ${id}) to ${level}, own commission ratio ${ratio}",
+	"auth_cooldown.release": "Released the ${flow} cooldown of ${address}",
+
 	"redemption.create":       "Created ${count} redemption codes named ${name} (${quota} each)",
 	"redemption.delete_batch": "Batch deleted ${count} redemption codes",
 

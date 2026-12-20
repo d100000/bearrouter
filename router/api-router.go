@@ -96,6 +96,7 @@ func SetApiRouter(router *gin.Engine) {
 			userRoute.POST("/auth/refresh", middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), middleware.DisableCache(), controller.RefreshAuth)
 			userRoute.POST("/auth/logout", middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), middleware.DisableCache(), controller.AuthLogout)
 			userRoute.POST("/register", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, middleware.TurnstileCheck(), controller.Register)
+			userRoute.GET("/register/challenge", middleware.SignupChallengeRateLimit(), middleware.DisableCache(), controller.GetSignupChallenge)
 			userRoute.GET("/login/encryption-key", middleware.DisableCache(), controller.GetPasswordEncryptionKey)
 			userRoute.POST("/login", middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, middleware.TurnstileCheck(), controller.Login)
 			userRoute.POST("/login/2fa", middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, controller.Verify2FALogin)
@@ -138,6 +139,7 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/passkey/verify/finish", middleware.UserCriticalRateLimit("security-verification"), middleware.DisableCache(), controller.PasskeyVerifyFinish)
 				selfRoute.DELETE("/passkey", middleware.DisableCache(), controller.PasskeyDelete)
 				selfRoute.GET("/aff", controller.GetAffCode)
+				selfRoute.GET("/aff/commission", controller.GetAffiliateCommission)
 				selfRoute.GET("/topup/info", controller.GetTopUpInfo)
 				selfRoute.GET("/topup/self", controller.GetUserTopUps)
 				selfRoute.POST("/topup", middleware.CriticalRateLimit(), controller.TopUp)
@@ -183,6 +185,7 @@ func SetApiRouter(router *gin.Engine) {
 				adminRoute.POST("/", controller.CreateUser)
 				adminRoute.POST("/manage", controller.ManageUser)
 				adminRoute.PUT("/", controller.UpdateUser)
+				adminRoute.PUT("/:id/affiliate", controller.UpdateUserAffiliate)
 				adminRoute.DELETE("/:id", controller.DeleteUser)
 				adminRoute.DELETE("/:id/reset_passkey", controller.AdminResetPasskey)
 
@@ -377,6 +380,18 @@ func SetApiRouter(router *gin.Engine) {
 			errorAnalysisRoute.GET("/reports/:task_id/stream", controller.StreamErrorAnalysis)
 			errorAnalysisRoute.POST("/reports/:task_id/resume", middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), controller.ResumeErrorAnalysis)
 			errorAnalysisRoute.GET("/reports/:task_id/evidence", controller.GetErrorAnalysisReportEvidence)
+		}
+		authCooldownRoute := apiRouter.Group("/auth-cooldown", middleware.AdminAuth(), middleware.DisableCache())
+		{
+			authCooldownRoute.GET("", controller.ListAuthCooldowns)
+			authCooldownRoute.GET("/records", controller.ListAuthCooldownRecords)
+			authCooldownRoute.POST("/:id/release", middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), controller.ReleaseAuthCooldown)
+		}
+		affiliateRoute := apiRouter.Group("/affiliate", middleware.AdminAuth(), middleware.DisableCache())
+		{
+			affiliateRoute.GET("/totals", controller.GetAffiliateTotals)
+			affiliateRoute.GET("/inviters", controller.ListAffiliateInviters)
+			affiliateRoute.GET("/inviters/:id/invitees", controller.ListAffiliateInvitees)
 		}
 		systemTaskRoute := apiRouter.Group("/system-task")
 		systemTaskRoute.Use(middleware.RootAuth())

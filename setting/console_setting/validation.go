@@ -97,6 +97,8 @@ func ValidateConsoleSettings(settingsStr string, settingType string) error {
 		return validateAnnouncements(settingsStr)
 	case "FAQ":
 		return validateFAQ(settingsStr)
+	case "GlobalNotifications":
+		return validateGlobalNotifications(settingsStr)
 	case "UptimeKumaGroups":
 		return validateUptimeKumaGroups(settingsStr)
 	default:
@@ -254,6 +256,75 @@ func GetAnnouncements() []map[string]any {
 		return getPublishTime(list[i]).After(getPublishTime(list[j]))
 	})
 	return list
+}
+
+// A global notification is shown on every page of the site, as a floating
+// banner or as a dialog, between its optional start and end times.
+func validateGlobalNotifications(notificationsStr string) error {
+	list, err := parseJSONArray(notificationsStr, "Invalid global notifications format: {{error}}")
+	if err != nil {
+		return err
+	}
+	if len(list) > 20 {
+		return common.NewMessage("Global notifications cannot exceed 20 entries")
+	}
+	validTypes := map[string]bool{"default": true, "ongoing": true, "success": true, "warning": true, "error": true}
+	for i, item := range list {
+		params := map[string]any{"index": i + 1}
+		content, ok := item["content"].(string)
+		if !ok || strings.TrimSpace(content) == "" {
+			return common.NewMessage("Global notification #{{index}} is missing the content field", params)
+		}
+		if exceedsMaxCharacters(content, 500) {
+			return common.NewMessage("Global notification #{{index}} content cannot exceed 500 characters", params)
+		}
+		if title, ok := item["title"].(string); ok && exceedsMaxCharacters(title, 100) {
+			return common.NewMessage("Global notification #{{index}} title cannot exceed 100 characters", params)
+		}
+		if kind, exists := item["type"]; exists {
+			if kindStr, ok := kind.(string); !ok || !validTypes[kindStr] {
+				return common.NewMessage("Global notification #{{index}} has an invalid type value", params)
+			}
+		}
+		if display, exists := item["display"]; exists {
+			if displayStr, ok := display.(string); !ok || (displayStr != "banner" && displayStr != "popup") {
+				return common.NewMessage("Global notification #{{index}} has an invalid display value", params)
+			}
+		}
+		var window [2]time.Time
+		for j, field := range []string{"startAt", "endAt"} {
+			value, ok := item[field].(string)
+			if !ok || value == "" {
+				continue
+			}
+			parsed, err := time.Parse(time.RFC3339, value)
+			if err != nil {
+				return common.NewMessage("Global notification #{{index}} has an invalid time format", params)
+			}
+			window[j] = parsed
+		}
+		if !window[0].IsZero() && !window[1].IsZero() && !window[1].After(window[0]) {
+			return common.NewMessage("Global notification #{{index}} must end after it starts", params)
+		}
+	}
+	return nil
+}
+
+// GetGlobalNotifications returns the notifications that have not ended. The
+// start time is left to the page, which keeps showing a cached status.
+func GetGlobalNotifications() []map[string]any {
+	now := time.Now()
+	list := getJSONList(GetConsoleSetting().GlobalNotifications)
+	active := make([]map[string]any, 0, len(list))
+	for _, item := range list {
+		if endAt, ok := item["endAt"].(string); ok && endAt != "" {
+			if parsed, err := time.Parse(time.RFC3339, endAt); err == nil && !parsed.After(now) {
+				continue
+			}
+		}
+		active = append(active, item)
+	}
+	return active
 }
 
 func GetFAQ() []map[string]any {

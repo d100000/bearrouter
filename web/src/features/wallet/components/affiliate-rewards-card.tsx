@@ -27,7 +27,9 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatQuota } from '@/lib/format'
 
+import { useAffiliateCommission } from '../hooks/use-affiliate-commission'
 import type { UserWalletData } from '../types'
+import { AffiliateCommissionSummary } from './affiliate-commission-summary'
 
 interface AffiliateRewardsCardProps {
   user: UserWalletData | null
@@ -45,6 +47,10 @@ export function AffiliateRewardsCard({
   loading,
 }: AffiliateRewardsCardProps) {
   const { t } = useTranslation()
+  const commission = useAffiliateCommission().data
+  // The invited accounts themselves; aff_count only counts the invitations
+  // that paid the fixed inviter reward.
+  const invites = commission?.invite_count ?? user?.aff_count ?? 0
   if (loading) {
     return (
       <Card data-card-hover='false' className='bg-muted/20 py-0'>
@@ -85,7 +91,7 @@ export function AffiliateRewardsCard({
           {[
             [t('Pending'), formatQuota(user?.aff_quota ?? 0)],
             [t('Total Earned'), formatQuota(user?.aff_history_quota ?? 0)],
-            [t('Invites'), String(user?.aff_count ?? 0)],
+            [t('Invites'), String(invites)],
           ].map(([label, value]) => (
             <div key={label}>
               <div className='text-muted-foreground truncate text-[10px] font-medium tracking-wider uppercase'>
@@ -123,6 +129,12 @@ export function AffiliateRewardsCard({
             </Button>
           )}
         </div>
+        {commission?.enabled ? (
+          <AffiliateCommissionSummary
+            commission={commission}
+            invites={invites}
+          />
+        ) : null}
         {!complianceConfirmed ? (
           <p className='text-muted-foreground text-xs lg:col-span-3'>
             {t(

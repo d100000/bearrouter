@@ -96,6 +96,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/user/passkey/verify/finish":         accessTokenAnyRule,
 	"DELETE /api/user/passkey":                     accessTokenScopeRule("account_security:write"),
 	"GET /api/user/aff":                            accessTokenScopeRule("wallet:read"),
+	"GET /api/user/aff/commission":                 accessTokenScopeRule("wallet:read"),
 	"GET /api/user/topup/info":                     accessTokenScopeRule("wallet:read"),
 	"GET /api/user/topup/self":                     accessTokenScopeRule("wallet:read"),
 	"POST /api/user/topup":                         accessTokenScopeRule("wallet:write"),
@@ -132,6 +133,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/user/":                                  accessTokenScopeRule("user:write"),
 	"POST /api/user/manage":                            accessTokenScopeRule("user:write"),
 	"PUT /api/user/":                                   accessTokenScopeRule("user:write"),
+	"PUT /api/user/:id/affiliate":                      accessTokenScopeRule("user:write"),
 	"DELETE /api/user/:id":                             accessTokenScopeRule("user:write"),
 	"DELETE /api/user/:id/reset_passkey":               accessTokenScopeRule("user:write"),
 	"GET /api/user/2fa/stats":                          accessTokenScopeRule("user:read"),
@@ -189,6 +191,14 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/ratio_sync/channels":              accessTokenScopeRule("option:read"),
 	"POST /api/ratio_sync/fetch":                accessTokenScopeRule("option:write"),
 
+	// router/api-router.go: /api/affiliate
+	"GET /api/affiliate/totals":                accessTokenScopeRule("user:read"),
+	"GET /api/affiliate/inviters":              accessTokenScopeRule("user:read"),
+	"GET /api/affiliate/inviters/:id/invitees": accessTokenScopeRule("user:read"),
+	// router/api-router.go: /api/auth-cooldown
+	"GET /api/auth-cooldown":              accessTokenSessionRule,
+	"GET /api/auth-cooldown/records":      accessTokenSessionRule,
+	"POST /api/auth-cooldown/:id/release": accessTokenSessionRule,
 	// router/api-router.go: /api/error-analysis
 	"GET /api/error-analysis":                           accessTokenSessionRule,
 	"GET /api/error-analysis/config":                    accessTokenSessionRule,

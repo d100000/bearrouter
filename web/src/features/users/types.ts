@@ -64,8 +64,31 @@ export const userSchema = z.object({
   admin_permissions: z
     .record(z.string(), z.record(z.string(), z.boolean()))
     .optional(),
+  /** Commission on invitee spending; sent with the admin user list. */
+  affiliate: z
+    .object({
+      level_id: z.number(),
+      level_name: z.string(),
+      level_locked: z.boolean(),
+      custom_ratio: z.number().nullable(),
+      ratio: z.number(),
+      invitee_consumed: z.number(),
+      commission_total: z.number(),
+      /** Accounts this user invited; compared with a level's invitation threshold. */
+      invite_count: z.number().optional(),
+    })
+    .optional(),
 })
 export type User = z.infer<typeof userSchema>
+
+/** What an admin sets for one inviter. */
+export interface UserAffiliatePayload {
+  /** 0 removes the level. */
+  level_id: number
+  level_locked: boolean
+  /** A percentage for this user only; null uses the level or default ratio. */
+  custom_ratio: number | null
+}
 
 export const userListSchema = z.array(userSchema)
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
@@ -212,4 +213,71 @@ func selectSupplierPoolChannel(c *gin.Context, state *schedulingRequest, request
 		return byID[attempt.Candidate.ID], nil
 	}
 	return nil, nil
+}
+
+// DescribeSupplierRouting corrects a dashboard snapshot of a dimension that
+// supplier channels serve. Selection there has two levels (see
+// selectSupplierPoolChannel), while the snapshot compares every channel
+// directly. Each row gets the weight and priority the platform level uses, and
+// its dynamic weight and probability become its pool's share times its own
+// share inside the pool. channels are the dimension's channels, routable those
+// a request can currently be sent to.
+func DescribeSupplierRouting(snapshot *scheduler.Snapshot, channels, routable []*model.Channel, stream bool) {
+	if !slices.ContainsFunc(routable, func(channel *model.Channel) bool { return channel.OwnerSupplierID != "" }) {
+		return
+	}
+	schedulingConfigState.Lock()
+	poolEngine := schedulingConfigState.poolEngine
+	schedulingConfigState.Unlock()
+	if poolEngine == nil {
+		return
+	}
+	pools := make(map[int]*supplierRoutingPool)
+	members := make(map[int][]scheduler.Candidate)
+	for _, channel := range routable {
+		if !model.SupplierChannelAvailable(channel) {
+			continue
+		}
+		pool, err := supplierRoutingPoolForChannel(channel)
+		if err != nil {
+			continue
+		}
+		pools[pool.candidate.ID] = pool
+		members[pool.candidate.ID] = append(members[pool.candidate.ID], SchedulerCandidate(channel))
+	}
+	// Selection passes over a pool none of whose channels can take a request,
+	// so such a pool holds no share here either.
+	inside := make(map[int]scheduler.Share, len(routable))
+	poolOf := make(map[int]int, len(routable))
+	candidates := make([]scheduler.Candidate, 0, len(pools))
+	for id, pool := range pools {
+		shares := scheduler.Default.Shares(snapshot.Key, members[id], stream)
+		if len(shares) == 0 {
+			continue
+		}
+		candidates = append(candidates, pool.candidate)
+		for channelID, share := range shares {
+			inside[channelID], poolOf[channelID] = share, id
+		}
+	}
+	slices.SortFunc(candidates, func(a, b scheduler.Candidate) int { return cmp.Compare(a.ID, b.ID) })
+	platform := poolEngine.Shares(snapshot.Key, candidates, stream)
+	byID := make(map[int]*model.Channel, len(channels))
+	for _, channel := range channels {
+		byID[channel.Id] = channel
+	}
+	for i := range snapshot.Channels {
+		row := &snapshot.Channels[i]
+		own, level := inside[row.ChannelID], platform[poolOf[row.ChannelID]]
+		row.EffectiveWeight = level.Weight * own.Probability
+		row.SelectionProbability = level.Probability * own.Probability
+		row.RampLimited = level.RampLimited || own.RampLimited
+		channel := byID[row.ChannelID]
+		if channel == nil {
+			continue
+		}
+		if pool, err := supplierRoutingPoolForChannel(channel); err == nil {
+			row.Platform = &scheduler.PlatformRouting{Supplier: channel.OwnerSupplierID != "", Weight: pool.candidate.Weight, Priority: pool.candidate.Priority}
+		}
+	}
 }

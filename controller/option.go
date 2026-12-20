@@ -207,6 +207,11 @@ func UpdateOption(c *gin.Context) {
 		// own channel:write permission before publishing routing settings.
 		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Scheduling configuration can only be changed in the Scheduling Center"))
 		return
+	case "affiliate_setting.commission_enabled":
+		if option.Value.(string) == "true" && !operation_setting.IsPaymentComplianceConfirmed() {
+			common.ApiErrorT(c, "Payment, redemption, subscription, and invitation reward features are disabled. The administrator must confirm compliance terms before enabling them.")
+			return
+		}
 	case "QuotaForInviter", "QuotaForInvitee":
 		if isPositiveOptionValue(option.Value.(string)) && !operation_setting.IsPaymentComplianceConfirmed() {
 			common.ApiErrorT(c, "Payment, redemption, subscription, and invitation reward features are disabled. The administrator must confirm compliance terms before enabling them.")
@@ -225,6 +230,10 @@ func UpdateOption(c *gin.Context) {
 	}
 	if err := operation_setting.ValidateChannelFundingOption(option.Key, option.Value.(string)); err != nil {
 		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage(err.Error()))
+		return
+	}
+	if err := operation_setting.ValidateAffiliateOption(option.Key, option.Value.(string)); err != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, err)
 		return
 	}
 	if option.Key == "TaskPublicAddress" && option.Value.(string) != "" {
@@ -408,6 +417,12 @@ func UpdateOption(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+	case "console_setting.global_notifications":
+		err = console_setting.ValidateConsoleSettings(option.Value.(string), "GlobalNotifications")
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	case "console_setting.faq":
 		err = console_setting.ValidateConsoleSettings(option.Value.(string), "FAQ")
 		if err != nil {
@@ -440,6 +455,12 @@ func UpdateOption(c *gin.Context) {
 			common.ApiError(c, err)
 		}
 		return
+	}
+	if option.Key == "affiliate_setting.levels" {
+		if err := clearRemovedAffiliateLevels(option.Value.(string)); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 	// 出于安全考虑只记录被修改的配置项名称，不记录配置值（可能含密钥等敏感信息）。
 	recordManageAudit(c, "option.update", map[string]any{

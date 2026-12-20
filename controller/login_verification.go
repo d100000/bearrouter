@@ -2,6 +2,7 @@ package controller
 
 import (
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -15,6 +16,9 @@ import (
 )
 
 func VerifyLogin(c *gin.Context) {
+	if refuseDuringAuthCooldown(c, model.AuthCooldownLogin) {
+		return
+	}
 	var request struct {
 		FlowToken string `json:"flow_token"`
 		Method    string `json:"method"`
@@ -33,6 +37,9 @@ func VerifyLogin(c *gin.Context) {
 	}
 	bundle, migration, err := service.VerifyLoginCode(request.FlowToken, request.Code, c.ClientIP(), c.Request.UserAgent())
 	if err != nil {
+		if errors.Is(err, service.ErrVerificationFailed) && countAuthFailure(c, model.AuthCooldownLogin) {
+			return
+		}
 		writeSecurityOperationError(c, err)
 		return
 	}
@@ -40,6 +47,9 @@ func VerifyLogin(c *gin.Context) {
 }
 
 func LoginPasskeyBegin(c *gin.Context) {
+	if refuseDuringAuthCooldown(c, model.AuthCooldownLogin) {
+		return
+	}
 	var request struct {
 		FlowToken string `json:"flow_token"`
 		RPID      string `json:"rp_id"`
@@ -85,6 +95,9 @@ func LoginPasskeyBegin(c *gin.Context) {
 }
 
 func LoginPasskeyFinish(c *gin.Context) {
+	if refuseDuringAuthCooldown(c, model.AuthCooldownLogin) {
+		return
+	}
 	var request struct {
 		FlowToken        string          `json:"flow_token"`
 		PasskeyFlowToken string          `json:"passkey_flow_token"`

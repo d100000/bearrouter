@@ -26,6 +26,8 @@ const (
 	SystemTaskTypeAsyncTaskPoll  = "async_task_poll"
 	SystemTaskTypeChannelBalance = "channel_balance"
 	SystemTaskTypeCleanup        = "system_task_cleanup"
+	// SystemTaskTypeAffiliateCommission pays inviters for what their invitees consumed.
+	SystemTaskTypeAffiliateCommission = "affiliate_commission"
 
 	systemTaskCleanupBatchSize = 500
 )

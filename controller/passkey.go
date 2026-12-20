@@ -273,6 +273,9 @@ func PasskeyLoginBegin(c *gin.Context) {
 		common.ApiErrorT(c, "Passkey authentication is disabled.")
 		return
 	}
+	if refuseDuringAuthCooldown(c, model.AuthCooldownLogin) {
+		return
+	}
 
 	var request struct {
 		RPID string `json:"rp_id"`
@@ -320,6 +323,9 @@ func PasskeyLoginBegin(c *gin.Context) {
 func PasskeyLoginFinish(c *gin.Context) {
 	if !system_setting.PasskeySettingsSnapshot().Enabled {
 		common.ApiErrorT(c, "Passkey authentication is disabled.")
+		return
+	}
+	if refuseDuringAuthCooldown(c, model.AuthCooldownLogin) {
 		return
 	}
 

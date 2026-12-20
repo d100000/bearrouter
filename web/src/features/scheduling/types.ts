@@ -79,6 +79,12 @@ export interface SchedulingChannel {
   quality_score: number
   selection_probability: number
   can_recover: boolean
+  /**
+   * Present when supplier channels serve the group and model. Routing then
+   * chooses a supplier or a platform channel by this weight and priority
+   * before it chooses a channel inside the supplier.
+   */
+  platform?: { supplier: boolean; weight: number; priority: number }
 }
 
 export interface SchedulingTrendPoint {

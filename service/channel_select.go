@@ -202,13 +202,29 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			priorityRetry := max(groupRetry-affinityRetryOffset, 0)
 			logger.LogDebug(param.Ctx, "Auto selecting group: %s, priorityRetry: %d", autoGroup, priorityRetry)
 
-			candidate, groupErr := schedulerSelectChannel(
-				param.Ctx,
-				autoGroup,
-				param.ModelName,
-				priorityRetry,
-				filters,
-			)
+			var candidate *model.Channel
+			var groupErr error
+			if priorityRetry == 0 && param.Ctx.GetString(ginKeyChannelAffinityDeferredGroup) == autoGroup {
+				// Selection has reached the group of the session binding. A
+				// binding that cannot serve now leaves the group to ordinary
+				// selection, which also reports any routing error.
+				param.Ctx.Set(ginKeyChannelAffinityDeferredGroup, "")
+				// No earlier group completed the request, so the binding is under
+				// the ordinary rules of its own group again: with switching off,
+				// a sibling that serves after the bound channel failed does not
+				// take the session over.
+				param.Ctx.Set(ginKeyChannelAffinityReleased, false)
+				candidate, _, _ = reserveBoundChannel(param.Ctx, param.Ctx.GetInt(ginKeyChannelAffinityObserved), param.ModelName, param.TokenGroup, filters, autoGroup)
+			}
+			if candidate == nil {
+				candidate, groupErr = schedulerSelectChannel(
+					param.Ctx,
+					autoGroup,
+					param.ModelName,
+					priorityRetry,
+					filters,
+				)
+			}
 			if groupErr != nil {
 				lookupErr = groupErr
 			}
@@ -362,7 +378,8 @@ type ChannelSelectError struct {
 // shared by the HTTP distributor and the Responses WebSocket relay: a pinned
 // channel wins, then session affinity (first attempt only), then a random
 // eligible channel; every candidate must satisfy the request's channel
-// filters. The group the channel was chosen from is returned for auto-group
+// filters. Auto groups are asked in their order, so a binding in a later
+// group is taken only when selection reaches that group. The group the channel was chosen from is returned for auto-group
 // callers. The caller still applies SetupContextForSelectedChannel.
 func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam) (*model.Channel, string, *ChannelSelectError) {
 	selectedCount := len(c.GetStringSlice("use_channel"))
@@ -470,6 +487,14 @@ func reserveAffinityChannel(c *gin.Context, modelName, usingGroup string, filter
 	if !found {
 		return nil, "", nil
 	}
+	return reserveBoundChannel(c, id, modelName, usingGroup, filters, "")
+}
+
+// reserveBoundChannel admits the channel a session is bound to. enteredGroup
+// is the Auto group selection has just reached; when it is empty the request
+// is at its first attempt and a binding that belongs to a later Auto group
+// is deferred until selection gets there.
+func reserveBoundChannel(c *gin.Context, id int, modelName, usingGroup string, filters []dto.ChannelFilter, enteredGroup string) (*model.Channel, string, *ChannelSelectError) {
 	if slices.Contains(c.GetStringSlice("use_channel"), fmt.Sprint(id)) {
 		return nil, "", nil
 	}
@@ -479,20 +504,32 @@ func reserveAffinityChannel(c *gin.Context, modelName, usingGroup string, filter
 	}
 	disabled := preferred == nil || preferred.Status != common.ChannelStatusEnabled
 	var selectedGroup string
+	var boundGroupIndex int
 	matches, _ := model.ChannelSatisfiesFilters(preferred, modelName, filters)
 	if !disabled && matches && supplierChannelEligible(c, preferred) {
 		groups := []string{usingGroup}
 		if usingGroup == "auto" {
 			groups = GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
 		}
-		for _, group := range groups {
+		if enteredGroup != "" {
+			groups = []string{enteredGroup}
+		}
+		for i, group := range groups {
 			if model.IsChannelEnabledForGroupModel(group, modelName, id) {
-				selectedGroup = group
+				selectedGroup, boundGroupIndex = group, i
 				break
 			}
 		}
 	}
 	strict := RequestPolicy(c).SessionMode == "strict"
+	currentGroupIndex, _ := common.GetContextKeyType[int](c, constant.ContextKeyAutoGroupIndex)
+	if usingGroup == "auto" && enteredGroup == "" && !strict && selectedGroup != "" && boundGroupIndex > currentGroupIndex {
+		// Auto groups are a priority order. The earlier groups are asked
+		// first; the session follows the channel that completes the request.
+		c.Set(ginKeyChannelAffinityDeferredGroup, selectedGroup)
+		releaseChannelAffinity(c, id, "session_binding_follows_group_order")
+		return nil, "", nil
+	}
 	if selectedGroup == "" {
 		// A request's path, allowed groups, time window or available supplier
 		// may change on its next request without disabling the channel.
@@ -533,7 +570,7 @@ func reserveAffinityChannel(c *gin.Context, modelName, usingGroup string, filter
 				// as ordinary routing does before handing the lease to the relay.
 				if err := ReserveSchedulingChannel(c, alternative, selectedGroup, modelName); err == nil {
 					if returning {
-						releaseChannelAffinity(c, id)
+						releaseChannelAffinity(c, id, "session_binding_returns_to_priority")
 					} else {
 						PreserveChannelAffinity(c, id, "session_binding_recent_failure")
 					}

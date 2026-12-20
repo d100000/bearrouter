@@ -41,6 +41,7 @@ export type PaymentResponse = ApiResponse<Record<string, unknown>> & {
 export type StripePaymentResponse = ApiResponse<{ pay_link: string }>
 export type AffiliateCodeResponse = ApiResponse<string>
 export type AffiliateTransferResponse = ApiResponse
+export type AffiliateCommissionResponse = ApiResponse<AffiliateCommission>
 export type CreemPaymentResponse = ApiResponse<{ checkout_url: string }>
 export type WaffoPaymentResponse = ApiResponse<
   { payment_url?: string } | string
@@ -210,6 +211,44 @@ export interface WaffoPancakePaymentRequest {
 export interface AmountRequest {
   /** Topup amount to calculate */
   amount: number
+}
+
+/** One inviter level. Levels are listed lowest first. */
+export interface AffiliateLevel {
+  id: number
+  name: string
+  /** Percentage of what the invitees consume that the inviter earns. */
+  ratio: number
+  /** Quota the invitees must have consumed in total. */
+  min_consumed: number
+  min_invites: number
+}
+
+export type AffiliateUpgradeBasis = 'consumption' | 'invites' | 'both'
+
+/** The commission state of one inviter. */
+export interface AffiliateInfo {
+  /** 0 when the inviter holds no level. */
+  level_id: number
+  level_name: string
+  level_locked: boolean
+  /** The inviter's own percentage; null when the level or default applies. */
+  custom_ratio: number | null
+  /** The percentage in force. */
+  ratio: number
+  invitee_consumed: number
+  commission_total: number
+}
+
+/** What an inviter sees about the commission on invitee consumption. */
+export interface AffiliateCommission extends AffiliateInfo {
+  enabled: boolean
+  auto_upgrade: boolean
+  basis: AffiliateUpgradeBasis
+  default_ratio: number
+  levels: AffiliateLevel[]
+  /** Accounts this user invited; compared with a level's invitation threshold. */
+  invite_count: number
 }
 
 /**

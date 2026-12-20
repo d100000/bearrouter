@@ -31,6 +31,7 @@ import type {
   UserFormData,
   ManageUserAction,
   ManageUserQuotaPayload,
+  UserAffiliatePayload,
   ApiResponse,
 } from './types'
 
@@ -128,6 +129,17 @@ export async function updateUser(
   proofToken?: string
 ): Promise<ApiResponse<Partial<User>>> {
   const res = await api.put('/api/user/', data, securityProofConfig(proofToken))
+  return res.data
+}
+
+/**
+ * Set an inviter's commission level and own ratio
+ */
+export async function updateUserAffiliate(
+  id: number,
+  payload: UserAffiliatePayload
+): Promise<ApiResponse<User['affiliate']>> {
+  const res = await api.put(`/api/user/${id}/affiliate`, payload)
   return res.data
 }
 

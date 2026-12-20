@@ -118,6 +118,7 @@ func GetScheduling(c *gin.Context) {
 	}
 	key := scheduler.Key{Group: group, Model: modelName}
 	candidates := make([]scheduler.Candidate, 0)
+	matching := make([]*model.Channel, 0)
 	eligible, err := model.GetSatisfiedChannelCandidates(group, modelName, nil)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "Unable to load routing eligibility"})
@@ -138,9 +139,12 @@ func GetScheduling(c *gin.Context) {
 			candidate.Excluded = true
 		}
 		candidates = append(candidates, candidate)
+		matching = append(matching, channel)
 	}
+	snapshot := scheduler.Default.Snapshot(key, candidates, stream)
+	service.DescribeSupplierRouting(&snapshot, matching, eligible, stream)
 	result := schedulingDashboard{
-		Snapshot: scheduler.Default.Snapshot(key, candidates, stream),
+		Snapshot: snapshot,
 		Groups:   groups, Models: models, Group: group, Model: modelName,
 		Stream: stream, RefreshedAt: time.Now().Unix(), StartedAt: schedulingStartedAt,
 		ActivationThreshold: 50, Config: service.GetSchedulingConfig(key),

@@ -3,7 +3,6 @@ package controller
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -33,15 +32,15 @@ func TestSupplierOnboardingUploadReviewAndClose(t *testing.T) {
 	admin, _ := setupSecurityEnrollmentTest(t)
 	require.NoError(t, model.DB.Model(admin).Update("role", common.RoleRootUser).Error)
 	require.NoError(t, model.PublishUserAuthCache(admin.Id))
-	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.UpstreamSupplier{}, &model.SupplierAccount{}, &model.SupplierChannelDraft{}, &model.OverviewAttemptEvent{}, &model.SystemTask{}, &model.ChannelFundingIncident{}))
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.UpstreamSupplier{}, &model.SupplierAccount{}, &model.SupplierChannelDraft{}, &model.OverviewAttemptEvent{}, &model.SystemTask{}, &model.ChannelFundingIncident{}, &model.AffiliateProfile{}))
 	require.NoError(t, model.AutoMigrateUpstreamCredentialSchema(model.DB))
 	require.NoError(t, model.AutoMigrateChannelLimitSchema(model.DB))
 	t.Setenv("SUPPLIER_CREDENTIAL_KEYS", `{"v1":"`+base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901"))+`"}`)
 	t.Setenv("SUPPLIER_CREDENTIAL_ACTIVE_KEY", "v1")
-	previousSecure, previousPasswordLogin, previousCache := common.SessionCookieSecure, common.PasswordLoginEnabled, common.MemoryCacheEnabled
-	common.SessionCookieSecure, common.PasswordLoginEnabled, common.MemoryCacheEnabled = true, true, false
+	previousPasswordLogin, previousCache := common.PasswordLoginEnabled, common.MemoryCacheEnabled
+	common.PasswordLoginEnabled, common.MemoryCacheEnabled = true, false
 	t.Cleanup(func() {
-		common.SessionCookieSecure, common.PasswordLoginEnabled, common.MemoryCacheEnabled = previousSecure, previousPasswordLogin, previousCache
+		common.PasswordLoginEnabled, common.MemoryCacheEnabled = previousPasswordLogin, previousCache
 	})
 	previousRatios := ratio_setting.ModelRatio2JSONString()
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o-mini":1}`))
@@ -462,9 +461,6 @@ func TestSupplierProvisioningWithDedicatedAccount(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.SupplierAccount{}, &model.SystemTask{}))
 	require.NoError(t, model.AutoMigrateUpstreamCredentialSchema(db))
 	require.NoError(t, model.AutoMigrateChannelLimitSchema(db))
-	secureCookies := common.SessionCookieSecure
-	common.SessionCookieSecure = true
-	t.Cleanup(func() { common.SessionCookieSecure = secureCookies })
 
 	const username, password = "supplier-login", "a dedicated passphrase"
 	const commonPassword = "123456789012345"
@@ -490,9 +486,9 @@ func TestSupplierProvisioningWithDedicatedAccount(t *testing.T) {
 	}
 	fields := map[string]any{"name": "Supplier Co", "username": username, "password": password}
 	proof := provisionProof("", 0, username)
-	insecure := submit("http", "", proof, fields)
-	assert.Contains(t, insecure.Body.String(), "Supplier credentials require HTTPS")
-	weak := submit("https", "", proof, map[string]any{"name": "Supplier Co", "username": username, "password": commonPassword})
+	// A deployment without TLS manages suppliers too: a request over plain
+	// HTTP is judged like any other.
+	weak := submit("http", "", proof, map[string]any{"name": "Supplier Co", "username": username, "password": commonPassword})
 	assert.Contains(t, weak.Body.String(), model.ErrSupplierPasswordTooCommon.Error())
 	assert.Contains(t, submit("https", "", "", fields).Body.String(), "SECURITY_PROOF_REQUIRED")
 	assert.Contains(t, submit("https", "", provisionProof("", 0, "wrong-login"), fields).Body.String(), "SECURITY_PROOF_CONTEXT_MISMATCH")
@@ -663,9 +659,6 @@ func TestSupplierAsyncValidationWaitsForActualCompletion(t *testing.T) {
 
 func TestSupplierPendingConnectionSurvivesMetadataEdits(t *testing.T) {
 	user, _ := setupSecurityEnrollmentTest(t)
-	previousSecure := common.SessionCookieSecure
-	common.SessionCookieSecure = true
-	t.Cleanup(func() { common.SessionCookieSecure = previousSecure })
 	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.SupplierAccount{}, &model.SupplierChannelDraft{}))
 	require.NoError(t, model.AutoMigrateUpstreamCredentialSchema(model.DB))
 	require.NoError(t, model.AutoMigrateChannelLimitSchema(model.DB))
@@ -688,7 +681,7 @@ func TestSupplierPendingConnectionSurvivesMetadataEdits(t *testing.T) {
 	assert.Equal(t, draft.BaseURL, view.BaseURL)
 	assert.True(t, view.HasValidatedConfig)
 	body := fmt.Sprintf(`{"name":"renamed","template_id":"1","base_url":%q,"models":["model-a"],"version":%d}`, draft.BaseURL, updated.SupplierVersion)
-	response := supplierTestRequest(http.MethodPut, "/channel", body, account.SupplierID, channel.Id, func(c *gin.Context) { c.Request.TLS = &tls.ConnectionState{}; SaveSupplierChannel(c) })
+	response := supplierTestRequest(http.MethodPut, "/channel", body, account.SupplierID, channel.Id, SaveSupplierChannel)
 	assert.Contains(t, response.Body.String(), `"success":true`)
 	assert.NotContains(t, response.Body.String(), "private-key")
 	require.NoError(t, model.DB.First(&draft, "channel_id = ?", channel.Id).Error)
@@ -866,9 +859,6 @@ func TestSupplierDraftValidationCanProbeNewPausedChannel(t *testing.T) {
 }
 
 func TestSupplierIsolationReadModelsAndLimitUpdates(t *testing.T) {
-	previousSecure := common.SessionCookieSecure
-	common.SessionCookieSecure = true
-	t.Cleanup(func() { common.SessionCookieSecure = previousSecure })
 	_, _ = setupSecurityEnrollmentTest(t)
 	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.SupplierAccount{}, &model.SupplierChannelDraft{}, &model.OverviewAttemptEvent{}, &model.OverviewCollectionState{}))
 	require.NoError(t, model.AutoMigrateUpstreamCredentialSchema(model.DB))
@@ -1113,10 +1103,7 @@ func TestSupplierIsolationReadModelsAndLimitUpdates(t *testing.T) {
 		require.NoError(t, err)
 		for _, limits := range []string{`{"revision":3,"tpm":0}`, `{"revision":1,"tpm":200}`} {
 			body := fmt.Sprintf(`{"name":"must-roll-back","template_id":"1","base_url":%q,"models":["test-model"],"remark":"must-roll-back","priority":10,"version":1,"limits":%s}`, before.GetBaseURL(), limits)
-			response := supplierTestRequest("PUT", "/channel", body, "supplier-a", before.Id, func(c *gin.Context) {
-				c.Request.TLS = &tls.ConnectionState{}
-				SaveSupplierChannel(c)
-			})
+			response := supplierTestRequest("PUT", "/channel", body, "supplier-a", before.Id, SaveSupplierChannel)
 			assert.Contains(t, response.Body.String(), `"success":false`)
 			after, err := model.GetChannelById(before.Id, true)
 			require.NoError(t, err)
@@ -1260,40 +1247,6 @@ func TestSupplierReadModelReportsEveryBlockingReasonAndPoolSettings(t *testing.T
 	pending := supplierChannelDTO(&channel, &draft, "Supplier")
 	assert.Contains(t, pending.BlockingReasons, "pending")
 	assert.NotContains(t, pending.BlockingReasons, "authorization_removed")
-}
-
-func TestSupplierCredentialTransportRequiresVerifiedHTTPS(t *testing.T) {
-	previousSecure := common.SessionCookieSecure
-	t.Cleanup(func() { common.SessionCookieSecure = previousSecure })
-	for _, tc := range []struct {
-		name, peer, proxies, proto string
-		tls, secure, allowed       bool
-	}{
-		{"direct TLS", "198.51.100.1:443", "none", "", true, true, true},
-		{"secure cookies required", "198.51.100.1:443", "none", "", true, false, false},
-		{"cookie flag cannot allow plaintext", "127.0.0.1:80", "", "", false, true, false},
-		{"public spoof", "198.51.100.1:80", "", "https", false, true, false},
-		{"trusted proxy", "127.0.0.1:80", "127.0.0.1", "https", false, true, true},
-		{"trust disabled", "127.0.0.1:80", "none", "https", false, true, false},
-		{"mixed protocol chain", "127.0.0.1:80", "", "https,http", false, true, false},
-		{"invalid trust configuration", "127.0.0.1:80", "127.0.0.1,bad", "https", false, true, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("TRUSTED_PROXIES", tc.proxies)
-			common.SessionCookieSecure = tc.secure
-			response := supplierTestRequest("POST", "/channel", "{}", "supplier-a", 0, func(c *gin.Context) {
-				c.Request.RemoteAddr = tc.peer
-				c.Request.Header.Set("X-Forwarded-Proto", tc.proto)
-				if tc.tls {
-					c.Request.TLS = &tls.ConnectionState{}
-				}
-				// Invalid JSON stops after the transport guard, before any database access.
-				c.Request.Body = io.NopCloser(strings.NewReader("{"))
-				SaveSupplierChannel(c)
-			})
-			assert.Equal(t, !tc.allowed, strings.Contains(response.Body.String(), "Supplier credentials require HTTPS and secure session cookies"))
-		})
-	}
 }
 
 func TestSupplierChannelOwnerFilterBeforePagination(t *testing.T) {

@@ -141,6 +141,9 @@ func GetStatus(c *gin.Context) {
 	if cs.FAQEnabled {
 		data["faq"] = console_setting.GetFAQ()
 	}
+	if cs.GlobalNotificationsEnabled {
+		data["global_notifications"] = console_setting.GetGlobalNotifications()
+	}
 
 	// Add enabled custom OAuth providers
 	customProviders := oauth.GetEnabledCustomProviders()

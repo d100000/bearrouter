@@ -387,6 +387,13 @@ export function Scheduling() {
                             'Gradual rollout follows successful attempts and ends after 20 successes. Traffic is limited only while a healthy, learned alternative is available.'
                           )}
                         </p>
+                        {data.channels.some((channel) => channel.platform) && (
+                          <p>
+                            {t(
+                              "With supplier channels, routing has two levels: a supplier or a platform channel is chosen first, then a channel inside that supplier. A supplier channel shows its supplier's platform pool weight and priority. When any of them has a weight, a weight of 0 at the same priority gets no first selection."
+                            )}
+                          </p>
+                        )}
                       </div>
                     </TabsContent>
                   </Tabs>

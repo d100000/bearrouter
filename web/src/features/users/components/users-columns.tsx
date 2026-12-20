@@ -44,6 +44,7 @@ import {
 } from '../constants'
 import type { User } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
+import { UserCommissionCell } from './user-commission-cell'
 import { UserQuotaCell } from './user-quota-cell'
 
 export function useUsersColumns(): ColumnDef<User>[] {
@@ -246,7 +247,10 @@ export function useUsersColumns(): ColumnDef<User>[] {
         header: t('Invite Info'),
         cell: ({ row }) => {
           const user = row.original
-          const affCount = user.aff_count || 0
+          // The invited accounts themselves, as the wallet and the level
+          // thresholds count them; aff_count only counts the invitations
+          // that paid the inviter a sign-up reward.
+          const affCount = user.affiliate?.invite_count ?? user.aff_count ?? 0
           const affHistoryQuota = user.aff_history_quota || 0
           const inviterId = user.inviter_id || 0
 
@@ -277,6 +281,14 @@ export function useUsersColumns(): ColumnDef<User>[] {
           )
         },
         size: 240,
+        enableSorting: false,
+        meta: { mobileHidden: true },
+      },
+      {
+        id: 'commission',
+        header: t('Commission'),
+        cell: ({ row }) => <UserCommissionCell user={row.original} />,
+        size: 220,
         enableSorting: false,
         meta: { mobileHidden: true },
       },

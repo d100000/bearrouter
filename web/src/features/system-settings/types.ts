@@ -203,6 +203,12 @@ export type AuthSettings = {
   'passkey.allow_insecure_origin': boolean
   'passkey.user_verification': 'required' | 'preferred' | 'discouraged'
   'passkey.attachment_preference': '' | 'platform' | 'cross-platform'
+  'auth_protection.cooldown_enabled': boolean
+  'auth_protection.failure_threshold': number
+  'auth_protection.first_cooldown_minutes': number
+  'auth_protection.repeat_cooldown_minutes': number
+  'auth_protection.register_challenge_enabled': boolean
+  'auth_protection.register_behavior_enabled': boolean
 }
 
 export type ContentSettings = {
@@ -214,6 +220,8 @@ export type ContentSettings = {
   'console_setting.announcements_enabled': boolean
   'console_setting.faq_enabled': boolean
   'console_setting.uptime_kuma_enabled': boolean
+  'console_setting.global_notifications': string
+  'console_setting.global_notifications_enabled': boolean
   DataExportEnabled: boolean
   DataExportDefaultTime: string
   DataExportInterval: number
@@ -355,6 +363,11 @@ export type BillingSettings = {
   // section (saved via /api/option/waffo-pancake/save).
   WaffoPancakeStoreID: string
   WaffoPancakeProductID: string
+  'affiliate_setting.commission_enabled': boolean
+  'affiliate_setting.default_ratio': number
+  'affiliate_setting.auto_upgrade_enabled': boolean
+  'affiliate_setting.upgrade_basis': string
+  'affiliate_setting.levels': string
   'checkin_setting.enabled': boolean
   'checkin_setting.min_quota': number
   'checkin_setting.max_quota': number

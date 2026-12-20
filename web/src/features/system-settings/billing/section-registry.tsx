@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { parseCurrencyDisplayType } from '@/lib/currency'
 
+import { AffiliateCommissionSection } from '../general/affiliate-commission-section'
 import { CheckinSettingsSection } from '../general/checkin-settings-section'
 import { PricingSection } from '../general/pricing-section'
 import { QuotaSettingsSection } from '../general/quota-settings-section'
@@ -190,6 +191,25 @@ const BILLING_SECTIONS = [
           confirmedAt: settings['payment_setting.compliance_confirmed_at'] ?? 0,
           confirmedBy: settings['payment_setting.compliance_confirmed_by'] ?? 0,
         }}
+      />
+    ),
+  },
+  {
+    id: 'commission',
+    titleKey: 'Invitation Commission',
+    build: (settings: BillingSettings) => (
+      <AffiliateCommissionSection
+        defaultValues={{
+          enabled: settings['affiliate_setting.commission_enabled'],
+          defaultRatio: settings['affiliate_setting.default_ratio'],
+          autoUpgrade: settings['affiliate_setting.auto_upgrade_enabled'],
+          basis: settings['affiliate_setting.upgrade_basis'],
+          levels: settings['affiliate_setting.levels'],
+        }}
+        complianceConfirmed={
+          (settings['payment_setting.compliance_confirmed'] ?? false) &&
+          settings['payment_setting.compliance_terms_version'] === 'v1'
+        }
       />
     ),
   },

@@ -161,6 +161,18 @@ type ChannelSnapshot struct {
 	CanRecover           bool       `json:"can_recover"`
 	Window30m            Window     `json:"window_30m"`
 	Window5m             Window     `json:"window_5m"`
+	// Platform is set by the host when supplier channels serve the dimension.
+	Platform *PlatformRouting `json:"platform,omitempty"`
+}
+
+// PlatformRouting is the first of two routing levels. The platform level draws
+// between suppliers and platform-owned channels by Weight and Priority, and a
+// channel is then drawn inside the chosen supplier. For a supplier's channel
+// both values belong to the supplier and are shared by all of its channels.
+type PlatformRouting struct {
+	Supplier bool    `json:"supplier"`
+	Weight   float64 `json:"weight"`
+	Priority int64   `json:"priority"`
 }
 
 type Summary struct {

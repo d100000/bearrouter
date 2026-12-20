@@ -28,9 +28,17 @@ import type { ApiKey, ApiKeyFormData } from '../types'
 // Form Schema
 // ============================================================================
 
-export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
+/** The server's limit of Auto groups per key until the site sets its own. */
+export const DEFAULT_MAX_AUTO_GROUPS = 4
+
+export function getApiKeyFormSchema(
+  t: TFunction,
+  maxAutoGroups = DEFAULT_MAX_AUTO_GROUPS
+) {
   const autoGroupLimit =
-    Number.isInteger(maxAutoGroups) && maxAutoGroups > 0 ? maxAutoGroups : 5
+    Number.isInteger(maxAutoGroups) && maxAutoGroups > 0
+      ? maxAutoGroups
+      : DEFAULT_MAX_AUTO_GROUPS
 
   return z
     .object({
@@ -169,7 +177,7 @@ export function transformFormDataToPayload(
 export function transformApiKeyToFormDefaults(
   apiKey: ApiKey,
   availableAutoGroups: string[] = [],
-  maxAutoGroups = 5
+  maxAutoGroups = DEFAULT_MAX_AUTO_GROUPS
 ): ApiKeyFormValues {
   const availableSet = new Set(availableAutoGroups)
   const storedAutoGroups = apiKey.auto_groups ?? []

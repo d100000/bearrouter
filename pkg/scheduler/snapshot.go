@@ -228,3 +228,24 @@ func (e *Engine) Snapshot(key Key, candidates []Candidate, stream bool) Snapshot
 	}
 	return result
 }
+
+// Share is the weight and first-selection probability of one candidate.
+type Share struct {
+	Weight      float64
+	Probability float64
+	RampLimited bool
+}
+
+// Shares evaluates candidates exactly as a first selection does, without
+// reserving capacity. Candidates that cannot take a request are absent.
+func (e *Engine) Shares(key Key, candidates []Candidate, stream bool) map[int]Share {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	now := e.now()
+	evaluated, _ := e.evaluate(key, e.state(key, now), candidates, now, stream, nil)
+	shares := make(map[int]Share, len(evaluated))
+	for _, item := range evaluated {
+		shares[item.candidate.ID] = Share{Weight: item.weight, Probability: item.probability, RampLimited: item.rampLimited}
+	}
+	return shares
+}

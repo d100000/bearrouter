@@ -492,6 +492,9 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'user.delete': 'Deleted user {{username}} (ID: {{id}})',
   'user.account_delete': 'Account deletion',
   'user.manage': 'Performed {{action}} on user {{username}} (ID: {{id}})',
+  'user.affiliate_update':
+    'Set the inviter level of user {{username}} (ID: {{id}}) to {{level}}, own commission ratio {{ratio}}',
+  'auth_cooldown.release': 'Released the {{flow}} cooldown of {{address}}',
   'user.quota_add': 'Increased user quota by {{quota}}',
   'user.quota_subtract': 'Decreased user quota by {{quota}}',
   'user.quota_override': 'Overrode user quota from {{from}} to {{to}}',
