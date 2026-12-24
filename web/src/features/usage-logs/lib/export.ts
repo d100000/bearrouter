@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 
 import type { UsageLog } from '../data/schema'
+import { getLogFunding } from './billing-source'
 import { logTokenName, parseLogOther, renderLogContent } from './format'
 import {
   getLogTypeConfig,
@@ -29,8 +30,8 @@ import {
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /**
- * Column titles of the exported log file. User and channel columns are only
- * in the administrator view, matching the log table.
+ * Column titles of the exported log file. User, group and channel columns
+ * are only in the administrator view, matching the log table.
  */
 export function getLogCsvHeader(isAdmin: boolean, t: Translate): string[] {
   return [
@@ -38,7 +39,7 @@ export function getLogCsvHeader(isAdmin: boolean, t: Translate): string[] {
     t('Type'),
     ...(isAdmin ? [t('User')] : []),
     t('Token'),
-    t('Group'),
+    ...(isAdmin ? [t('Group')] : []),
     t('Model'),
     ...(isAdmin ? [t('Channel')] : []),
     t('Stream'),
@@ -47,6 +48,8 @@ export function getLogCsvHeader(isAdmin: boolean, t: Translate): string[] {
     t('Cache Read'),
     t('Cache Write'),
     t('Cost'),
+    t('Charged to'),
+    t('Reason'),
     t('Duration'),
     t('IP'),
     t('Request ID'),
@@ -62,6 +65,7 @@ export function getLogCsvRow(
 ): string[] {
   const other = parseLogOther(log.other ?? '')
   const usage = isDisplayableLogType(log.type)
+  const funding = usage ? getLogFunding(other) : null
   const cacheWrite =
     (other?.cache_creation_tokens_5m ?? 0) +
       (other?.cache_creation_tokens_1h ?? 0) ||
@@ -78,7 +82,7 @@ export function getLogCsvRow(
     t(getLogTypeConfig(log.type, other).label),
     ...(isAdmin ? [log.username ?? ''] : []),
     logTokenName(log, t),
-    log.group ?? '',
+    ...(isAdmin ? [log.group ?? ''] : []),
     log.model_name ?? '',
     ...(isAdmin ? [channel] : []),
     usage ? t(log.is_stream ? 'Yes' : 'No') : '',
@@ -87,6 +91,8 @@ export function getLogCsvRow(
     usage ? String(other?.cache_tokens ?? 0) : '',
     usage ? String(cacheWrite) : '',
     usage ? formatLogQuota(log.quota ?? 0) : '',
+    funding ? t(funding.labelKey) : '',
+    funding?.reasonKey ? t(funding.reasonKey) : '',
     isTimingLogType(log.type) ? `${log.use_time ?? 0}s` : '',
     log.ip ?? '',
     log.request_id ?? '',

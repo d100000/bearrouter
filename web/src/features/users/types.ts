@@ -154,6 +154,12 @@ export interface UserFormData {
   admin_permissions?: AdminPermissionMatrix
 }
 
+/** Price multiplier of one model for one user; balance billing only. */
+export interface UserModelRatio {
+  model: string
+  ratio: number
+}
+
 export type ManageUserAction =
   | 'promote'
   | 'demote'

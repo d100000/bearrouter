@@ -200,7 +200,7 @@ export function PrefillGroupManagementDialog({
                   {group.name}
                   <StatusBadge variant={meta.badge} size='sm' copyable={false}>
                     {meta.label}
-                    <span className='text-muted-foreground/30'>·</span>
+                    <span className='text-muted-foreground'>·</span>
                     <span className='text-muted-foreground font-mono'>
                       #{group.id}
                     </span>
@@ -281,7 +281,7 @@ export function PrefillGroupManagementDialog({
   } else {
     groupsContent = (
       <StaticDataTable
-        tableClassName='min-w-[680px]'
+        tableClassName='min-w-170'
         data={normalizedGroups}
         getRowKey={({ group }) => group.id}
         columns={[
@@ -323,7 +323,7 @@ export function PrefillGroupManagementDialog({
           {
             id: 'items',
             header: t('Items'),
-            className: 'min-w-[240px]',
+            className: 'min-w-60',
             cellClassName: 'align-top whitespace-normal',
             cell: ({ group, parsedItems }) => (
               <>
@@ -389,7 +389,7 @@ export function PrefillGroupManagementDialog({
         onOpenChange={onOpenChange}
         title={
           <>
-            <Layers3 className='text-foreground/80 h-5 w-5' />
+            <Layers3 className='text-foreground h-5 w-5' />
             {t('Prefill Group Management')}
           </>
         }

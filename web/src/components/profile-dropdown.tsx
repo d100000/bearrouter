@@ -39,8 +39,6 @@ import { ROLE } from '@/lib/roles'
 import { isSupplier } from '@/lib/supplier-access'
 import { useAuthStore } from '@/stores/auth-store'
 
-const avatarFallbackClassName = 'font-semibold text-white'
-
 export function ProfileDropdown() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -48,6 +46,7 @@ export function ProfileDropdown() {
   const user = useAuthStore((state) => state.auth.user)
   const { displayName, roleLabel } = useUserDisplay(user)
   const isSuperAdmin = user?.role === ROLE.SUPER_ADMIN
+  const isAdmin = (user?.role ?? 0) >= ROLE.ADMIN
   const walletConfigured = useIsSidebarModuleVisible('/wallet')
   const supplier = useAuthStore((state) => isSupplier(state.auth.user))
   const isWalletVisible = walletConfigured && !supplier
@@ -63,36 +62,31 @@ export function ProfileDropdown() {
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
-          render={<Button variant='ghost' className='relative size-6 p-0' />}
+          render={
+            <Button variant='ghost' size='icon' aria-label={displayName} />
+          }
         >
-          <Avatar className='size-6'>
-            <AvatarFallback
-              className={`${avatarFallbackClassName} text-[11px]`}
-              style={avatarFallbackStyle}
-            >
+          <Avatar className='size-7'>
+            <AvatarFallback className='text-xs' style={avatarFallbackStyle}>
               {avatarFallback}
             </AvatarFallback>
           </Avatar>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' sideOffset={8} className='w-56'>
-          <div className='flex items-center gap-2 px-1.5 py-1.5'>
+          <div className='flex items-center gap-3 px-3 py-2'>
             <Avatar className='size-8'>
-              <AvatarFallback
-                className={`${avatarFallbackClassName} text-xs`}
-                style={avatarFallbackStyle}
-              >
+              <AvatarFallback className='text-xs' style={avatarFallbackStyle}>
                 {avatarFallback}
               </AvatarFallback>
             </Avatar>
             <div className='flex flex-1 flex-col gap-0.5 overflow-hidden'>
-              <p className='text-foreground truncate text-sm font-medium'>
-                {displayName}
-              </p>
+              <p className='text-foreground truncate text-sm'>{displayName}</p>
               <div className='flex items-center gap-1.5'>
                 <span className='text-muted-foreground text-xs'>
                   {roleLabel}
                 </span>
-                {user?.group && (
+                {/* Groups are an internal routing term, so only staff see them. */}
+                {isAdmin && user?.group && (
                   <>
                     <span className='text-muted-foreground text-xs'>·</span>
                     <span className='text-muted-foreground truncate text-xs'>

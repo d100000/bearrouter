@@ -30,6 +30,7 @@ import {
   Link2,
   CreditCard,
   Percent,
+  Scale,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -49,7 +50,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import type { AdminUserManageAction } from '@/features/auth/secure-verification'
-import { UserSubscriptionsDialog } from '@/features/subscriptions/components/dialogs/user-subscriptions-dialog'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
 
@@ -64,6 +64,7 @@ import { getUserActionMessage } from '../lib'
 import type { User } from '../types'
 import { UserAffiliateDialog } from './dialogs/user-affiliate-dialog'
 import { UserBindingDialog } from './dialogs/user-binding-dialog'
+import { UserModelRatiosDialog } from './dialogs/user-model-ratios-dialog'
 import { useUsers } from './users-provider'
 
 const MANAGE_ACTION_TITLES: Record<AdminUserManageAction, string> = {
@@ -92,7 +93,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const [resetPasskeyOpen, setResetPasskeyOpen] = useState(false)
   const [resetTwoFAOpen, setResetTwoFAOpen] = useState(false)
   const [bindingDialogOpen, setBindingDialogOpen] = useState(false)
-  const [subscriptionsDialogOpen, setSubscriptionsDialogOpen] = useState(false)
+  const [modelRatiosOpen, setModelRatiosOpen] = useState(false)
   const [affiliateDialogOpen, setAffiliateDialogOpen] = useState(false)
 
   const handleEdit = () => {
@@ -296,14 +297,28 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         </DropdownMenuItem>
 
         <DropdownMenuItem
-          onSelect={(event) => {
-            event.preventDefault()
-            setSubscriptionsDialogOpen(true)
-          }}
+          render={
+            <Link
+              to='/subscribers/$userId'
+              params={{ userId: String(user.id) }}
+            />
+          }
         >
-          {t('Manage Subscriptions')}
+          {t('Subscription details')}
           <DropdownMenuShortcut>
             <CreditCard size={16} />
+          </DropdownMenuShortcut>
+        </DropdownMenuItem>
+
+        <DropdownMenuItem
+          onSelect={(event) => {
+            event.preventDefault()
+            setModelRatiosOpen(true)
+          }}
+        >
+          {t('Own model ratios')}
+          <DropdownMenuShortcut>
+            <Scale size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
 
@@ -399,11 +414,10 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         onSuccess={triggerRefresh}
       />
 
-      <UserSubscriptionsDialog
-        open={subscriptionsDialogOpen}
-        onOpenChange={setSubscriptionsDialogOpen}
-        user={{ id: user.id, username: user.username }}
-        onSuccess={triggerRefresh}
+      <UserModelRatiosDialog
+        open={modelRatiosOpen}
+        onOpenChange={setModelRatiosOpen}
+        user={user}
       />
     </div>
   )

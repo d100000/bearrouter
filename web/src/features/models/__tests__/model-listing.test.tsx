@@ -436,16 +436,14 @@ it('uses backend square states for success, warning, hidden, and partial rows in
   const displayed = screen.getAllByText('Displayed')
   expect(displayed).toHaveLength(2)
   for (const label of displayed) {
-    expect(label.closest('[data-slot="status-badge"]')).toHaveClass(
-      'text-success'
-    )
+    const badge = label.closest('[data-slot="status-badge"]')
+    expect(badge?.querySelector('.bg-success')).toBeInTheDocument()
   }
   const hidden = screen.getAllByText('Listing hidden')
   expect(hidden).toHaveLength(2)
   for (const label of hidden) {
-    expect(label.closest('[data-slot="status-badge"]')).toHaveClass(
-      'text-muted-foreground'
-    )
+    const badge = label.closest('[data-slot="status-badge"]')
+    expect(badge?.querySelector('.bg-neutral')).toBeInTheDocument()
   }
   await act(async () => {
     await i18n.changeLanguage('zhCN')

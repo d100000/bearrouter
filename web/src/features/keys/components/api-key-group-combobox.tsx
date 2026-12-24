@@ -124,7 +124,7 @@ export function ApiKeyGroupCombobox({
               {selectedOption?.label || placeholder || t('Select a group')}
             </span>
             {selectedOption?.desc && (
-              <span className='text-muted-foreground block truncate text-[11px] sm:text-xs'>
+              <span className='text-muted-foreground block truncate text-xs sm:text-xs'>
                 {selectedOption.desc}
               </span>
             )}
@@ -154,7 +154,7 @@ export function ApiKeyGroupCombobox({
             value={searchValue}
             onValueChange={setSearchValue}
           />
-          <CommandList className='max-h-[360px]'>
+          <CommandList className='max-h-90'>
             <CommandEmpty>{t('No group found.')}</CommandEmpty>
             <CommandGroup>
               {filteredOptions.map((option) => {

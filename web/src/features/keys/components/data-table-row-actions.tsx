@@ -311,7 +311,7 @@ export function DataTableRowActions<TData>({
 
       <DataTableRowActionMenu
         ariaLabel={t('Open menu')}
-        contentClassName='w-[200px]'
+        contentClassName='w-50'
         modal={false}
       >
         <DropdownMenuItem

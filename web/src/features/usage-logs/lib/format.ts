@@ -583,6 +583,31 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'subscription.plan_create': 'Created a subscription plan',
   'subscription.plan_update': 'Updated a subscription plan',
   'subscription.bind': 'Bound a subscription',
+  'subscription.grant':
+    'Opened subscription {{plan_title}} for user {{target_user_id}}',
+  'subscription.extend':
+    'Extended the subscription of user {{target_user_id}} by {{days}} days',
+  'subscription.window_reset':
+    'Reset the quota windows of user {{target_user_id}}: {{windows}}',
+  'subscription.stop':
+    'Stopped subscription {{plan_title}} of user {{target_user_id}}',
+  'subscription.model_update': 'Changed which models subscriptions cover',
+  'subscription.plan_reset':
+    'Reset the quota of subscription plan {{plan_title}} (ID: {{plan_id}})',
+  'subscription.user_plan_reset':
+    'Reset the quota of subscription plan {{plan_title}} (ID: {{plan_id}})',
+  // VIP and per-user prices
+  'vip.grant': 'Granted {{days}} days of VIP to user {{target_user_id}}',
+  'vip.stop': 'Stopped the VIP membership of user {{target_user_id}}',
+  'vip.config_update': 'Updated the VIP membership settings',
+  'user.model_ratios':
+    'Set {{count}} own model ratios for user {{target_user_id}}',
+  // Rankings heat and inspection
+  'ranking.config_update': 'Updated the rankings heat settings',
+  'ranking.generate': 'Generated rankings heat',
+  'inspection.config_update': 'Updated the inspection settings',
+  'inspection.run': 'Started an inspection',
+  'inspection.report_delete': 'Deleted an inspection report',
   'subscription.user_quota_reset':
     'Administrator reset the quota of subscription plan {{plan_title}} (ID: {{plan_id}})',
   // Logs

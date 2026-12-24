@@ -17,22 +17,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { VChart } from '@visactor/react-vchart'
-import { PieChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
-import { formatShare, formatTokens } from '../lib/format'
+import { formatShare, formatHeat } from '../lib/format'
 import type { RankingPeriod, VendorRanking, VendorShareSeries } from '../types'
 import { VendorLink } from './entity-links'
 
 const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
-  today: 'Token share by model author across the last 24 hours',
-  week: 'Token share by model author across the past few weeks',
-  month: 'Token share by model author across the past month',
-  year: 'Token share by model author across the past year',
+  today: 'Share of heat by provider over the last 24 hours',
+  week: 'Share of heat by provider over the past few weeks',
+  month: 'Share of heat by provider over the past month',
+  year: 'Share of heat by provider over the past year',
 }
 
 /** Stable colour palette for vendors, used in both the share chart and the
@@ -44,7 +43,7 @@ const VENDOR_COLOURS: Record<string, string> = {
   Google: '#4285f4',
   DeepSeek: '#7c5cff',
   Alibaba: '#ff9900',
-  xAI: '#1f2937',
+  xAI: '#bdbdbd',
   Meta: '#1877f2',
   Moonshot: '#ec4899',
   Zhipu: '#06b6d4',
@@ -96,21 +95,12 @@ type MarketShareSectionProps = {
 }
 
 /**
- * Combined "Market Share" card: a 100%-stacked bar chart showing each
- * vendor's slice of total token volume, paired below with a two-column
- * vendor list.
+ * Share of heat by provider: a 100%-stacked bar chart with a two-column list
+ * of the providers below.
  */
 export function MarketShareSection(props: MarketShareSectionProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const chartTextColor =
-    resolvedTheme === 'dark'
-      ? 'rgba(255, 255, 255, 0.68)'
-      : 'rgba(15, 23, 42, 0.58)'
-  const chartGridColor =
-    resolvedTheme === 'dark'
-      ? 'rgba(255, 255, 255, 0.12)'
-      : 'rgba(15, 23, 42, 0.12)'
+  const { themeReady } = useChartTheme()
 
   const colourMap = useMemo(
     () => buildVendorColourMap(props.history.vendors.map((v) => v.name)),
@@ -144,7 +134,6 @@ export function MarketShareSection(props: MarketShareSectionProps) {
         {
           orient: 'bottom',
           label: {
-            style: { fill: chartTextColor, fontSize: 10 },
             autoHide: true,
             autoLimit: true,
           },
@@ -157,12 +146,8 @@ export function MarketShareSection(props: MarketShareSectionProps) {
           label: {
             formatMethod: (val: number | string) =>
               `${Math.round(Number(val) * 100)}%`,
-            style: { fill: chartTextColor, fontSize: 10 },
           },
-          grid: {
-            visible: true,
-            style: { lineDash: [3, 3], stroke: chartGridColor },
-          },
+          grid: { visible: true, style: { lineDash: [] } },
         },
       ],
       tooltip: {
@@ -172,7 +157,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
               key: (datum: Record<string, unknown>) =>
                 String(datum?.vendor ?? ''),
               value: (datum: Record<string, unknown>) =>
-                `${(Number(datum?.share) * 100).toFixed(1)}% · ${formatTokens(Number(datum?.tokens) || 0)}`,
+                `${(Number(datum?.share) * 100).toFixed(1)}% · ${formatHeat(Number(datum?.tokens) || 0)}`,
             },
           ],
         },
@@ -202,9 +187,9 @@ export function MarketShareSection(props: MarketShareSectionProps) {
           },
         },
       },
-      animationAppear: { duration: 500 },
+      animationAppear: { duration: 250 },
     }
-  }, [chartGridColor, chartTextColor, colourMap, orderedPoints])
+  }, [colourMap, orderedPoints])
 
   const visible = props.rows.slice(0, MAX_VENDORS_IN_LIST)
   const half = Math.ceil(visible.length / 2)
@@ -212,54 +197,37 @@ export function MarketShareSection(props: MarketShareSectionProps) {
   const right = visible.slice(half)
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border'>
-      {/* Chart block ----------------------------------------------------- */}
-      <header className='px-5 py-4'>
-        <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-          <PieChart className='text-primary size-4' />
-          {t('Market Share')}
-        </h2>
-        <p className='text-muted-foreground mt-1 text-sm'>
+    <section className='flex flex-col gap-9'>
+      <header>
+        <h2 className='type-heading-xs'>{t('Heat by provider')}</h2>
+        <p className='text-muted-foreground mt-1.5 text-sm'>
           {t(PERIOD_DESCRIPTIONS[props.period])}
         </p>
       </header>
 
-      <div className='px-5 pb-5'>
+      <div>
         <div className='h-60 sm:h-72'>
           {themeReady && spec ? (
             <VChart
-              key={`vendor-share-${resolvedTheme}-${props.period}`}
-              spec={{
-                ...spec,
-                theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-                background: 'transparent',
-              }}
+              key={`vendor-share-${props.period}`}
+              spec={{ ...spec, theme: 'dark', background: 'transparent' }}
               option={VCHART_OPTION}
             />
           ) : (
-            <div className='text-muted-foreground/80 flex h-full items-center justify-center text-xs'>
+            <div className='text-muted-foreground flex h-full items-center justify-center text-xs'>
               {t('No history data available')}
             </div>
           )}
         </div>
       </div>
 
-      {/* Vendor list block ----------------------------------------------- */}
-      <div className='border-t'>
-        <header className='px-5 pt-4 pb-2'>
-          <h3 className='text-foreground text-sm font-semibold'>
-            {t('By model author')}
-          </h3>
-          <p className='text-muted-foreground/80 mt-0.5 text-xs'>
-            {t('Vendors ranked by aggregated token volume')}
-          </p>
-        </header>
+      <div>
         {visible.length === 0 ? (
-          <div className='text-muted-foreground/80 px-5 py-8 text-center text-sm'>
+          <div className='text-muted-foreground py-9 text-center text-sm'>
             {t('No vendor data available')}
           </div>
         ) : (
-          <div className='grid grid-cols-1 gap-x-8 px-5 pt-1 pb-4 md:grid-cols-2'>
+          <div className='grid grid-cols-1 gap-x-12 border-t md:grid-cols-2'>
             <VendorList rows={left} colourMap={colourMap} />
             {right.length > 0 && (
               <VendorList rows={right} colourMap={colourMap} />
@@ -278,28 +246,31 @@ function VendorList(props: {
   return (
     <ul>
       {props.rows.map((vendor) => (
-        <li key={vendor.vendor} className='flex items-center gap-3 py-2.5'>
-          <span className='text-muted-foreground/80 w-6 shrink-0 text-right font-mono text-xs tabular-nums'>
-            {vendor.rank}.
+        <li
+          key={vendor.vendor}
+          className='flex min-h-14 items-center gap-3 border-b py-2.5'
+        >
+          <span className='text-muted-foreground w-6 shrink-0 text-sm tabular-nums'>
+            {vendor.rank}
           </span>
           <span
             aria-hidden
-            className='size-2.5 shrink-0 rounded-full'
+            className='size-1.5 shrink-0 rounded-full'
             style={{
               backgroundColor: props.colourMap[vendor.vendor] ?? '#94a3b8',
             }}
           />
           <VendorLink
             vendor={vendor.vendor}
-            className='text-foreground min-w-0 flex-1 truncate text-sm font-medium'
+            className='text-foreground min-w-0 flex-1 truncate text-sm'
           >
             {vendor.vendor}
           </VendorLink>
           <div className='shrink-0 text-right'>
-            <div className='text-foreground font-mono text-sm font-semibold tabular-nums'>
-              {formatTokens(vendor.total_tokens)}
+            <div className='text-foreground text-sm tabular-nums'>
+              {formatHeat(vendor.total_tokens)}
             </div>
-            <div className='text-muted-foreground/80 font-mono text-[11px] tabular-nums'>
+            <div className='text-muted-foreground text-xs tabular-nums'>
               {formatShare(vendor.share)}
             </div>
           </div>

@@ -36,41 +36,41 @@ export type SemanticColor =
   | 'slate'
 
 export const colorToBgClass: Record<SemanticColor, string> = {
-  blue: 'bg-blue-500',
-  green: 'bg-green-500',
-  cyan: 'bg-cyan-500',
-  purple: 'bg-purple-500',
-  pink: 'bg-pink-500',
-  red: 'bg-red-500',
-  orange: 'bg-orange-500',
-  amber: 'bg-amber-500',
-  yellow: 'bg-yellow-500',
-  lime: 'bg-lime-500',
-  'light-green': 'bg-green-400',
-  teal: 'bg-teal-500',
-  'light-blue': 'bg-sky-400',
-  indigo: 'bg-indigo-500',
-  violet: 'bg-violet-500',
-  grey: 'bg-gray-400',
-  slate: 'bg-slate-500',
+  blue: 'bg-chart-5',
+  green: 'bg-chart-3',
+  cyan: 'bg-chart-3',
+  purple: 'bg-chart-1',
+  pink: 'bg-chart-4',
+  red: 'bg-destructive',
+  orange: 'bg-warning',
+  amber: 'bg-warning',
+  yellow: 'bg-warning',
+  lime: 'bg-chart-3',
+  'light-green': 'bg-chart-3',
+  teal: 'bg-chart-3',
+  'light-blue': 'bg-chart-5',
+  indigo: 'bg-chart-1',
+  violet: 'bg-chart-1',
+  grey: 'bg-neutral',
+  slate: 'bg-neutral',
 }
 
 export const avatarColorMap: Record<SemanticColor, string> = {
-  blue: 'bg-chart-1/10 text-chart-1',
+  blue: 'bg-chart-5/15 text-chart-5',
   green: 'bg-success/10 text-success',
-  cyan: 'bg-chart-2/10 text-chart-2',
-  purple: 'bg-chart-4/10 text-chart-4',
-  pink: 'bg-chart-5/10 text-chart-5',
+  cyan: 'bg-chart-3/15 text-chart-3',
+  purple: 'bg-chart-1/20 text-foreground',
+  pink: 'bg-chart-4/15 text-chart-4',
   red: 'bg-destructive/10 text-destructive',
   orange: 'bg-warning/10 text-warning',
   amber: 'bg-warning/10 text-warning',
   yellow: 'bg-warning/10 text-warning',
   lime: 'bg-chart-3/10 text-chart-3',
   'light-green': 'bg-success/10 text-success',
-  teal: 'bg-chart-2/10 text-chart-2',
-  'light-blue': 'bg-info/10 text-info',
-  indigo: 'bg-chart-1/10 text-chart-1',
-  violet: 'bg-chart-4/10 text-chart-4',
+  teal: 'bg-chart-3/15 text-chart-3',
+  'light-blue': 'bg-chart-5/15 text-chart-5',
+  indigo: 'bg-chart-1/20 text-foreground',
+  violet: 'bg-chart-1/20 text-foreground',
   grey: 'bg-muted text-muted-foreground',
   slate: 'bg-muted text-muted-foreground',
 }
@@ -87,22 +87,23 @@ export function getBgColorClass(color?: string): string {
 }
 
 /**
- * Chart color palette - Modern gradient colors compatible with light/dark themes
- * Uses HSL format for better theme adaptation
+ * Series colours for charts drawn outside CSS. The first five are the
+ * `--chart-*` tokens in theme.css; the tints after them only serve charts that
+ * exceed the five-series limit, and the last grey is for "other".
  */
 export const CHART_COLORS = [
-  'hsl(217, 91%, 60%)', // blue
-  'hsl(142, 76%, 36%)', // green
-  'hsl(38, 92%, 50%)', // amber
-  'hsl(258, 90%, 66%)', // violet
-  'hsl(330, 81%, 60%)', // pink
-  'hsl(189, 94%, 43%)', // cyan
-  'hsl(25, 95%, 53%)', // orange
-  'hsl(239, 84%, 67%)', // indigo
-  'hsl(173, 80%, 40%)', // teal
-  'hsl(271, 91%, 65%)', // purple
-  'hsl(199, 89%, 48%)', // sky
-  'hsl(280, 65%, 60%)', // fuchsia
+  '#8052ff',
+  '#ffb829',
+  '#35c9a5',
+  '#e45bd0',
+  '#4c8dff',
+  '#b69bff',
+  '#ffd98a',
+  '#8fe3cd',
+  '#f0a3e4',
+  '#9dc1ff',
+  '#bdbdbd',
+  '#9a9a9a',
 ] as const
 
 /**

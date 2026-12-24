@@ -26,7 +26,6 @@ export const MAX_LOADED_MESSAGE_CHARS = 40_000
 
 export const playgroundConfigSchema = z.object({
   model: z.string().optional(),
-  group: z.string().optional(),
   temperature: z.number().optional(),
   top_p: z.number().optional(),
   max_tokens: z.number().optional(),
@@ -71,6 +70,18 @@ const reasoningSchema = z.object({
   durationMs: z.number().optional(),
 })
 
+const errorMetadataSchema = z.object({
+  model: z.string().optional(),
+  plan: z.string().optional(),
+  window: z.string().optional(),
+  reset_at: z.number().optional(),
+  reason: z.string().optional(),
+  balance: z.number().optional(),
+  limit: z.number().optional(),
+  concurrency: z.number().optional(),
+  rpm: z.number().optional(),
+})
+
 const messageSchema = z.object({
   key: z.string(),
   from: messageRoleSchema,
@@ -86,6 +97,8 @@ const messageSchema = z.object({
   isContentComplete: z.boolean().optional(),
   status: messageStatusSchema.optional(),
   errorCode: z.string().nullable().optional(),
+  // Details that do not fit only make the message less specific.
+  errorMetadata: errorMetadataSchema.nullish().catch(null),
 })
 
 export const messagesSchema = z.array(messageSchema)

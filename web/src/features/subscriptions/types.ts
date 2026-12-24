@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { z } from 'zod'
 
+import type { Plan } from '@/features/plans'
+
 // ============================================================================
 // Subscription Plan Schema & Types
 // ============================================================================
@@ -46,33 +48,23 @@ export const subscriptionPlanSchema = z.object({
   waffo_pancake_product_id: z.string().optional(),
 })
 
-export type SubscriptionPlan = z.infer<typeof subscriptionPlanSchema>
+type SubscriptionPlan = z.infer<typeof subscriptionPlanSchema>
 
-export interface PlanRecord {
-  plan: SubscriptionPlan
+/** A plan as the administrator edits it: the base fields and the sold terms. */
+export type AdminPlan = SubscriptionPlan & Plan
+
+export interface AdminPlanRecord {
+  plan: AdminPlan
+  /** Subscriptions of this plan that are running. */
+  active_count: number
 }
 
-// ============================================================================
-// User Subscription Schema & Types
-// ============================================================================
-
-export const userSubscriptionSchema = z.object({
-  id: z.number(),
-  user_id: z.number(),
-  plan_id: z.number(),
-  status: z.string(),
-  source: z.string().optional(),
-  start_time: z.number(),
-  end_time: z.number(),
-  amount_total: z.number(),
-  amount_used: z.number(),
-  next_reset_time: z.number().optional(),
-})
-
-export type UserSubscription = z.infer<typeof userSubscriptionSchema>
-
-export interface UserSubscriptionRecord {
-  subscription: UserSubscription
+/** Whether subscriptions may pay for a model, and who is affected by it. */
+export interface SubscriptionModel {
+  model: string
+  eligible: boolean
+  plan_ids: number[]
+  active_users: number
 }
 
 // ============================================================================
@@ -86,70 +78,11 @@ export interface ApiResponse<T = unknown> {
 }
 
 export interface PlanPayload {
-  plan: Partial<SubscriptionPlan>
-}
-
-export interface SubscriptionPayRequest {
-  plan_id: number
-  payment_method?: string
-}
-
-export interface SubscriptionPayResponse {
-  success: boolean
-  message?: string
-  data?: {
-    // Stripe-style hosted checkout link.
-    pay_link?: string
-    // Waffo Pancake / Creem hosted checkout URL.
-    checkout_url?: string
-    // Pancake-only: order metadata + self-service buyer session token,
-    // surfaced for future flows (refund / cancel from new-api's own UI).
-    session_id?: string
-    expires_at?: number | string
-    order_id?: string
-    token?: string
-    token_expires_at?: number | string
-  }
-  url?: string
-}
-
-export interface CreateUserSubscriptionRequest {
-  plan_id: number
-}
-
-export interface ResetUserSubscriptionsRequest {
-  plan_id: number
-  advance_reset_time: boolean
-}
-
-export interface ResetPlanSubscriptionsRequest {
-  advance_reset_time: boolean
-}
-
-export interface SubscriptionResetResult {
-  plan_id: number
-  matched_count: number
-  reset_count: number
-  user_count: number
-  advance_reset_time: boolean
-}
-
-// ============================================================================
-// Self Subscription Data (user-facing)
-// ============================================================================
-
-export interface SelfSubscriptionData {
-  billing_preference: string
-  subscriptions: UserSubscriptionRecord[]
-  all_subscriptions: UserSubscriptionRecord[]
+  plan: Partial<AdminPlan>
 }
 
 // ============================================================================
 // Dialog Types
 // ============================================================================
 
-export type SubscriptionsDialogType =
-  | 'create'
-  | 'update'
-  | 'toggle-status'
-  | 'reset-subscriptions'
+export type SubscriptionsDialogType = 'create' | 'update' | 'toggle-status'

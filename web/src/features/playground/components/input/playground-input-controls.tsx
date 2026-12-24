@@ -21,20 +21,17 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PromptInputButton } from '@/components/ai-elements/prompt-input'
-import { ModelGroupSelector } from '@/components/model-group-selector'
 
 import { getInputControlState } from '../../lib'
-import type { GroupOption, ModelOption } from '../../types'
+import type { ModelOption } from '../../types'
+import { ModelPicker } from './model-picker'
 
 type PlaygroundInputControlsProps = {
   disabled?: boolean
-  groups: GroupOption[]
-  groupValue: string
   isGenerating?: boolean
   isModelLoading?: boolean
   models: ModelOption[]
   modelValue: string
-  onGroupChange: (value: string) => void
   onModelChange: (value: string) => void
   onStop?: () => void
   text: string
@@ -43,13 +40,10 @@ type PlaygroundInputControlsProps = {
 
 export function PlaygroundInputControls({
   disabled,
-  groups,
-  groupValue,
   isGenerating,
   isModelLoading = false,
   models,
   modelValue,
-  onGroupChange,
   onModelChange,
   onStop,
   text,
@@ -59,7 +53,6 @@ export function PlaygroundInputControls({
   const { canSubmit, isSelectorDisabled, shouldShowStop } =
     getInputControlState({
       disabled,
-      groups,
       hasStopHandler: Boolean(onStop),
       isGenerating,
       isModelLoading,
@@ -68,13 +61,10 @@ export function PlaygroundInputControls({
     })
 
   const renderSelector = () => (
-    <ModelGroupSelector
-      selectedModel={modelValue}
+    <ModelPicker
       models={models}
-      onModelChange={onModelChange}
-      selectedGroup={groupValue}
-      groups={groups}
-      onGroupChange={onGroupChange}
+      value={modelValue}
+      onChange={onModelChange}
       disabled={isSelectorDisabled}
     />
   )
@@ -92,7 +82,7 @@ export function PlaygroundInputControls({
       </PromptInputButton>
     ) : (
       <PromptInputButton
-        className='bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground h-8 px-3 font-medium shadow-sm'
+        className='bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground h-8 px-3 font-medium'
         disabled={!canSubmit}
         type='submit'
         variant='default'

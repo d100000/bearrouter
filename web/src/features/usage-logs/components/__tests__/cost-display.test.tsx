@@ -16,8 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import type React from 'react'
 import {
@@ -43,7 +42,7 @@ describe('log cost display', () => {
   beforeAll(() => {
     i18next.addResourceBundle('en', 'translation', {
       Subscription: 'Subscription',
-      Wallet: 'Wallet',
+      Balance: 'Balance',
       'Includes tool-call surcharge': 'Includes tool-call surcharge',
     })
   })
@@ -71,132 +70,58 @@ describe('log cost display', () => {
           billing_source: 'subscription',
           subscription_consumed: consumed,
         },
-        showBillingSource: true,
       })
 
       expect(screen.getByText(expected)).toBeVisible()
-      expect(screen.getByRole('img', { name: 'Subscription' })).toBeVisible()
-      expect(screen.queryByText('Subscription')).not.toBeInTheDocument()
+      expect(screen.getByText('Subscription')).toBeVisible()
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     }
   )
 
-  test('shows wallet cost and source icon without using subscription metadata', () => {
+  test('shows the balance cost without using subscription metadata', () => {
     renderCost({
       quota: 5000,
       other: { billing_source: 'wallet', subscription_consumed: 12500 },
-      showBillingSource: true,
     })
 
     expect(screen.getByText('$0.01')).toBeVisible()
-    expect(screen.getByRole('img', { name: 'Wallet' })).toBeVisible()
-    expect(screen.queryByText('Wallet')).not.toBeInTheDocument()
+    expect(screen.getByText('Balance')).toBeVisible()
     expect(screen.queryByText('Subscription')).not.toBeInTheDocument()
   })
 
-  test('hides the wallet icon when subscriptions are unavailable', () => {
+  test('names the reason and the VIP discount next to the balance', () => {
     renderCost({
       quota: 5000,
-      other: { billing_source: 'wallet' },
-      showBillingSource: false,
+      other: {
+        billing_source: 'wallet',
+        billing_reason: 'quota_exhausted',
+        wallet_ratio: 0.8,
+        wallet_ratio_source: 'vip',
+      },
     })
 
-    expect(screen.getByText('$0.01')).toBeVisible()
-    expect(screen.queryByText('Wallet')).not.toBeInTheDocument()
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
-  })
-
-  test('keeps the subscription icon on a subscription-billed log when billing sources are hidden', () => {
-    renderCost({
-      quota: 5000,
-      other: { billing_source: 'subscription', subscription_consumed: 12500 },
-      showBillingSource: false,
-    })
-
-    expect(screen.getByText('$0.025')).toBeVisible()
-    expect(screen.getByRole('img', { name: 'Subscription' })).toBeVisible()
     expect(
-      screen.queryByRole('img', { name: 'Wallet' })
-    ).not.toBeInTheDocument()
+      screen.getByText('Balance · Subscription quota used up · VIP 20% off')
+    ).toBeVisible()
   })
 
   test('keeps legacy cost visible without inventing a funding source', () => {
     renderCost({ quota: 5000, other: null })
 
     expect(screen.getByText('$0.01')).toBeVisible()
-    expect(screen.queryByText('Wallet')).not.toBeInTheDocument()
+    expect(screen.queryByText('Balance')).not.toBeInTheDocument()
     expect(screen.queryByText('Subscription')).not.toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
-  test('keeps a large amount unabridged in a single-line cost bubble', () => {
-    const rendered = renderCost({
+  test('keeps a large amount unabridged on one line', () => {
+    renderCost({
       quota: 2147483647,
       other: { billing_source: 'subscription' },
-      showBillingSource: true,
     })
 
-    const amount = screen.getByText('$4,294.9673')
-    expect(amount).toBeVisible()
-    expect(amount).toHaveClass('whitespace-nowrap')
-    expect(amount.closest('[data-slot="status-badge"]')).toHaveClass(
-      'border',
-      'rounded-md',
-      'tabular-nums'
-    )
-    expect(rendered.container.firstElementChild).toHaveClass('inline-flex')
-    expect(rendered.container.firstElementChild).not.toHaveClass('flex-col')
-    expect(screen.getByRole('img', { name: 'Subscription' })).toBeVisible()
+    expect(screen.getByText('$4,294.9673')).toHaveClass('whitespace-nowrap')
   })
-
-  test.each([
-    { source: 'subscription', label: 'Subscription' },
-    { source: 'wallet', label: 'Wallet' },
-  ])(
-    'vertically centers the $source icon within its container',
-    ({ source, label }) => {
-      renderCost({
-        quota: 5000,
-        other: { billing_source: source },
-        showBillingSource: true,
-      })
-
-      // Mobile cards give inline-flex descendants a minimum height, so the
-      // source container must center its smaller icon independently of the badge.
-      expect(screen.getByRole('img', { name: label })).toHaveClass(
-        'inline-flex',
-        'items-center'
-      )
-    }
-  )
-
-  test.each([
-    { source: 'subscription', label: 'Subscription' },
-    { source: 'wallet', label: 'Wallet' },
-  ])(
-    'reveals the $source label on hover and keyboard focus',
-    async ({ source, label }) => {
-      const user = userEvent.setup()
-      renderCost({
-        quota: 5000,
-        other: { billing_source: source },
-        showBillingSource: true,
-      })
-
-      const marker = screen.getByRole('img', { name: label })
-      expect(screen.queryByText(label)).not.toBeInTheDocument()
-
-      await user.hover(marker)
-      expect(await screen.findByText(label)).toBeVisible()
-      await user.unhover(marker)
-      await waitFor(() =>
-        expect(screen.queryByText(label)).not.toBeInTheDocument()
-      )
-      await user.tab()
-      expect(marker).toHaveFocus()
-      expect(await screen.findByText(label)).toBeVisible()
-    }
-  )
 
   test('keeps the regular cost visible and adds an accessible surcharge marker', () => {
     renderCost({
@@ -223,11 +148,10 @@ describe('log cost display', () => {
         web_search_call_count: 1,
         web_search_price: 10,
       },
-      showBillingSource: true,
     })
 
     expect(screen.getByText('$0.01')).toBeVisible()
-    expect(screen.getByRole('img', { name: 'Subscription' })).toBeVisible()
+    expect(screen.getByText('Subscription')).toBeVisible()
     expect(
       screen.getByRole('img', { name: 'Includes tool-call surcharge' })
     ).toHaveAttribute('data-tool-surcharge-indicator', 'true')

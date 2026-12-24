@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { useThemeCustomization } from '@/context/theme-customization-provider'
 import { getSuccessRateColor } from '@/features/performance-metrics/lib/format'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
+import { scaleToRootFont } from '@/lib/type-scale'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
 import { VCHART_OPTION } from '@/lib/vchart'
@@ -138,7 +139,7 @@ export function LatencyTrendChart(props: {
         {
           orient: 'bottom',
           label: {
-            style: { fill: textColor, fontSize: 10 },
+            style: { fill: textColor, fontSize: scaleToRootFont(14) },
           },
           tick: { visible: false },
         },
@@ -146,7 +147,7 @@ export function LatencyTrendChart(props: {
           orient: 'left',
           label: {
             formatMethod: (val: number | string) => `${val} ms`,
-            style: { fill: textColor, fontSize: 10 },
+            style: { fill: textColor, fontSize: scaleToRootFont(14) },
           },
           grid: {
             visible: true,
@@ -263,7 +264,7 @@ export function UptimeTrendChart(props: {
           label: {
             formatMethod: (val: number | string) =>
               stripUptimePointSuffix(String(val)),
-            style: { fill: textColor, fontSize: 10 },
+            style: { fill: textColor, fontSize: scaleToRootFont(14) },
             autoLimit: true,
           },
           tick: { visible: false },
@@ -274,7 +275,7 @@ export function UptimeTrendChart(props: {
           max: UPTIME_AXIS_MAX,
           label: {
             formatMethod: (val: number | string) => `${val}%`,
-            style: { fill: textColor, fontSize: 10 },
+            style: { fill: textColor, fontSize: scaleToRootFont(14) },
           },
           grid: {
             visible: true,
@@ -354,18 +355,18 @@ export function ThroughputBarChart(props: {
       label: {
         visible: true,
         position: 'right',
-        style: { fontSize: 11, fill: textColor },
+        style: { fontSize: scaleToRootFont(14), fill: textColor },
         formatMethod: (text: string) => `${text} t/s`,
       },
       axes: [
         {
           orient: 'left',
-          label: { style: { fill: textColor, fontSize: 10 } },
+          label: { style: { fill: textColor, fontSize: scaleToRootFont(14) } },
           tick: { visible: false },
         },
         {
           orient: 'bottom',
-          label: { style: { fill: textColor, fontSize: 10 } },
+          label: { style: { fill: textColor, fontSize: scaleToRootFont(14) } },
           grid: {
             visible: true,
             style: { lineDash: [3, 3], stroke: gridColor },

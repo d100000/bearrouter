@@ -43,7 +43,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { register, wechatLoginByCode } from '@/features/auth/api'
+import { login, register, wechatLoginByCode } from '@/features/auth/api'
 import { AuthCooldownNotice } from '@/features/auth/components/auth-cooldown-notice'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
@@ -65,10 +65,19 @@ import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
+type SignUpFormProps = React.HTMLAttributes<HTMLFormElement> & {
+  /** Page to open once the new account is signed in. */
+  redirectTo?: string
+}
+
+/** How long to wait for a second human check before asking to sign in. */
+const AUTO_LOGIN_TIMEOUT_MS = 15_000
+
 export function SignUpForm({
   className,
+  redirectTo,
   ...props
-}: React.HTMLAttributes<HTMLFormElement>) {
+}: SignUpFormProps) {
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
   const [verificationCode, setVerificationCode] = useState('')
@@ -87,6 +96,12 @@ export function SignUpForm({
     consumeTurnstileToken,
   } = useTurnstile()
   const { redirectToLogin, handleLoginResult } = useAuthRedirect()
+  // Kept in memory only, between creating the account and signing it in.
+  const [newAccount, setNewAccount] = useState<{
+    username: string
+    password: string
+  } | null>(null)
+  const isSigningIn = useRef(false)
   const {
     isSending: isSendingCode,
     secondsLeft,
@@ -177,12 +192,69 @@ export function SignUpForm({
     }
   }, [])
 
+  const passwordLoginEnabled =
+    status?.password_login_enabled ??
+    status?.data?.password_login_enabled ??
+    true
+  const passwordLoginEncryptionEnabled =
+    status?.password_login_encryption_enabled ??
+    status?.data?.password_login_encryption_enabled ??
+    false
+
+  function finishWithoutLogin() {
+    toast.success(t('Account created! Please sign in'))
+    redirectToLogin(redirectTo)
+  }
+
+  async function signInNewAccount(account: {
+    username: string
+    password: string
+  }) {
+    const turnstileToken = consumeTurnstileToken()
+    if (turnstileToken === null) return
+    isSigningIn.current = true
+    try {
+      const res = await login({
+        ...account,
+        turnstile: turnstileToken,
+        passwordEncryptionEnabled: passwordLoginEncryptionEnabled,
+      })
+      if (!res.success) {
+        finishWithoutLogin()
+        return
+      }
+      form.reset()
+      await handleLoginResult(res.data, redirectTo)
+    } catch {
+      // The account exists; signing in by hand shows what is wrong.
+      finishWithoutLogin()
+    }
+  }
+
+  // Signing in needs a human check of its own when Turnstile is on, so it waits
+  // for the widget to issue the next token.
+  useEffect(() => {
+    if (!newAccount || !turnstileReady || isSigningIn.current) return
+    void signInNewAccount(newAccount)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newAccount, turnstileReady])
+
+  useEffect(() => {
+    if (!newAccount) return
+    const timeout = window.setTimeout(() => {
+      if (!isSigningIn.current) finishWithoutLogin()
+    }, AUTO_LOGIN_TIMEOUT_MS)
+    return () => window.clearTimeout(timeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newAccount])
+
   async function onSubmit(data: z.infer<typeof registerFormSchema>) {
     if (
       !registrationEnabled ||
       !passwordRegisterEnabled ||
       isSendingCode ||
-      isLoading
+      isLoading ||
+      newAccount
     ) {
       return
     }
@@ -240,8 +312,11 @@ export function SignUpForm({
 
       if (res?.success) {
         created = true
-        toast.success(t('Account created! Please sign in'))
-        redirectToLogin()
+        if (passwordLoginEnabled) {
+          setNewAccount({ username: data.username, password: data.password })
+        } else {
+          finishWithoutLogin()
+        }
       } else if (readAuthCooldownSeconds(res) > 0) {
         startCooldown(readAuthCooldownSeconds(res))
       } else {
@@ -286,7 +361,7 @@ export function SignUpForm({
       const res = await wechatLoginByCode(wechatCode)
       if (res?.success) {
         handleWeChatDialogChange(false)
-        if (await handleLoginResult(res.data)) {
+        if (await handleLoginResult(res.data, redirectTo)) {
           toast.success(t('Signed in via WeChat'))
         }
       } else {
@@ -480,7 +555,7 @@ export function SignUpForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className={cn('grid gap-4', className)}
+        className={cn('grid gap-6', className)}
         {...props}
       >
         {passwordFields}
@@ -495,24 +570,33 @@ export function SignUpForm({
         {passwordRegisterEnabled && (
           <Button
             type='submit'
+            size='lg'
             className='mt-2 w-full justify-center gap-2'
             disabled={
               isLoading ||
+              newAccount !== null ||
               isSendingCode ||
               (requiresLegalConsent && !agreedToLegal) ||
               !turnstileReady ||
               cooldownRemaining > 0
             }
           >
-            {isLoading ? <Loader2 className='h-4 w-4 animate-spin' /> : null}
-            {t('Create account')}
+            {(isLoading || newAccount !== null) && (
+              <Loader2 className='size-4 animate-spin' />
+            )}
+            {newAccount ? t('Signing you in...') : t('Create account')}
           </Button>
         )}
 
         {oauthRegisterEnabled && (
           <OAuthProviders
             status={status}
-            disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
+            redirectTo={redirectTo}
+            disabled={
+              isLoading ||
+              newAccount !== null ||
+              (requiresLegalConsent && !agreedToLegal)
+            }
             onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
             isWeChatLoading={isWeChatSubmitting}
             className='pt-2'

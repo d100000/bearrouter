@@ -86,7 +86,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
           return (
             <TableId
               value={row.getValue('id') as number}
-              className='w-[60px] [font-family:inherit] text-sm'
+              className='w-15 [font-family:inherit] text-sm'
             />
           )
         },
@@ -102,9 +102,9 @@ export function useUsersColumns(): ColumnDef<User>[] {
           const remark = row.original.remark
 
           return (
-            <div className='flex min-w-[160px] flex-col gap-1'>
+            <div className='flex min-w-40 flex-col gap-1'>
               <div className='flex items-center gap-2'>
-                <LongText className='max-w-[140px] text-sm font-normal'>
+                <LongText className='max-w-35 text-sm font-normal'>
                   {username}
                 </LongText>
                 {remark && (
@@ -118,7 +118,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
                         />
                       }
                     >
-                      <LongText className='max-w-[80px]'>{remark}</LongText>
+                      <LongText className='max-w-20'>{remark}</LongText>
                     </TooltipTrigger>
                     <TooltipContent>
                       <p className='text-xs'>{remark}</p>
@@ -129,7 +129,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
               {displayName && displayName !== username && (
                 <div
                   data-table-text='secondary'
-                  className='text-muted-foreground max-w-[180px] text-xs font-normal'
+                  className='text-muted-foreground max-w-45 text-xs font-normal'
                 >
                   <LongText>{displayName}</LongText>
                 </div>

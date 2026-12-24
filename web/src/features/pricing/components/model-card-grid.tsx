@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { getPerfMetricsSummary } from '@/features/performance-metrics/api'
+import type { OwnSubscription, PlanSummary } from '@/features/plans'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
@@ -38,6 +39,9 @@ export interface ModelCardGridProps {
   tokenUnit?: TokenUnit
   showRechargePrice?: boolean
   selectedGroup?: string
+  plans?: PlanSummary[]
+  ownSubscription?: OwnSubscription | null
+  showGroups?: boolean
 }
 
 export const ModelCardGrid = memo(function ModelCardGrid(
@@ -92,8 +96,8 @@ export const ModelCardGrid = memo(function ModelCardGrid(
   }
 
   return (
-    <div className='flex flex-col gap-4 sm:gap-5'>
-      <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
+    <div className='flex flex-col gap-6'>
+      <div className='flex flex-col border-t'>
         {pagedModels.map((model) => (
           <ModelCard
             key={model.id ?? model.model_name}
@@ -103,6 +107,9 @@ export const ModelCardGrid = memo(function ModelCardGrid(
             usdExchangeRate={props.usdExchangeRate}
             showRechargePrice={props.showRechargePrice}
             selectedGroup={props.selectedGroup}
+            plans={props.plans}
+            ownSubscription={props.ownSubscription}
+            showGroups={props.showGroups}
             perf={perfMap.get(model.model_name || '')}
             onClick={props.onModelClick}
           />
@@ -110,7 +117,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
       </div>
 
       {totalPages > 1 && (
-        <div className='text-muted-foreground flex flex-col items-center justify-between gap-3 border-t px-4 py-3 text-sm sm:flex-row'>
+        <div className='text-muted-foreground flex flex-col items-center justify-between gap-3 text-sm sm:flex-row'>
           <p className='text-muted-foreground'>
             {t('Page {{current}} of {{total}}', {
               current: currentPage,

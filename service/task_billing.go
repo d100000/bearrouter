@@ -76,6 +76,8 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 	} else {
 		setTaskImageCount(other, info.PriceData.OtherRatios()["image_count"])
 	}
+	other.SetPublic("billing_source", info.BillingSource)
+	appendFundingInfo(info, other)
 	appendTaskLogInfo(task, other)
 	attachQuotaSaturation(c, info, other)
 	if len(info.RequestPluginSteps) > 0 {
@@ -121,7 +123,7 @@ func taskAdjustFunding(task *model.Task, delta int) error {
 	if taskIsSubscription(task) {
 		// Restoring a refund must cover the full amount. A partial charge
 		// would clear the retry marker and lose the unpaid balance.
-		return model.PostConsumeUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(delta))
+		return model.PostConsumeUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(delta), task.SubmitTime)
 	}
 	if delta > 0 {
 		return model.DecreaseUserQuota(task.UserId, delta, false)
@@ -303,6 +305,8 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 	// 3. 退还令牌额度
 	taskAdjustTokenQuota(ctx, task, -quota)
 
+	recordTaskUsageDelta(task, -quota)
+
 	// 4. 回减预扣时累计的用户和渠道用量，请求次数保持不变
 	model.UpdateUserUsedQuota(task.UserId, -quota)
 	model.UpdateChannelUsedQuota(task.ChannelId, -quota)
@@ -350,6 +354,7 @@ func RechargeRefundedTaskQuota(ctx context.Context, task *model.Task) bool {
 		return false
 	}
 	taskAdjustTokenQuota(ctx, task, refunded)
+	recordTaskUsageDelta(task, refunded)
 	model.UpdateUserUsedQuota(task.UserId, refunded)
 	model.UpdateChannelUsedQuota(task.ChannelId, refunded)
 
@@ -431,7 +436,7 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 	// Only the final usage adjustment can stop at the subscription limit.
 	var err error
 	if taskIsSubscription(task) {
-		_, err = model.SettleUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(quotaDelta))
+		_, err = model.SettleUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(quotaDelta), task.SubmitTime)
 	} else {
 		err = taskAdjustFunding(task, quotaDelta)
 	}
@@ -447,6 +452,8 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 	if err := task.UpdateQuota(); err != nil {
 		logger.LogError(ctx, common.LogText("failed to write back the settled task quota, task %s: %s", task.TaskID, err.Error()))
 	}
+
+	recordTaskUsageDelta(task, quotaDelta)
 
 	// 提交阶段已经累计过一次请求；结算阶段只调整最终用量。
 	model.UpdateUserUsedQuota(task.UserId, quotaDelta)
@@ -519,6 +526,12 @@ func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTo
 		finalGroupRatio = userGroupRatio
 	} else {
 		finalGroupRatio = groupRatio
+	}
+	// The task keeps what paid for it and the wallet ratio it was sold at.
+	if taskIsSubscription(task) {
+		finalGroupRatio = 1
+	} else if context := task.PrivateData.BillingContext; context != nil && context.WalletRatio > 0 {
+		finalGroupRatio *= context.WalletRatio
 	}
 
 	// 计算 OtherRatios 乘积（视频折扣、时长等）

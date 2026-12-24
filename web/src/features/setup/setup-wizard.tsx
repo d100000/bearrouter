@@ -283,12 +283,12 @@ export function SetupWizard() {
   }
 
   return (
-    <div className='bg-muted/40 relative min-h-svh py-10'>
+    <div className='relative min-h-svh py-15'>
       <div className='absolute top-4 right-4 sm:top-6 sm:right-6'>
         <LanguageSwitcher />
       </div>
-      <div className='container mx-auto flex max-w-5xl flex-col gap-8 px-4 sm:px-6'>
-        <div className='flex flex-col items-center gap-3'>
+      <div className='mx-auto flex w-full max-w-4xl flex-col gap-15 px-4 md:px-9'>
+        <div className='flex flex-col items-start gap-3'>
           <div className='relative h-12 w-12'>
             {systemConfigLoading ? (
               <Skeleton className='absolute inset-0 rounded-full' />
@@ -296,27 +296,27 @@ export function SetupWizard() {
               <img
                 src={logo}
                 alt={t('System logo')}
-                className='h-12 w-12 rounded-full object-cover shadow-sm'
+                className='h-12 w-12 rounded-full object-cover'
               />
             )}
           </div>
           {systemConfigLoading ? (
             <Skeleton className='h-7 w-40' />
           ) : (
-            <h1 className='text-2xl font-semibold tracking-tight'>
+            <h1 className='type-heading-sm'>
               {t('Initialize')} {systemName}
             </h1>
           )}
-          <p className='text-muted-foreground text-center text-sm sm:text-base'>
+          <p className='type-body'>
             {t(
               'Follow the guided steps to prepare your workspace before the first login.'
             )}
           </p>
         </div>
 
-        <Card className='shadow-lg'>
-          <CardHeader className='space-y-2'>
-            <CardTitle className='text-xl font-semibold'>
+        <Card className='gap-9 rounded-none py-0 ring-0'>
+          <CardHeader className='space-y-2 px-0'>
+            <CardTitle className='type-heading-xs'>
               {t('System setup wizard')}
             </CardTitle>
             <CardDescription>
@@ -324,7 +324,7 @@ export function SetupWizard() {
             </CardDescription>
           </CardHeader>
 
-          <CardContent className='space-y-6'>
+          <CardContent className='space-y-9 px-0'>
             <ol className='grid gap-3 sm:grid-cols-4'>
               {STEPS.map((step, index) => {
                 const isActive = currentStep === index
@@ -332,28 +332,25 @@ export function SetupWizard() {
                 return (
                   <li
                     key={step.titleKey}
-                    className={cn('rounded-xl border p-3', {
-                      'border-primary ring-primary/20 ring-2': isActive,
-                      'border-primary/40 bg-primary/5':
-                        !isActive && isCompleted,
-                      'border-muted bg-card': !isActive && !isCompleted,
-                    })}
+                    aria-current={isActive ? 'step' : undefined}
+                    className={cn(
+                      'border-t pt-3',
+                      isActive ? 'border-foreground' : 'border-line'
+                    )}
                   >
                     <div className='flex items-start gap-3'>
                       <span
                         className={cn(
-                          'flex size-6 items-center justify-center rounded-md border text-xs font-semibold',
+                          'type-eyebrow pt-0.5 tabular-nums',
                           isActive || isCompleted
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-muted-foreground/40 text-muted-foreground'
+                            ? 'text-warning'
+                            : 'text-muted-foreground'
                         )}
                       >
-                        {index + 1}
+                        0{index + 1}
                       </span>
                       <div className='space-y-1'>
-                        <p className='text-sm font-semibold'>
-                          {t(step.titleKey)}
-                        </p>
+                        <p className='text-sm'>{t(step.titleKey)}</p>
                         <p className='text-muted-foreground text-xs'>
                           {t(step.descriptionKey)}
                         </p>
@@ -384,7 +381,7 @@ export function SetupWizard() {
           </CardContent>
 
           {!isLoading && !isError && (
-            <CardFooter className='w-full justify-end border-t'>
+            <CardFooter className='w-full justify-end border-t px-0 pt-6'>
               <StepNavigation
                 currentStep={currentStep}
                 totalSteps={STEPS.length}

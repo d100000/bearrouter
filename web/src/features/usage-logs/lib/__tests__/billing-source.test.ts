@@ -18,85 +18,52 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, test } from 'vitest'
 
-import type {
-  PlanRecord,
-  SubscriptionPlan,
-  UserSubscriptionRecord,
-} from '@/features/subscriptions/types'
+import { getLogFunding } from '../billing-source'
 
-import { shouldShowBillingSource } from '../billing-source'
+describe('log funding', () => {
+  test('a request paid by the plan names the subscription without a reason', () => {
+    expect(
+      getLogFunding({
+        billing_source: 'subscription',
+        billing_reason: 'quota_exhausted',
+      })
+    ).toEqual({ source: 'subscription', labelKey: 'Subscription' })
+  })
 
-function plan(enabled: boolean): PlanRecord {
-  return { plan: { id: 1, enabled } as SubscriptionPlan }
-}
-
-const active: UserSubscriptionRecord[] = [
-  {
-    subscription: {
-      id: 7,
-      user_id: 3,
-      plan_id: 1,
-      status: 'active',
-      start_time: 0,
-      end_time: 1,
-      amount_total: 100,
-      amount_used: 100,
-    },
-  },
-]
-
-describe('billing source visibility', () => {
   test.each([
-    { name: 'no plans exist', plans: [] },
-    { name: 'all plans are disabled', plans: [plan(false), plan(false)] },
-    { name: 'plans failed to load', plans: undefined },
-  ])('hides icons for admins when $name', ({ plans }) => {
+    ['no_subscription', 'No subscription'],
+    ['quota_exhausted', 'Subscription quota used up'],
+    ['model_not_in_plan', 'Model not in the plan'],
+    ['balance_only', 'Balance-only model'],
+  ])('a balance request with reason %s says why', (reason, key) => {
     expect(
-      shouldShowBillingSource({
-        isAdmin: true,
-        plans,
-        subscriptions: undefined,
-      })
-    ).toBe(false)
+      getLogFunding({ billing_source: 'wallet', billing_reason: reason })
+        ?.reasonKey
+    ).toBe(key)
   })
 
-  test('shows icons for admins when at least one plan is enabled', () => {
+  test('a VIP ratio of 0.85 is a 15 percent discount', () => {
     expect(
-      shouldShowBillingSource({
-        isAdmin: true,
-        plans: [plan(false), plan(true)],
-        subscriptions: undefined,
-      })
-    ).toBe(true)
+      getLogFunding({
+        billing_source: 'wallet',
+        wallet_ratio: 0.85,
+        wallet_ratio_source: 'vip',
+      })?.vipDiscount
+    ).toBe(15)
   })
 
-  test('hides icons for a user without an active subscription', () => {
+  test('a personal ratio is not shown as a VIP discount', () => {
     expect(
-      shouldShowBillingSource({
-        isAdmin: false,
-        plans: [plan(true)],
-        subscriptions: [],
-      })
-    ).toBe(false)
+      getLogFunding({
+        billing_source: 'wallet',
+        wallet_ratio: 0.85,
+        wallet_ratio_source: 'user',
+      })?.vipDiscount
+    ).toBeUndefined()
   })
 
-  test('shows icons for an active subscription even when the system has no enabled plans', () => {
-    expect(
-      shouldShowBillingSource({
-        isAdmin: false,
-        plans: [],
-        subscriptions: active,
-      })
-    ).toBe(true)
-  })
-
-  test('shows icons for a user with an active subscription when enabled plans exist', () => {
-    expect(
-      shouldShowBillingSource({
-        isAdmin: false,
-        plans: [plan(true)],
-        subscriptions: active,
-      })
-    ).toBe(true)
+  test('a log without a source says nothing', () => {
+    expect(getLogFunding({})).toBeNull()
+    expect(getLogFunding(null)).toBeNull()
   })
 })

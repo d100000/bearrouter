@@ -323,6 +323,22 @@ func is64BitIntegerType(dbType common.DatabaseType, dataType string) bool {
 	}
 }
 
+// MembershipTables are the tables that paying for a request reads and writes:
+// subscriptions, VIP, usage and what is built on them.
+func MembershipTables() []any {
+	return []any{
+		&UserSubscription{},
+		&UserVip{},
+		&UserModelRatio{},
+		&SubscriptionCommission{},
+		&SubscriptionUsageDay{},
+		&UsageFact{},
+		&UsageSource{},
+		&RankingHeat{},
+		&InspectionReport{},
+	}
+}
+
 func migrateDB() error {
 	if err := migrateTokenKeyUniqueness(DB); err != nil {
 		return err
@@ -340,7 +356,7 @@ func migrateDB() error {
 		common.SysError(common.LogText("failed to migrate options primary key: %s", err.Error()))
 	}
 
-	err := DB.AutoMigrate(
+	err := DB.AutoMigrate(append(MembershipTables(),
 		&ChannelFundingIncident{},
 		&ChannelFundingDelivery{},
 		&Channel{},
@@ -382,7 +398,6 @@ func migrateDB() error {
 		&TwoFABackupCode{},
 		&Checkin{},
 		&SubscriptionOrder{},
-		&UserSubscription{},
 		&SubscriptionPreConsumeRecord{},
 		&CustomOAuthProvider{},
 		&UserOAuthBinding{},
@@ -403,7 +418,7 @@ func migrateDB() error {
 		&AuthCooldownRecord{},
 		&AffiliateProfile{},
 		&AffiliateInvitee{},
-	)
+	)...)
 	if err != nil {
 		return err
 	}
@@ -428,6 +443,22 @@ func migrateDB() error {
 		}
 	} else {
 		if err := DB.AutoMigrate(&SubscriptionPlan{}); err != nil {
+			return err
+		}
+	}
+	return nameEarlierSubscriptions(DB)
+}
+
+// nameEarlierSubscriptions gives subscriptions sold before terms were recorded
+// the title of their plan. They stay on version 0, without any window.
+func nameEarlierSubscriptions(db *gorm.DB) error {
+	var plans []SubscriptionPlan
+	if err := db.Select("id", "title").Find(&plans).Error; err != nil {
+		return err
+	}
+	for _, plan := range plans {
+		if err := db.Model(&UserSubscription{}).Where("plan_id = ? AND (terms IS NULL OR terms = '')", plan.Id).
+			Select("Terms").UpdateColumns(UserSubscription{Terms: SubscriptionTerms{Title: plan.Title}}).Error; err != nil {
 			return err
 		}
 	}
@@ -566,6 +597,19 @@ func ensureSubscriptionPlanTableSQLite() error {
 ` + "`total_amount`" + ` bigint NOT NULL DEFAULT 0,
 ` + "`quota_reset_period`" + ` varchar(16) DEFAULT 'never',
 ` + "`quota_reset_custom_seconds`" + ` bigint DEFAULT 0,
+` + "`description`" + ` text,
+` + "`i18n`" + ` text,
+` + "`level_rank`" + ` integer NOT NULL DEFAULT 0,
+` + "`recommended`" + ` numeric,
+` + "`period_prices`" + ` text,
+` + "`window_5h_quota`" + ` bigint NOT NULL DEFAULT 0,
+` + "`window_week_quota`" + ` bigint NOT NULL DEFAULT 0,
+` + "`window_month_quota`" + ` bigint NOT NULL DEFAULT 0,
+` + "`max_concurrency`" + ` integer NOT NULL DEFAULT 0,
+` + "`rpm`" + ` integer NOT NULL DEFAULT 0,
+` + "`all_models`" + ` numeric,
+` + "`models`" + ` text,
+` + "`commission_ratio`" + ` real NOT NULL DEFAULT 0,
 ` + "`created_at`" + ` bigint,
 ` + "`updated_at`" + ` bigint,
 PRIMARY KEY (` + "`id`" + `)
@@ -603,6 +647,19 @@ PRIMARY KEY (` + "`id`" + `)
 		{Name: "total_amount", DDL: "`total_amount` bigint NOT NULL DEFAULT 0"},
 		{Name: "quota_reset_period", DDL: "`quota_reset_period` varchar(16) DEFAULT 'never'"},
 		{Name: "quota_reset_custom_seconds", DDL: "`quota_reset_custom_seconds` bigint DEFAULT 0"},
+		{Name: "description", DDL: "`description` text"},
+		{Name: "i18n", DDL: "`i18n` text"},
+		{Name: "level_rank", DDL: "`level_rank` integer NOT NULL DEFAULT 0"},
+		{Name: "recommended", DDL: "`recommended` numeric"},
+		{Name: "period_prices", DDL: "`period_prices` text"},
+		{Name: "window_5h_quota", DDL: "`window_5h_quota` bigint NOT NULL DEFAULT 0"},
+		{Name: "window_week_quota", DDL: "`window_week_quota` bigint NOT NULL DEFAULT 0"},
+		{Name: "window_month_quota", DDL: "`window_month_quota` bigint NOT NULL DEFAULT 0"},
+		{Name: "max_concurrency", DDL: "`max_concurrency` integer NOT NULL DEFAULT 0"},
+		{Name: "rpm", DDL: "`rpm` integer NOT NULL DEFAULT 0"},
+		{Name: "all_models", DDL: "`all_models` numeric"},
+		{Name: "models", DDL: "`models` text"},
+		{Name: "commission_ratio", DDL: "`commission_ratio` real NOT NULL DEFAULT 0"},
 		{Name: "created_at", DDL: "`created_at` bigint"},
 		{Name: "updated_at", DDL: "`updated_at` bigint"},
 	}

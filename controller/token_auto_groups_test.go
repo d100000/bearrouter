@@ -68,6 +68,7 @@ func newTokenAutoGroupsAuthenticatedContext(t *testing.T, method string, target 
 	t.Helper()
 	ctx, recorder := newAuthenticatedContext(t, method, target, body, userID)
 	common.SetContextKey(ctx, constant.ContextKeyUserGroup, "default")
+	ctx.Set("role", common.RoleAdminUser)
 	return ctx, recorder
 }
 
@@ -133,6 +134,35 @@ func TestAddTokenPersistsOrderedAutoGroupsSnapshot(t *testing.T) {
 	}
 	require.NoError(t, common.Unmarshal(getResponse.Data, &data))
 	assert.Equal(t, []string{"vip", "default"}, data.AutoGroups)
+}
+
+func TestUsersCannotChooseTheGroupOfAToken(t *testing.T) {
+	configureTokenAutoGroupsTest(t, "5", `["default","vip"]`)
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default","vip":"VIP","auto":"Auto"}`))
+	user := setupTokenAutoGroupsControllerTest(t)
+	request := baseAutoTokenRequest("user-token")
+	request["group"] = "vip"
+	request["auto_groups"] = []string{"vip"}
+
+	ctx, recorder := newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", request, user.Id)
+	ctx.Set("role", common.RoleCommonUser)
+	AddToken(ctx)
+	require.True(t, decodeAPIResponse(t, recorder).Success)
+
+	var token model.Token
+	require.NoError(t, model.DB.Where("name = ?", "user-token").First(&token).Error)
+	assert.Equal(t, "auto", token.Group)
+	assert.Empty(t, token.AutoGroups)
+
+	request["id"], request["name"] = token.Id, "renamed-token"
+	ctx, recorder = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPut, "/api/token/", request, user.Id)
+	ctx.Set("role", common.RoleCommonUser)
+	UpdateToken(ctx)
+	require.True(t, decodeAPIResponse(t, recorder).Success)
+	require.NoError(t, model.DB.First(&token, token.Id).Error)
+	assert.Equal(t, "renamed-token", token.Name)
+	assert.Equal(t, "auto", token.Group)
+	assert.Empty(t, token.AutoGroups)
 }
 
 func TestUpdateTokenAutoGroupsTriStateAndNonAutoCleanup(t *testing.T) {

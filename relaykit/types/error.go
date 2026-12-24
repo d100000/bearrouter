@@ -87,6 +87,13 @@ const (
 
 	// quota error
 	ErrorCodeInsufficientUserQuota      ErrorCode = "insufficient_user_quota"
+	ErrorCodeInsufficientBalance        ErrorCode = "insufficient_balance"
+	ErrorCodeBalanceDailyLimit          ErrorCode = "balance_daily_limit"
+	ErrorCodeModelNotInPlan             ErrorCode = "model_not_in_plan"
+	ErrorCodeBalanceOnlyModel           ErrorCode = "balance_only_model"
+	ErrorCodeQuotaWindowExhausted       ErrorCode = "quota_window_exhausted"
+	ErrorCodeRateLimited                ErrorCode = "rate_limited"
+	ErrorCodeKeyModelRestricted         ErrorCode = "key_model_restricted"
 	ErrorCodePreConsumeTokenQuotaFailed ErrorCode = "pre_consume_token_quota_failed"
 )
 
@@ -240,10 +247,11 @@ func (e *NewAPIError) ToOpenAIError(upstreamURLs ...string) OpenAIError {
 		}
 	default:
 		result = OpenAIError{
-			Message: e.Error(),
-			Type:    string(e.errorType),
-			Param:   "",
-			Code:    e.errorCode,
+			Message:  e.Error(),
+			Type:     string(e.errorType),
+			Param:    "",
+			Code:     e.errorCode,
+			Metadata: e.Metadata,
 		}
 	}
 	result.Message = e.publicMessage(result.Message, upstreamURLs)
@@ -475,4 +483,12 @@ func IsRecordErrorLog(e *NewAPIError) bool {
 		return true
 	}
 	return *e.recordErrorLog
+}
+
+// ErrOptionWithMetadata attaches structured details to an error of this
+// gateway, for clients that explain it themselves.
+func ErrOptionWithMetadata(metadata json.RawMessage) NewAPIErrorOptions {
+	return func(e *NewAPIError) {
+		e.Metadata = metadata
+	}
 }

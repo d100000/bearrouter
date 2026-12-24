@@ -197,7 +197,7 @@ export function ServerLogFiles() {
                     value !== null && setServerLogCleanupMode(value)
                   }
                 >
-                  <SelectTrigger className='w-[160px]'>
+                  <SelectTrigger className='w-40'>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent alignItemWithTrigger={false}>
@@ -226,7 +226,7 @@ export function ServerLogFiles() {
                   onChange={(event) =>
                     setServerLogCleanupValue(Number(event.target.value))
                   }
-                  className='w-[120px]'
+                  className='w-30'
                 />
               </div>
               <AlertDialog>

@@ -44,7 +44,10 @@ func setupRelayChannelDB(t *testing.T) *gorm.DB {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, database.AutoMigrate(&model.Channel{}))
+	require.NoError(t, database.AutoMigrate(&model.Channel{}, &model.User{}))
+	require.NoError(t, database.AutoMigrate(model.MembershipTables()...))
+	previousRedis := common.RedisEnabled
+	common.RedisEnabled = false
 	model.DB = database
 	common.SetMainDatabaseType(common.DatabaseTypeSQLite)
 	common.MemoryCacheEnabled = false
@@ -52,6 +55,7 @@ func setupRelayChannelDB(t *testing.T) *gorm.DB {
 		model.DB = previousDB
 		common.SetMainDatabaseType(previousType)
 		common.MemoryCacheEnabled = previousCache
+		common.RedisEnabled = previousRedis
 		require.NoError(t, sqlDB.Close())
 	})
 	return database
@@ -250,6 +254,10 @@ func pinMappingOrderPlugin(t *testing.T, c *gin.Context, source string) {
 
 func newTaskSubmitContext(t *testing.T, originalModel, mapping string) (*gin.Context, *relaycommon.RelayInfo) {
 	t.Helper()
+	if model.DB == nil {
+		// Paying for the task reads the user, who does not exist here.
+		setupRelayChannelDB(t)
+	}
 	require.NoError(t, i18n.Init())
 	gin.SetMode(gin.TestMode)
 	recorder := httptest.NewRecorder()

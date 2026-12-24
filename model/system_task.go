@@ -28,6 +28,10 @@ const (
 	SystemTaskTypeCleanup        = "system_task_cleanup"
 	// SystemTaskTypeAffiliateCommission pays inviters for what their invitees consumed.
 	SystemTaskTypeAffiliateCommission = "affiliate_commission"
+	// SystemTaskTypeInspection writes the daily inspection report.
+	SystemTaskTypeInspection = "inspection"
+	// SystemTaskTypeMembership sends expiry reminders and keeps daily usage.
+	SystemTaskTypeMembership = "subscription_maintenance"
 
 	systemTaskCleanupBatchSize = 500
 )

@@ -301,7 +301,7 @@ export function ViewDetailsDialog({
                 {t('Raw JSON')}
               </CollapsibleTrigger>
               <CollapsibleContent>
-                <pre className='bg-muted text-foreground mt-3 max-h-[360px] overflow-auto rounded-md p-3 text-xs'>
+                <pre className='bg-muted text-foreground mt-3 max-h-90 overflow-auto rounded-md p-3 text-xs'>
                   {payloadJson || '-'}
                 </pre>
               </CollapsibleContent>

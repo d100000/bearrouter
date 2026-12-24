@@ -51,7 +51,7 @@ export function PromptDialog({
       contentHeight='auto'
       bodyClassName='space-y-4'
     >
-      <ScrollArea className='max-h-[500px] pr-4'>
+      <ScrollArea className='max-h-125 pr-4'>
         <div className='space-y-4 py-4'>
           {/* Original Prompt */}
           <div className='space-y-2'>

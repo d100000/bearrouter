@@ -26,13 +26,24 @@ function Progress({
   className,
   children,
   value,
+  tone = 'default',
   ...props
-}: ProgressPrimitive.Root.Props) {
+}: ProgressPrimitive.Root.Props & {
+  /** `quota` turns amber from 80% and red once the limit is reached. */
+  tone?: 'default' | 'quota'
+}) {
+  let level: 'warning' | 'critical' | undefined
+  if (tone === 'quota' && value != null) {
+    if (value >= 100) level = 'critical'
+    else if (value >= 80) level = 'warning'
+  }
+
   return (
     <ProgressPrimitive.Root
       value={value}
       data-slot='progress'
-      className={cn('flex flex-wrap gap-3', className)}
+      data-level={level}
+      className={cn('group/progress flex flex-wrap gap-3', className)}
       {...props}
     >
       {children}
@@ -47,7 +58,7 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   return (
     <ProgressPrimitive.Track
       className={cn(
-        'bg-muted relative flex h-1 w-full items-center overflow-x-hidden rounded-full',
+        'bg-line relative flex h-0.5 w-full items-center overflow-x-hidden rounded-full',
         className
       )}
       data-slot='progress-track'
@@ -63,7 +74,10 @@ function ProgressIndicator({
   return (
     <ProgressPrimitive.Indicator
       data-slot='progress-indicator'
-      className={cn('bg-primary h-full transition-all', className)}
+      className={cn(
+        'bg-primary h-full transition-[width,background-color] duration-[400ms] ease-out group-data-[level=warning]/progress:bg-warning group-data-[level=critical]/progress:bg-destructive',
+        className
+      )}
       {...props}
     />
   )
@@ -72,7 +86,7 @@ function ProgressIndicator({
 function ProgressLabel({ className, ...props }: ProgressPrimitive.Label.Props) {
   return (
     <ProgressPrimitive.Label
-      className={cn('text-sm font-medium', className)}
+      className={cn('text-sm', className)}
       data-slot='progress-label'
       {...props}
     />

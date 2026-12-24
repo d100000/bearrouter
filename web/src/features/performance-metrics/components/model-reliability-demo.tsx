@@ -147,7 +147,7 @@ function MetricTile(props: {
 }) {
   return (
     <div className='bg-muted/35 min-w-0 rounded-xl border border-transparent px-3 py-3'>
-      <div className='text-muted-foreground truncate text-[11px] font-medium'>
+      <div className='text-muted-foreground truncate text-xs font-medium'>
         {props.label}
       </div>
       <div
@@ -160,7 +160,7 @@ function MetricTile(props: {
       >
         {props.value}
       </div>
-      <div className='text-muted-foreground mt-1 truncate text-[11px]'>
+      <div className='text-muted-foreground mt-1 truncate text-xs'>
         {props.hint}
       </div>
     </div>

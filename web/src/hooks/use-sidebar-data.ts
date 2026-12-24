@@ -19,10 +19,16 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   Activity,
   Box,
+  Boxes,
+  ChartLine,
+  CircleDollarSign,
   ClipboardList,
   CreditCard,
+  Crown,
   FileText,
   FlaskConical,
+  Gem,
+  Gift,
   HandCoins,
   HeartPulse,
   Key,
@@ -35,8 +41,10 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Stethoscope,
   Ticket,
   User,
+  UserCheck,
   Users,
   Wallet,
   Workflow,
@@ -70,9 +78,47 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
         items: [{ title: t('Channel Viewer'), url: '/channels', icon: Radio }],
       },
       {
-        id: 'chat',
-        title: t('Chat'),
+        id: 'general',
+        title: t('General'),
         items: [
+          {
+            title: t('Overview'),
+            url: '/dashboard',
+            activeUrls: ['/dashboard/overview'],
+            icon: Activity,
+          },
+          {
+            title: t('Dashboard'),
+            url: '/dashboard/models',
+            icon: LayoutDashboard,
+            requiredRole: ROLE.ADMIN,
+          },
+          {
+            title: t('API Keys'),
+            url: '/keys',
+            icon: Key,
+          },
+          {
+            title: t('Subscription'),
+            url: '/subscription',
+            icon: Gem,
+          },
+          {
+            title: t('Wallet'),
+            url: '/wallet',
+            icon: Wallet,
+          },
+        ],
+      },
+      {
+        id: 'tools',
+        title: t('Tools'),
+        items: [
+          {
+            title: t('Model Square'),
+            url: '/pricing',
+            icon: Boxes,
+          },
           {
             title: t('Playground'),
             url: '/playground',
@@ -82,37 +128,19 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Chat'),
             icon: MessageSquare,
             type: 'chat-presets',
-          },
-        ],
-      },
-      {
-        id: 'general',
-        title: t('General'),
-        items: [
-          {
-            title: t('Overview'),
-            url: '/dashboard/overview',
-            icon: Activity,
-          },
-          {
-            title: t('Dashboard'),
-            url: '/dashboard/models',
-            icon: LayoutDashboard,
-          },
-          {
-            title: t('API Keys'),
-            url: '/keys',
-            icon: Key,
+            requiredRole: ROLE.ADMIN,
           },
           {
             title: t('Usage Logs'),
-            url: '/usage-logs/common',
+            url: '/usage-logs',
+            activeUrls: ['/usage-logs/common'],
             icon: FileText,
           },
           {
             title: t('Audit Logs'),
             url: '/usage-logs/audit',
             icon: ClipboardList,
+            requiredRole: ROLE.ADMIN,
           },
           {
             title: t('Task Logs'),
@@ -120,17 +148,18 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             activeUrls: ['/usage-logs/drawing'],
             configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
             icon: ListTodo,
+            requiredRole: ROLE.ADMIN,
           },
         ],
       },
       {
         id: 'personal',
-        title: t('Personal'),
+        title: t('Account'),
         items: [
           {
-            title: t('Wallet'),
-            url: '/wallet',
-            icon: Wallet,
+            title: t('Referral'),
+            url: '/referral',
+            icon: Gift,
           },
           {
             title: t('Profile'),
@@ -141,6 +170,39 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Security & Access'),
             url: '/security',
             icon: ShieldCheck,
+            // Everybody else reaches it from the user menu.
+            requiredRole: ROLE.SUPPLIER,
+          },
+        ],
+      },
+      {
+        id: 'operations',
+        title: t('Business'),
+        items: [
+          {
+            title: t('Subscribers'),
+            url: '/subscribers',
+            icon: UserCheck,
+          },
+          {
+            title: t('Cost board'),
+            url: '/subscription-cost',
+            icon: CircleDollarSign,
+          },
+          {
+            title: t('Subscription analytics'),
+            url: '/subscription-analytics',
+            icon: ChartLine,
+          },
+          {
+            title: t('VIP levels'),
+            url: '/vip-admin',
+            icon: Crown,
+          },
+          {
+            title: t('Inspection'),
+            url: '/inspection',
+            icon: Stethoscope,
           },
         ],
       },
@@ -212,7 +274,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: Ticket,
           },
           {
-            title: t('Subscriptions'),
+            title: t('Plan management'),
             url: '/subscriptions',
             icon: CreditCard,
           },

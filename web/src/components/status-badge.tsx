@@ -48,21 +48,21 @@ export const dotColorMap = {
   danger: 'bg-destructive',
   info: 'bg-info',
   neutral: 'bg-neutral',
-  purple: 'bg-chart-4',
+  purple: 'bg-chart-1',
   amber: 'bg-warning',
-  blue: 'bg-chart-1',
-  cyan: 'bg-chart-2',
+  blue: 'bg-chart-5',
+  cyan: 'bg-chart-3',
   green: 'bg-success',
   grey: 'bg-neutral',
   indigo: 'bg-chart-1',
   'light-blue': 'bg-info',
-  'light-green': 'bg-emerald-400',
+  'light-green': 'bg-success',
   lime: 'bg-chart-3',
   orange: 'bg-warning',
-  pink: 'bg-chart-5',
+  pink: 'bg-chart-4',
   red: 'bg-destructive',
-  teal: 'bg-chart-2',
-  violet: 'bg-chart-4',
+  teal: 'bg-chart-3',
+  violet: 'bg-chart-1',
   yellow: 'bg-warning',
 } as const
 
@@ -72,29 +72,29 @@ export const textColorMap = {
   danger: 'text-destructive',
   info: 'text-info',
   neutral: 'text-muted-foreground',
-  purple: 'text-chart-4',
+  purple: 'text-chart-1',
   amber: 'text-warning',
-  blue: 'text-chart-1',
-  cyan: 'text-chart-2',
+  blue: 'text-chart-5',
+  cyan: 'text-chart-3',
   green: 'text-success',
   grey: 'text-muted-foreground',
   indigo: 'text-chart-1',
   'light-blue': 'text-info',
-  'light-green': 'text-emerald-500 dark:text-emerald-300',
+  'light-green': 'text-success',
   lime: 'text-chart-3',
   orange: 'text-warning',
-  pink: 'text-chart-5',
+  pink: 'text-chart-4',
   red: 'text-destructive',
-  teal: 'text-chart-2',
-  violet: 'text-chart-4',
+  teal: 'text-chart-3',
+  violet: 'text-chart-1',
   yellow: 'text-warning',
 } as const
 
 export type StatusVariant = keyof typeof dotColorMap
 
 /** Controls the visual style of the badge.
- * - `badge`    — default pill with background and padding (default)
- * - `text`     — plain text, no background or padding, only color
+ * - `badge`    — a coloured dot and a word, without fill or frame (default)
+ * - `text`     — plain coloured text
  * - `underline`— plain text with a bottom border underline
  */
 export type StatusBadgeType = 'badge' | 'text' | 'underline'
@@ -105,9 +105,9 @@ export const StatusBadgeTypeContext =
   React.createContext<StatusBadgeType>('badge')
 
 const sizeMap = {
-  sm: 'h-5 gap-1 px-1.5 text-sm leading-none',
-  md: 'h-5 gap-1 px-1.5 text-sm leading-none',
-  lg: 'h-6 gap-1.5 px-2 text-sm leading-none',
+  sm: 'h-5 gap-1.5 text-sm leading-none',
+  md: 'h-5 gap-1.5 text-sm leading-none',
+  lg: 'h-6 gap-2 text-sm leading-none',
 } as const
 
 const textSizeMap = {
@@ -124,7 +124,7 @@ export interface StatusBadgeProps extends Omit<
   children?: React.ReactNode
   icon?: LucideIcon
   pulse?: boolean
-  /** Kept for compatibility. Badges no longer render leading dots. */
+  /** The dot is on for `badge`, unless an icon or an automatic colour is set. */
   showDot?: boolean
   variant?: StatusVariant | null
   size?: 'sm' | 'md' | 'lg' | null
@@ -142,7 +142,7 @@ export function StatusBadge({
   variant,
   size = 'sm',
   pulse = false,
-  showDot = false,
+  showDot,
   copyable = true,
   copyText,
   autoColor,
@@ -174,6 +174,7 @@ export function StatusBadge({
     ) : null)
 
   const isBadge = type === 'badge'
+  const hasDot = showDot ?? (isBadge && !Icon && !autoColor && children == null)
   const title = copyable
     ? `Click to copy: ${copyText || label || ''}`
     : label || undefined
@@ -182,24 +183,25 @@ export function StatusBadge({
     <span
       data-slot='status-badge'
       className={cn(
-        'inline-flex w-fit max-w-full min-w-0 shrink items-center font-medium tracking-normal whitespace-nowrap transition-colors',
+        'inline-flex w-fit max-w-full min-w-0 shrink items-center font-normal tracking-normal whitespace-nowrap transition-colors',
         isBadge
-          ? cn('rounded-4xl', sizeMap[size ?? 'sm'])
+          ? sizeMap[size ?? 'sm']
           : cn(
               textSizeMap[size ?? 'sm'],
               type === 'underline' && 'border-b border-current pb-px'
             ),
-        textColorMap[computedVariant],
+        isBadge && (hasDot || autoColor)
+          ? 'text-silver-mist'
+          : textColorMap[computedVariant],
         pulse && 'animate-pulse',
-        copyable &&
-          'cursor-copy hover:brightness-95 active:scale-95 dark:hover:brightness-110',
+        copyable && 'cursor-copy hover:text-foreground',
         className
       )}
       onClick={handleClick}
       title={title}
       {...props}
     >
-      {showDot && (
+      {hasDot && (
         <span
           className={cn(
             'inline-block size-1.5 shrink-0 rounded-full',

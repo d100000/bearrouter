@@ -46,11 +46,11 @@ export type ModelRanking = {
   vendor: string
   vendor_icon?: string
   category: RankingCategoryId
-  /** Total tokens routed through this model in the period. */
+  /** Heat of the model in the period; always shown as heat, never as usage. */
   total_tokens: number
-  /** Share of all tokens served (0..1). */
+  /** Share of all heat (0..1). */
   share: number
-  /** Period-over-period change in token volume (%). */
+  /** Period-over-period change in heat (%). */
   growth_pct: number
 }
 
@@ -74,12 +74,12 @@ export type RankingMover = {
   /** Positive = climbed, negative = dropped. */
   rank_delta: number
   current_rank: number
-  /** Token-volume change percent. */
+  /** Heat change percent. */
   growth_pct: number
 }
 
 /**
- * One sample of a model's token usage at a given timestamp.
+ * One sample of a model's heat at a given timestamp.
  * Flat shape ready to feed VChart's stacked-bar spec.
  */
 export type ModelHistoryPoint = {
@@ -89,7 +89,7 @@ export type ModelHistoryPoint = {
   /** Model display name shown in tooltip / legend. */
   model: string
   vendor: string
-  /** Token count routed through the model in this bucket. */
+  /** Heat of the model in this bucket. */
   tokens: number
 }
 
@@ -131,8 +131,8 @@ export type RankingsSnapshot = {
   top_movers: RankingMover[]
   /** Largest rank losers in this period. */
   top_droppers: RankingMover[]
-  /** Stacked-bar history of token usage by model over the period. */
+  /** Stacked-bar history of heat by model over the period. */
   models_history: ModelHistorySeries
-  /** 100%-stacked area history of token share by vendor over the period. */
+  /** 100%-stacked area history of heat share by vendor over the period. */
   vendor_share_history: VendorShareSeries
 }

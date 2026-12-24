@@ -137,7 +137,7 @@ const codeMirrorTheme = EditorView.theme({
   '&': {
     background: 'transparent',
     color: 'var(--foreground)',
-    fontSize: '13px',
+    fontSize: '0.875rem',
   },
   '.cm-content': {
     caretColor: 'var(--foreground)',
@@ -159,7 +159,7 @@ const codeMirrorTheme = EditorView.theme({
     borderRight: '0',
     color: 'var(--muted-foreground)',
     fontFamily: 'var(--font-mono)',
-    fontSize: '13px',
+    fontSize: '0.875rem',
     lineHeight: '1.5rem',
     // CodeMirror already accounts for the content's vertical padding.
     padding: '0 1rem 0 0',
@@ -442,7 +442,7 @@ export const CodeBlockFrame = ({
     {showToolbar && (
       <div className='bg-muted/35 border-border/70 flex min-h-10 items-center gap-2 border-b px-2 py-1.5'>
         <div className='min-w-0 flex-1'>
-          <div className='text-muted-foreground truncate font-mono text-[11px] font-medium tracking-wide uppercase'>
+          <div className='text-muted-foreground truncate font-mono text-xs font-medium tracking-wide uppercase'>
             {title}
           </div>
         </div>

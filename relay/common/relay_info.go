@@ -176,6 +176,39 @@ type ChannelLimitRuntime struct {
 	TPMApplicable            bool
 }
 
+// RequestFunding says whether the subscription or the balance pays for a
+// request, and the factor on its price.
+type RequestFunding struct {
+	Source string
+	// Reason tells why the balance pays although the user may have a
+	// subscription; empty for the subscription.
+	Reason string
+	// WalletRatio is the user's own ratio or VIP discount on a balance charge.
+	WalletRatio       float64
+	WalletRatioSource string
+	// GroupRatio is the routing group's ratio before the funding is applied.
+	GroupRatio     float64
+	SubscriptionId int
+	PlanId         int
+	PlanTitle      string
+	// Refusal is returned instead of charging anything.
+	Refusal *types.NewAPIError
+}
+
+// Ratio returns the factor on the standard price. Subscription quota is always
+// consumed at the standard price; the group and wallet ratios are for balance
+// charges only.
+func (f *RequestFunding) Ratio(groupRatio float64) float64 {
+	if f == nil {
+		return groupRatio
+	}
+	f.GroupRatio = groupRatio
+	if f.Source == "subscription" {
+		return 1
+	}
+	return groupRatio * f.WalletRatio
+}
+
 type RelayInfo struct {
 	TaskChannelSnapshot           *TaskChannelSnapshot
 	TaskUsageUnits                map[string]string
@@ -253,6 +286,10 @@ type RelayInfo struct {
 	// BillingSource indicates whether this request is billed from wallet quota or subscription.
 	// "" or "wallet" => wallet; "subscription" => subscription
 	BillingSource string
+	// ClientIP is only counted, never stored in clear with the usage.
+	ClientIP string
+	// Funding is what billing decided to charge the request to; nil until it did.
+	Funding *RequestFunding
 	// SubscriptionId is the user_subscriptions.id used when BillingSource == "subscription"
 	SubscriptionId int
 	// SubscriptionPreConsumed is the amount pre-consumed on subscription item (quota units or 1)
@@ -837,6 +874,7 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 		UserGroup:  common.GetContextKeyString(c, constant.ContextKeyUserGroup),
 		UserQuota:  common.GetContextKeyInt(c, constant.ContextKeyUserQuota),
 		UserEmail:  common.GetContextKeyString(c, constant.ContextKeyUserEmail),
+		ClientIP:   c.ClientIP(),
 
 		OriginModelName: originModelName,
 

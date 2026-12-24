@@ -49,6 +49,20 @@ export interface Message {
   isContentComplete?: boolean
   status?: MessageStatus
   errorCode?: string | null
+  errorMetadata?: ApiErrorMetadata | null
+}
+
+/** Details the API adds to errors about plans, balance and limits. */
+export interface ApiErrorMetadata {
+  model?: string
+  plan?: string
+  window?: string
+  reset_at?: number
+  reason?: string
+  balance?: number
+  limit?: number
+  concurrency?: number
+  rpm?: number
 }
 
 // API payload types
@@ -67,7 +81,6 @@ export interface ContentPart {
 
 export interface ChatCompletionRequest {
   model: string
-  group?: string
   messages: ChatCompletionMessage[]
   stream: boolean
   temperature?: number
@@ -120,7 +133,6 @@ export interface ChatCompletionResponse {
 // Configuration types
 export interface PlaygroundConfig {
   model: string
-  group: string
   temperature: number
   top_p: number
   max_tokens: number
@@ -139,15 +151,8 @@ export interface ParameterEnabled {
   seed: boolean
 }
 
-// Model and group options
+// Model options
 export interface ModelOption {
   label: string
   value: string
-}
-
-export interface GroupOption {
-  label: string
-  value: string
-  ratio: number | string
-  desc?: string
 }

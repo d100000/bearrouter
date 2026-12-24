@@ -116,7 +116,7 @@ export function UpstreamMetadataDialog(props: {
               <StaticDataTable
                 data={credentials.data}
                 getRowKey={(row) => row.binding_id}
-                tableClassName='min-w-[680px]'
+                tableClassName='min-w-170'
                 columns={[
                   {
                     id: 'name',

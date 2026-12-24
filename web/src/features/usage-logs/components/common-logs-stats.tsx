@@ -41,7 +41,7 @@ function StatBadge(props: {
     <span className='border-border/60 bg-muted/25 inline-flex h-7 items-center gap-2 rounded-md border px-2.5 text-xs shadow-xs'>
       <span className={cn('h-3.5 w-0.5 rounded-full', props.accent)} />
       <span className='text-muted-foreground'>{props.label}</span>
-      <span className='text-foreground/85 font-mono font-semibold tabular-nums'>
+      <span className='text-foreground font-mono font-semibold tabular-nums'>
         {props.value}
       </span>
     </span>
@@ -79,9 +79,9 @@ export function CommonLogsStats() {
   if (isLoading) {
     return (
       <div className='flex items-center gap-2'>
-        <Skeleton className='h-7 w-[150px] rounded-md' />
-        <Skeleton className='h-7 w-[100px] rounded-md' />
-        <Skeleton className='h-7 w-[120px] rounded-md' />
+        <Skeleton className='h-7 w-37.5 rounded-md' />
+        <Skeleton className='h-7 w-25 rounded-md' />
+        <Skeleton className='h-7 w-30 rounded-md' />
       </div>
     )
   }

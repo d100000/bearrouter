@@ -77,9 +77,7 @@ export function OverviewCacheTable(props: {
       <StaticDataTable
         className={staticDataTableClassNames.embeddedContainer}
         tableClassName={
-          props.dimension === 'channel_model'
-            ? 'min-w-[1080px]'
-            : 'min-w-[960px]'
+          props.dimension === 'channel_model' ? 'min-w-270' : 'min-w-240'
         }
         tableProps={{ 'aria-label': titles[props.dimension] }}
         headerRowClassName={staticDataTableClassNames.mutedHeaderRow}

@@ -216,6 +216,9 @@ func RelaySwapFace(c *gin.Context, info *relaycommon.RelayInfo) *dto.MidjourneyR
 	modelName := service.CovertMjpActionToModelName(constant.MjActionSwapFace)
 
 	info.OriginModelName = modelName
+	if refusal := service.UseWalletFunding(info); refusal != nil {
+		return &dto.MidjourneyResponse{Code: 4, Description: refusal.Error()}
+	}
 	priceData, err := helper.ModelPriceHelperPerCall(c, info)
 	if err != nil {
 		return &dto.MidjourneyResponse{
@@ -563,6 +566,9 @@ func RelayMidjourneySubmit(c *gin.Context, relayInfo *relaycommon.RelayInfo) *dt
 
 	relayInfo.InitChannelMeta(c)
 	relayInfo.OriginModelName = modelName
+	if refusal := service.UseWalletFunding(relayInfo); refusal != nil {
+		return &dto.MidjourneyResponse{Code: 4, Description: refusal.Error()}
+	}
 	priceData, err := helper.ModelPriceHelperPerCall(c, relayInfo)
 	if err != nil {
 		return &dto.MidjourneyResponse{

@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Languages, Check } from 'lucide-react'
-import { useCallback } from 'react'
+import { ChevronDown, Globe } from 'lucide-react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -27,18 +27,33 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useStatus } from '@/hooks/use-status'
 import {
-  INTERFACE_LANGUAGE_OPTIONS,
+  getEnabledLanguageOptions,
   normalizeInterfaceLanguage,
 } from '@/i18n/languages'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-export function LanguageSwitcher() {
+type LanguageSwitcherProps = {
+  className?: string
+  /** Shows only an icon on phones, where the header has little room. */
+  compact?: boolean
+}
+
+/**
+ * Lists the languages the site offers, each in its own name. Renders nothing
+ * when there is only one.
+ */
+export function LanguageSwitcher(props: LanguageSwitcherProps) {
   const { i18n, t } = useTranslation()
+  const { status } = useStatus()
   const user = useAuthStore((s) => s.auth.user)
   const currentLanguage = normalizeInterfaceLanguage(i18n.language)
+  const options = useMemo(() => getEnabledLanguageOptions(status), [status])
+  const current = options.find((option) => option.code === currentLanguage)
+
   const handleChangeLanguage = useCallback(
     async (code: string) => {
       await i18n.changeLanguage(code)
@@ -53,30 +68,53 @@ export function LanguageSwitcher() {
     [i18n, user]
   )
 
+  if (options.length < 2) return null
+
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
-        render={<Button variant='ghost' size='icon' className='h-9 w-9' />}
+        render={
+          <Button
+            variant='ghost'
+            className={cn(
+              'text-muted-foreground aria-expanded:text-foreground px-2 hover:bg-transparent aria-expanded:bg-transparent',
+              props.className
+            )}
+          />
+        }
       >
-        <Languages className='size-[1.2rem]' />
         <span className='sr-only'>{t('Change language')}</span>
+        {props.compact && (
+          <Globe aria-hidden='true' className='size-4 sm:hidden' />
+        )}
+        <span className={cn(props.compact && 'max-sm:sr-only')}>
+          {current?.label ?? currentLanguage}
+        </span>
+        <ChevronDown
+          aria-hidden='true'
+          className={cn('size-3.5', props.compact && 'max-sm:hidden')}
+        />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        {INTERFACE_LANGUAGE_OPTIONS.map((lang) => (
-          <DropdownMenuItem
-            key={lang.code}
-            onClick={() => handleChangeLanguage(lang.code)}
-          >
-            {lang.label}
-            <Check
-              size={14}
-              className={cn(
-                'ms-auto',
-                currentLanguage !== lang.code && 'hidden'
-              )}
-            />
-          </DropdownMenuItem>
-        ))}
+      <DropdownMenuContent align='end' className='min-w-40'>
+        {options.map((language) => {
+          const selected = language.code === currentLanguage
+          return (
+            <DropdownMenuItem
+              key={language.code}
+              aria-current={selected || undefined}
+              onClick={() => handleChangeLanguage(language.code)}
+            >
+              <span
+                aria-hidden='true'
+                className={cn(
+                  'size-1.5 shrink-0 rounded-full',
+                  selected && 'bg-primary'
+                )}
+              />
+              {language.label}
+            </DropdownMenuItem>
+          )
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   )

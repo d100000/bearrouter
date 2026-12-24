@@ -100,7 +100,6 @@ describe('usage log CSV export', () => {
       '2026-10-12 08:30:05',
       '消费',
       'prod',
-      'default',
       'gpt-4o-mini',
       '是',
       '2008',
@@ -108,11 +107,40 @@ describe('usage log CSV export', () => {
       '1906',
       '15',
       '$0.5',
+      '',
+      '',
       '3s',
       '203.0.113.9',
       'req-1',
       '',
     ])
+  })
+
+  test('balance-paid row names the source and the reason', async () => {
+    const t = await chineseTranslator()
+    const header = getLogCsvHeader(false, t)
+
+    const row = getLogCsvRow(
+      {
+        ...consumeLog,
+        other: JSON.stringify({
+          billing_source: 'wallet',
+          billing_reason: 'balance_only',
+        }),
+      },
+      false,
+      t
+    )
+
+    expect(row[header.indexOf('Charged to')]).toBe('Balance')
+    expect(row[header.indexOf('Reason')]).toBe('Balance-only model')
+  })
+
+  test('group column is only in the administrator view', async () => {
+    const t = await chineseTranslator()
+
+    expect(getLogCsvHeader(false, t)).not.toContain('Group')
+    expect(getLogCsvHeader(true, t)).toContain('Group')
   })
 
   test('charged no-output failures export their warning label and original cost', async () => {
@@ -164,7 +192,7 @@ describe('usage log CSV export', () => {
     const row = getLogCsvRow(topup, false, t)
 
     expect(row.slice(1, 2)).toEqual(['充值'])
-    expect(row.slice(5, 12)).toEqual(['', '', '', '', '', '', ''])
+    expect(row.slice(4, 13)).toEqual(Array.from({ length: 9 }, () => ''))
     expect(row.at(-1)).toBe('充值 $5')
   })
 

@@ -103,6 +103,15 @@ const (
 
 // Low-quota notices, in the recipient's saved language
 const (
+	// Each of these has a "_title" and a "_content" text.
+	MsgSubscriptionWindowWarning   = "subscription.window_warning"
+	MsgSubscriptionWindowExhausted = "subscription.window_exhausted"
+	MsgSubscriptionBalanceUsed     = "subscription.balance_used"
+	MsgSubscriptionExpiring        = "subscription.expiring"
+	// Followed by "_" and a window key or a billing reason.
+	MsgSubscriptionWindowName = "subscription.window_name"
+	MsgSubscriptionReason     = "subscription.reason"
+
 	MsgNotifyQuotaLowTitle             = "notify.quota_low_title"
 	MsgNotifySubscriptionQuotaLowTitle = "notify.subscription_quota_low_title"
 	MsgNotifyQuotaLowBark              = "notify.quota_low_bark"
@@ -155,4 +164,12 @@ const (
 	MsgFundingProbeManualRequired = "funding.probe_manual_required"
 	MsgFundingProbeRecovered      = "funding.probe_recovered"
 	MsgFundingProbeCancelled      = "funding.probe_cancelled"
+)
+
+// Inspection reports, in the language of the report
+const (
+	MsgInspectionNothing = "inspection.nothing"
+	MsgInspectionSummary = "inspection.summary"
+	// Followed by "_", the finding's code and "_title", "_detail" or "_action".
+	MsgInspectionFinding = "inspection.finding"
 )

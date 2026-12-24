@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -57,6 +58,13 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 	} else {
 		// normal group ratio
 		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
+	}
+
+	// Every price of a request is computed for what pays for it.
+	service.DecideFunding(ctx, relayInfo)
+	groupRatioInfo.GroupRatio = relayInfo.Funding.Ratio(groupRatioInfo.GroupRatio)
+	if groupRatioInfo.HasSpecialRatio {
+		groupRatioInfo.GroupSpecialRatio = groupRatioInfo.GroupRatio
 	}
 
 	return groupRatioInfo

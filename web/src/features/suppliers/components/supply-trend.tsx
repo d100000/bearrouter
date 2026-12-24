@@ -109,7 +109,7 @@ export default function SupplyTrendChart(props: {
               <YAxis
                 allowDecimals={false}
                 tickFormatter={(value: number) => formatNumber(value, locale)}
-                width={50}
+                width='auto'
                 tickLine={false}
                 axisLine={false}
               />

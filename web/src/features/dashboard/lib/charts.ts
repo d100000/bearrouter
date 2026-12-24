@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { dataScheme as vchartDefaultDataScheme } from '@visactor/vchart/esm/theme/color-scheme/builtin/default'
 
 import { MAX_CHART_TREND_POINTS } from '@/features/dashboard/constants'
 import type {
@@ -24,8 +23,10 @@ import type {
   ProcessedChartData,
   ProcessedUserChartData,
 } from '@/features/dashboard/types'
+import { CHART_COLORS, getChartColor } from '@/lib/colors'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
+import { scaleToRootFont } from '@/lib/type-scale'
 
 type TFunction = (key: string) => string
 type TooltipLineItem = {
@@ -40,13 +41,8 @@ type TooltipLineItem = {
 }
 
 export function getDashboardChartColors(domainLength: number): string[] {
-  const scheme =
-    vchartDefaultDataScheme.find(
-      (item) => !item.maxDomainLength || domainLength <= item.maxDomainLength
-    ) ?? vchartDefaultDataScheme.at(-1)
-
-  return (scheme?.scheme ?? []).filter(
-    (color): color is string => typeof color === 'string'
+  return Array.from({ length: domainLength }, (_, index) =>
+    getChartColor(index)
   )
 }
 
@@ -693,19 +689,6 @@ export function processChartData(
   }
 }
 
-const USER_COLORS = [
-  '#5B8FF9',
-  '#5AD8A6',
-  '#F6BD16',
-  '#E8684A',
-  '#6DC8EC',
-  '#9270CA',
-  '#FF9D4D',
-  '#269A99',
-  '#FF99C3',
-  '#5D7092',
-]
-
 export function processUserChartData(
   data: QuotaDataItem[],
   timeGranularity: TimeGranularity = 'day',
@@ -732,7 +715,7 @@ export function processUserChartData(
         subtext: tt('No data available'),
       },
       legends: { visible: false },
-      color: { type: 'ordinal', range: USER_COLORS },
+      color: { type: 'ordinal', range: [...CHART_COLORS] },
       background: { fill: 'transparent' },
     },
     spec_user_trend: {
@@ -747,7 +730,7 @@ export function processUserChartData(
         subtext: tt('No data available'),
       },
       legends: { visible: true, selectMode: 'single' },
-      color: { type: 'ordinal', range: USER_COLORS },
+      color: { type: 'ordinal', range: [...CHART_COLORS] },
       point: { visible: false },
       background: { fill: 'transparent' },
     },
@@ -775,7 +758,7 @@ export function processUserChartData(
 
   const userColorMap = topUsers.reduce<Record<string, string>>(
     (acc, user, i) => {
-      acc[user] = USER_COLORS[i % USER_COLORS.length]
+      acc[user] = CHART_COLORS[i % CHART_COLORS.length]
       return acc
     },
     {}
@@ -841,7 +824,7 @@ export function processUserChartData(
         visible: true,
         position: 'outside',
         formatMethod: (value: number) => formatVal(value),
-        style: { fontSize: 11 },
+        style: { fontSize: scaleToRootFont(14) },
       },
       axes: [
         { orient: 'left', type: 'band' },

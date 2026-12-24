@@ -25,7 +25,6 @@ type PublicLayoutProps = {
   navContent?: React.ReactNode
   headerProps?: Omit<PublicHeaderProps, 'navContent'>
   navLinks?: TopNavLink[]
-  showThemeSwitch?: boolean
   showAuthButtons?: boolean
   showNotifications?: boolean
   logo?: React.ReactNode
@@ -38,7 +37,6 @@ export function PublicLayout(props: PublicLayoutProps) {
       <PublicHeader
         navContent={props.navContent}
         navLinks={props.navLinks}
-        showThemeSwitch={props.showThemeSwitch}
         showAuthButtons={props.showAuthButtons}
         showNotifications={props.showNotifications}
         logo={props.logo}
@@ -47,7 +45,7 @@ export function PublicLayout(props: PublicLayoutProps) {
       />
 
       {props.showMainContainer !== false ? (
-        <main className='container px-4 py-6 pt-20 md:px-4'>
+        <main className='mx-auto w-full max-w-7xl px-4 pt-[calc(var(--public-header-height)+3.75rem)] pb-24 md:px-9'>
           {props.children}
         </main>
       ) : (

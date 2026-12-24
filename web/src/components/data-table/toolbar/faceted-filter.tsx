@@ -129,7 +129,7 @@ function DataTableFacetedFilterInner<TData, TValue>(
           </>
         )}
       </PopoverTrigger>
-      <PopoverContent className='max-w-[360px] min-w-[200px] p-0' align='start'>
+      <PopoverContent className='max-w-90 min-w-50 p-0' align='start'>
         <Command filter={filterByVisibleLabel}>
           <CommandInput placeholder={props.title} />
           <CommandList>

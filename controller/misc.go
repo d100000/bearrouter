@@ -49,7 +49,10 @@ func GetStatus(c *gin.Context) {
 
 	legalSetting := system_setting.GetLegalSettings()
 
+	languages := operation_setting.GetLanguageSetting()
 	data := gin.H{
+		"enabled_languages":           languages.Enabled,
+		"default_language":            languages.Default,
 		"version":                     common.Version,
 		"start_time":                  common.StartTime,
 		"email_verification":          common.EmailVerificationEnabled,

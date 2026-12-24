@@ -273,6 +273,7 @@ describe('model cards', () => {
           supported_endpoint_types: endpoints,
           tags: tags.join(','),
         })}
+        showGroups
         onClick={vi.fn()}
       />
     )
@@ -661,22 +662,37 @@ describe('model cards', () => {
     expect(screen.getByRole('heading', { name: 'model-1' })).toBeVisible()
   })
 
-  it('switches the card grid to three columns at the xl breakpoint instead of 2xl', () => {
-    queryClient.setQueryData(['perf-metrics-summary', 24, ['example-model']], {
-      success: true,
-      data: { models: [] },
-    })
+  it('shows groups to administrators only', () => {
     render(
-      <QueryClientProvider client={queryClient}>
-        <ModelCardGrid models={[pricingModel()]} onModelClick={vi.fn()} />
-      </QueryClientProvider>
+      <ModelCard
+        model={pricingModel({ enable_groups: ['default', 'premium'] })}
+        onClick={vi.fn()}
+      />
     )
-    const grid = screen
-      .getByRole('heading', { name: 'example-model' })
-      .closest('.grid')
-    expect(grid).toHaveClass('xl:grid-cols-3')
-    expect(grid).not.toHaveClass('2xl:grid-cols-3')
-    expect(grid).not.toHaveClass('min-[1440px]:grid-cols-3')
+    expect(screen.queryByText('Groups')).not.toBeInTheDocument()
+    expect(screen.queryByText('premium')).not.toBeInTheDocument()
+  })
+
+  it('shows the VIP price beside the balance price only when there is a discount', () => {
+    const { rerender } = render(
+      <ModelCard
+        model={pricingModel({
+          enable_groups: ['default'],
+          group_ratio: { default: 1 },
+          model_ratio: 5,
+          completion_ratio: 2,
+          vip_ratio: 0.8,
+        })}
+        onClick={vi.fn()}
+      />
+    )
+    const vip = screen.getByRole('group', { name: 'VIP price' })
+    expect(within(vip).getByText('$8')).toBeVisible()
+    expect(within(vip).getByText('$16')).toBeVisible()
+    expect(screen.getByText('$10')).toBeVisible()
+
+    rerender(<ModelCard model={pricingModel()} onClick={vi.fn()} />)
+    expect(screen.queryByRole('group', { name: 'VIP price' })).toBeNull()
   })
 
   it('shows only sparse valid samples in chronological order without placeholder bars', () => {

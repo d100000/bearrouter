@@ -86,6 +86,7 @@ type SubscriptionFunding struct {
 	subscriptionId int
 	preConsumed    int64
 	settledDelta   int64
+	reservedAt     int64 // 预扣时间，退还时据此判断是否仍属于当前窗口
 	// 以下字段在 PreConsume 成功后填充，供 RelayInfo 同步使用
 	AmountTotal     int64
 	AmountUsedAfter int64
@@ -103,6 +104,7 @@ func (s *SubscriptionFunding) PreConsume(_ int) error {
 	}
 	s.subscriptionId = res.UserSubscriptionId
 	s.preConsumed = res.PreConsumed
+	s.reservedAt = res.ReservedAt
 	s.AmountTotal = res.AmountTotal
 	s.AmountUsedAfter = res.AmountUsedAfter
 	// 获取订阅计划信息
@@ -118,7 +120,7 @@ func (s *SubscriptionFunding) Settle(delta int) error {
 		s.settledDelta = 0
 		return nil
 	}
-	applied, err := model.SettleUserSubscriptionDelta(s.subscriptionId, int64(delta))
+	applied, err := model.SettleUserSubscriptionDelta(s.subscriptionId, int64(delta), s.reservedAt)
 	if err != nil {
 		return err
 	}

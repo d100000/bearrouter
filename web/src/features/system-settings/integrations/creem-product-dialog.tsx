@@ -121,7 +121,7 @@ export function CreemProductDialog({
       onOpenChange={onOpenChange}
       title={isEditMode ? t('Edit product') : t('Add product')}
       description={t('Configure a Creem product for user recharge options.')}
-      contentClassName='sm:max-w-[500px]'
+      contentClassName='sm:max-w-125'
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={

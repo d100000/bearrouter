@@ -34,6 +34,7 @@ func setupDashboardAuthMiddlewareTest(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.AuditLog{}, &model.UserAccessToken{}, &model.Option{}))
+	require.NoError(t, db.AutoMigrate(model.MembershipTables()...))
 	model.DB = db
 	model.LOG_DB = db
 	common.SetMainDatabaseType(common.DatabaseTypeSQLite)
@@ -407,10 +408,11 @@ func TestTokenAuthRejectsKeysOfDeletedUser(t *testing.T) {
 			}
 			_, err := model.DeleteUserById(user.Id)
 			require.NoError(t, err)
-			for _, path := range []string{"/v1/chat/completions", "/api/usage/token"} {
+			// AI clients always get English; console paths follow DEFAULT_LANGUAGE.
+			for path, message := range map[string]string{"/v1/chat/completions": "Invalid token", "/api/usage/token": "无效的令牌"} {
 				response := request(path, key)
 				assert.Equal(t, http.StatusUnauthorized, response.Code, path)
-				assert.Contains(t, response.Body.String(), `"message":"无效的令牌`, path)
+				assert.Contains(t, response.Body.String(), `"message":"`+message, path)
 			}
 		})
 	}

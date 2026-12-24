@@ -90,9 +90,19 @@ var auditRouteActions = map[string]string{
 	"DELETE /api/deployments/:id": "deployment.delete",
 
 	// 订阅（管理员）
-	"POST /api/subscription/admin/plans":    "subscription.plan_create",
-	"PUT /api/subscription/admin/plans/:id": "subscription.plan_update",
-	"POST /api/subscription/admin/bind":     "subscription.bind",
+	"POST /api/subscription/admin/plans":      "subscription.plan_create",
+	"PUT /api/subscription/admin/plans/:id":   "subscription.plan_update",
+	"PATCH /api/subscription/admin/plans/:id": "subscription.plan_update",
+	"POST /api/subscription/admin/bind":       "subscription.bind",
+	"PUT /api/subscription/admin/models":      "subscription.model_update",
+	"PUT /api/vip/admin/config":               "vip.config_update",
+
+	// 排行榜与巡检
+	"PUT /api/rankings/admin/config":     "ranking.config_update",
+	"POST /api/rankings/admin/generate":  "ranking.generate",
+	"PUT /api/inspection/config":         "inspection.config_update",
+	"POST /api/inspection/run":           "inspection.run",
+	"DELETE /api/inspection/reports/:id": "inspection.report_delete",
 
 	// 日志
 	"POST /api/system-task/log-cleanup": "log.cleanup_start",

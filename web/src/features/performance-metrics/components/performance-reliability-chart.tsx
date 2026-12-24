@@ -114,7 +114,7 @@ export function PerformanceReliabilityChart(props: {
                   x='716'
                   y={y - 3}
                   textAnchor='end'
-                  className='fill-muted-foreground font-mono text-[11px]'
+                  className='fill-muted-foreground font-mono text-xs'
                 >
                   {rate}%
                 </text>
@@ -146,7 +146,7 @@ export function PerformanceReliabilityChart(props: {
             </circle>
           ))}
         </svg>
-        <div className='text-muted-foreground flex justify-between gap-3 text-[10px]'>
+        <div className='text-muted-foreground flex justify-between gap-3 text-xs'>
           <span>{dateFormat.format(new Date(start * 1000))}</span>
           <span className='text-right'>
             {dateFormat.format(new Date(end * 1000))}

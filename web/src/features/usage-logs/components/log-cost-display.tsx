@@ -16,15 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  CrownIcon,
-  Wallet01Icon,
-  Wrench01Icon,
-} from '@hugeicons/core-free-icons'
+import { Wrench01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useTranslation } from 'react-i18next'
 
-import { StatusBadge } from '@/components/status-badge'
 import { Badge } from '@/components/ui/badge'
 import {
   Tooltip,
@@ -33,14 +28,15 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { formatLogQuota } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
+import { getLogFunding } from '../lib/billing-source'
 import { hasToolSurcharge } from '../lib/format'
 import type { LogOtherData } from '../types'
 
 interface LogCostDisplayProps {
   quota: number
   other: LogOtherData | null
-  showBillingSource?: boolean
 }
 
 function ToolSurchargeMarker() {
@@ -64,10 +60,7 @@ function ToolSurchargeMarker() {
               strokeWidth={2}
               aria-hidden='true'
             />
-            <span
-              className='text-[9px] leading-none font-bold'
-              aria-hidden='true'
-            >
+            <span className='text-xs leading-none font-bold' aria-hidden='true'>
               +
             </span>
           </Badge>
@@ -78,63 +71,45 @@ function ToolSurchargeMarker() {
   )
 }
 
+/** The amount of a request, and below it what paid and why. */
 export function LogCostDisplay(props: LogCostDisplayProps) {
   const { t } = useTranslation()
-  const isSubscription = props.other?.billing_source === 'subscription'
-  const showToolSurcharge = hasToolSurcharge(props.other)
-  const quota = isSubscription
-    ? (props.other?.subscription_consumed ?? props.quota)
-    : props.quota
-  let source: string | undefined
-
-  // A log billed to a subscription always names its funding source: that
-  // subscription may have expired since, and the viewer may hold no active
-  // plan today. Only the wallet marker is contextual and follows
-  // showBillingSource.
-  if (isSubscription) {
-    source = t('Subscription')
-  } else if (
-    props.showBillingSource &&
-    props.other?.billing_source === 'wallet'
-  ) {
-    source = t('Wallet')
-  }
+  const funding = getLogFunding(props.other)
+  const quota =
+    funding?.source === 'subscription'
+      ? (props.other?.subscription_consumed ?? props.quota)
+      : props.quota
 
   return (
     <TooltipProvider>
-      <div className='inline-flex w-fit items-center gap-1.5'>
-        <StatusBadge
-          type='badge'
-          variant='neutral'
-          size='lg'
-          copyable={false}
-          className='border-border/80 bg-muted/60 text-foreground rounded-md border font-semibold tabular-nums'
-        >
-          {source ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <span
-                    className='inline-flex shrink-0 cursor-help items-center'
-                    role='img'
-                    aria-label={source}
-                    tabIndex={0}
-                  >
-                    <HugeiconsIcon
-                      icon={isSubscription ? CrownIcon : Wallet01Icon}
-                      className='size-3.5'
-                      strokeWidth={2}
-                      aria-hidden='true'
-                    />
-                  </span>
-                }
-              />
-              <TooltipContent>{source}</TooltipContent>
-            </Tooltip>
-          ) : null}
-          <span className='whitespace-nowrap'>{formatLogQuota(quota)}</span>
-        </StatusBadge>
-        {showToolSurcharge ? <ToolSurchargeMarker /> : null}
+      <div className='flex w-fit min-w-0 flex-col gap-0.5'>
+        <div className='flex items-center gap-1.5'>
+          <span className='text-foreground whitespace-nowrap tabular-nums'>
+            {formatLogQuota(quota)}
+          </span>
+          {hasToolSurcharge(props.other) ? <ToolSurchargeMarker /> : null}
+        </div>
+        {funding && (
+          <span className='text-muted-foreground flex items-center gap-1.5 text-xs'>
+            <span
+              aria-hidden='true'
+              className={cn(
+                'size-1.5 shrink-0 rounded-full',
+                funding.source === 'subscription' ? 'bg-primary' : 'bg-warning'
+              )}
+            />
+            <span>
+              {[
+                t(funding.labelKey),
+                funding.reasonKey && t(funding.reasonKey),
+                funding.vipDiscount !== undefined &&
+                  t('VIP {{percent}}% off', { percent: funding.vipDiscount }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </span>
+        )}
       </div>
     </TooltipProvider>
   )

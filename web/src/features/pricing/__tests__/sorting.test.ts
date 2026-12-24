@@ -196,7 +196,9 @@ describe('model order sorting', () => {
   )
 
   test('defaults to the recommended order without a sort in the link', () => {
-    const { result } = renderHook(() => useFilters(squareModels, order))
+    const { result } = renderHook(() =>
+      useFilters(squareModels, { modelOrder: order })
+    )
 
     expect(result.current.sortBy).toBe(SORT_OPTIONS.RECOMMENDED)
     expect(result.current.filteredModels.map((m) => m.model_name)).toEqual([
@@ -210,7 +212,9 @@ describe('model order sorting', () => {
   test('keeps name order for old links with sort=name', () => {
     vi.mocked(useSearch).mockReturnValue({ sort: 'name' })
 
-    const { result } = renderHook(() => useFilters(squareModels, order))
+    const { result } = renderHook(() =>
+      useFilters(squareModels, { modelOrder: order })
+    )
 
     expect(result.current.filteredModels.map((m) => m.model_name)).toEqual(
       nameOrder

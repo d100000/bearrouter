@@ -503,13 +503,9 @@ function CodeSamplesSection(props: {
       <div className='flex flex-wrap items-center gap-2'>
         {endpoints.length > 1 && (
           <Tabs value={endpointType} onValueChange={setEndpointType}>
-            <TabsList className='bg-muted/40 h-8 p-0.5'>
+            <TabsList>
               {endpoints.map((ep) => (
-                <TabsTrigger
-                  key={ep.type}
-                  value={ep.type}
-                  className='h-7 px-2.5 text-xs'
-                >
+                <TabsTrigger key={ep.type} value={ep.type}>
                   {ep.type}
                 </TabsTrigger>
               ))}
@@ -522,9 +518,9 @@ function CodeSamplesSection(props: {
           onValueChange={(v) => setLang(v as Lang)}
           className='ml-auto'
         >
-          <TabsList className='bg-muted/40 h-8 p-0.5'>
+          <TabsList>
             {(Object.keys(LANG_LABELS) as Lang[]).map((l) => (
-              <TabsTrigger key={l} value={l} className='h-7 px-2.5 text-xs'>
+              <TabsTrigger key={l} value={l}>
                 {LANG_LABELS[l]}
               </TabsTrigger>
             ))}
@@ -540,7 +536,7 @@ function CodeSamplesSection(props: {
 
       <p className='text-muted-foreground mt-2 text-xs'>
         {t('Replace')}{' '}
-        <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
+        <code className='bg-muted rounded px-1 py-0.5 font-mono text-xs'>
           {'<YOUR_API_KEY>'}
         </code>{' '}
         {t('with the API key from your token settings.')}
@@ -581,10 +577,7 @@ function SupportedParametersSection(props: { model: PricingModel }) {
               <div className='flex items-center gap-1.5'>
                 <code className='font-mono text-sm font-medium'>{p.name}</code>
                 {p.required && (
-                  <Badge
-                    variant='outline'
-                    className='h-6 border-rose-500/40 px-2 text-sm text-rose-600 dark:text-rose-400'
-                  >
+                  <Badge variant='outline' className='h-6 px-2 text-sm'>
                     {t('required')}
                   </Badge>
                 )}
@@ -659,7 +652,7 @@ function ParamRangeCell(props: { param: SupportedParameter }) {
       </div>
     )
   }
-  return <span className='text-muted-foreground/60 text-sm'>—</span>
+  return <span className='text-muted-foreground text-sm'>—</span>
 }
 
 // ---------------------------------------------------------------------------
@@ -712,7 +705,7 @@ function RateLimitsSection(props: { model: PricingModel }) {
           },
         ]}
       />
-      <p className='text-muted-foreground mt-2 text-[11px] leading-relaxed'>
+      <p className='text-muted-foreground mt-2 text-xs leading-relaxed'>
         {t(
           'RPM = requests per minute, TPM = tokens per minute, RPD = requests per day. Limits apply per token group.'
         )}
@@ -725,29 +718,31 @@ function RateLimitsSection(props: { model: PricingModel }) {
 // Authentication preview
 // ---------------------------------------------------------------------------
 
-function AuthSection() {
+function AuthSection(props: { showGroups?: boolean }) {
   const { t } = useTranslation()
   return (
     <section>
       <SectionTitle icon={KeyRound}>{t('Authentication')}</SectionTitle>
-      <div className='border-border/60 bg-muted/20 flex items-start gap-2 rounded-lg border p-3'>
+      <div className='flex items-start gap-2 border-t pt-3'>
         <ChevronRight className='text-muted-foreground mt-0.5 size-3.5 shrink-0' />
         <div className='space-y-1.5 text-xs leading-relaxed'>
           <p>
             {t('All requests must include')}{' '}
-            <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
+            <code className='bg-muted rounded px-1 py-0.5 font-mono text-xs'>
               Authorization: Bearer &lt;TOKEN&gt;
             </code>{' '}
             {t('header. Anthropic-formatted endpoints accept the')}{' '}
-            <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
+            <code className='bg-muted rounded px-1 py-0.5 font-mono text-xs'>
               x-api-key
             </code>{' '}
             {t('header instead.')}
           </p>
           <p className='text-muted-foreground'>
-            {t(
-              'Generate tokens from the Tokens page; you can scope them to specific models, groups, IPs, and rate-limits.'
-            )}
+            {props.showGroups
+              ? t(
+                  'Generate tokens from the Tokens page; you can scope them to specific models, groups, IPs, and rate-limits.'
+                )
+              : t('Create and manage your keys on the API Keys page.')}
           </p>
         </div>
       </div>
@@ -762,13 +757,14 @@ function AuthSection() {
 export function ModelDetailsApi(props: {
   model: PricingModel
   endpointMap: Record<string, { path?: string; method?: string }>
+  showGroups?: boolean
 }) {
   return (
-    <div className='space-y-6'>
+    <div className='space-y-9'>
       <CodeSamplesSection model={props.model} endpointMap={props.endpointMap} />
-      <AuthSection />
+      <AuthSection showGroups={props.showGroups} />
       <SupportedParametersSection model={props.model} />
-      <RateLimitsSection model={props.model} />
+      {props.showGroups && <RateLimitsSection model={props.model} />}
     </div>
   )
 }
@@ -783,8 +779,8 @@ function SectionTitle(props: {
 }) {
   const Icon = props.icon
   return (
-    <h3 className='text-foreground mb-3 flex items-center gap-1.5 text-sm font-semibold'>
-      <Icon className='text-muted-foreground/70 size-3.5' />
+    <h3 className='mb-3 flex items-center gap-1.5 text-sm'>
+      <Icon className='text-muted-foreground size-3.5' />
       {props.children}
     </h3>
   )

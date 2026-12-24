@@ -16,7 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Plus, MoreHorizontal, List, AlertCircle } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import {
+  AlertCircle,
+  CreditCard,
+  List,
+  MoreHorizontal,
+  Plus,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -103,6 +110,15 @@ export function ModelsPrimaryButtons() {
             {t('Missing Models')}
             <DropdownMenuShortcut>
               <AlertCircle className='h-4 w-4' />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+
+          <DropdownMenuItem
+            render={<Link to='/subscriptions' search={{ tab: 'models' }} />}
+          >
+            {t('Models for subscriptions')}
+            <DropdownMenuShortcut>
+              <CreditCard className='h-4 w-4' />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
 

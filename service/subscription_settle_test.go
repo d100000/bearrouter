@@ -89,7 +89,7 @@ func TestSettleUserSubscriptionDelta(t *testing.T) {
 		}
 
 		for _, tc := range steps {
-			applied, err := model.SettleUserSubscriptionDelta(sub.Id, tc.delta)
+			applied, err := model.SettleUserSubscriptionDelta(sub.Id, tc.delta, common.GetTimestamp())
 			require.NoError(t, err, tc.name)
 			assert.Equal(t, tc.wantApplied, applied, tc.name)
 			assert.Equal(t, tc.wantUsed, getSubscriptionUsed(t, sub.Id), tc.name)
@@ -100,15 +100,15 @@ func TestSettleUserSubscriptionDelta(t *testing.T) {
 		sub := seedSubscriptionPlanAndInstance(t, userID, 0, math.MaxInt64-10, false, time.Hour)
 
 		// A refund reversal must either restore the whole charge or leave it pending.
-		require.Error(t, model.PostConsumeUserSubscriptionDelta(sub.Id, 100))
+		require.Error(t, model.PostConsumeUserSubscriptionDelta(sub.Id, 100, common.GetTimestamp()))
 		assert.Equal(t, int64(math.MaxInt64-10), getSubscriptionUsed(t, sub.Id))
 
-		applied, err := model.SettleUserSubscriptionDelta(sub.Id, 100)
+		applied, err := model.SettleUserSubscriptionDelta(sub.Id, 100, common.GetTimestamp())
 		require.NoError(t, err)
 		assert.Equal(t, int64(10), applied)
 		assert.Equal(t, int64(math.MaxInt64), getSubscriptionUsed(t, sub.Id))
 
-		applied, err = model.SettleUserSubscriptionDelta(sub.Id, 1)
+		applied, err = model.SettleUserSubscriptionDelta(sub.Id, 1, common.GetTimestamp())
 		require.NoError(t, err)
 		assert.Zero(t, applied)
 		assert.Equal(t, int64(math.MaxInt64), getSubscriptionUsed(t, sub.Id))
@@ -116,7 +116,7 @@ func TestSettleUserSubscriptionDelta(t *testing.T) {
 
 	t.Run("invalid subscription id returns error", func(t *testing.T) {
 		for _, id := range []int{0, -1} {
-			applied, err := model.SettleUserSubscriptionDelta(id, 10)
+			applied, err := model.SettleUserSubscriptionDelta(id, 10, common.GetTimestamp())
 			require.Error(t, err)
 			assert.Zero(t, applied)
 		}
@@ -200,8 +200,8 @@ func TestBillingSessionSubscriptionSettleOverrunSwitchesPlanAndRejects(t *testin
 	// Request 15 is rejected at pre-consume because both plans are full and wallet overflow is disabled.
 	_, apiErr := runRequest(2*requestsPerPlan + 1)
 	require.NotNil(t, apiErr)
-	assert.Equal(t, http.StatusForbidden, apiErr.StatusCode)
-	assert.Equal(t, types.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+	assert.Equal(t, http.StatusPaymentRequired, apiErr.StatusCode)
+	assert.Equal(t, types.ErrorCodeInsufficientBalance, apiErr.GetErrorCode())
 
 	// Token quota still accounts for the full actual cost of all 14 completed requests.
 	assert.Equal(t, tokenInitialQuota-2*requestsPerPlan*actualQuota, getTokenRemainQuota(t, tokenID))
@@ -273,4 +273,70 @@ func TestRecalculateTaskQuota_SubscriptionOverrunCapsPlan(t *testing.T) {
 	require.NotNil(t, log)
 	assert.Equal(t, model.LogTypeConsume, log.Type)
 	assert.Equal(t, actualQuota-preConsumed, log.Quota)
+}
+
+func TestDecideFunding(t *testing.T) {
+	setupSubscriptionSettleTables(t)
+	const userID = 905
+	seedUser(t, userID, 10_000_000)
+	now := common.GetTimestamp()
+	sub := &model.UserSubscription{
+		UserId: userID, PlanId: 1, StartTime: now - 60, EndTime: now + 86400, Status: "active",
+		Terms: model.SubscriptionTerms{Version: 1, Title: "Basic", Window5hQuota: 100, Models: []string{"in-plan"}},
+	}
+	noFallback := dto.UserSetting{BillingPreference: billingPreferenceSubscriptionOnly}
+	for _, tt := range []struct {
+		name, model, wantSource, wantReason string
+		none                                bool
+		used                                int64
+		setting                             dto.UserSetting
+		wantCode                            types.ErrorCode
+	}{
+		{name: "no subscription", none: true, model: "in-plan", wantSource: BillingSourceWallet, wantReason: BillingReasonNoSubscription},
+		{name: "no subscription ignores the switch", none: true, model: "in-plan", setting: noFallback, wantSource: BillingSourceWallet, wantReason: BillingReasonNoSubscription},
+		{name: "in the plan", model: "in-plan", used: 99, wantSource: BillingSourceSubscription},
+		{name: "not in the plan", model: "other", wantSource: BillingSourceWallet, wantReason: BillingReasonModelNotInPlan},
+		{name: "not in the plan without balance", model: "other", setting: noFallback, wantSource: BillingSourceWallet, wantReason: BillingReasonModelNotInPlan, wantCode: types.ErrorCodeModelNotInPlan},
+		{name: "used up", model: "in-plan", used: 100, wantSource: BillingSourceWallet, wantReason: BillingReasonQuotaExhausted},
+		{name: "used up without balance", model: "in-plan", used: 100, setting: noFallback, wantSource: BillingSourceWallet, wantReason: BillingReasonQuotaExhausted, wantCode: types.ErrorCodeQuotaWindowExhausted},
+		{name: "never in a subscription", model: "mj_imagine", setting: noFallback, wantSource: BillingSourceWallet, wantReason: BillingReasonBalanceOnly, wantCode: types.ErrorCodeBalanceOnlyModel},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			model.DB.Exec("DELETE FROM user_subscriptions")
+			if !tt.none {
+				row := *sub
+				row.Window5hStart, row.Window5hUsed = now-30, tt.used
+				require.NoError(t, model.DB.Create(&row).Error)
+			}
+			info := &relaycommon.RelayInfo{UserId: userID, OriginModelName: tt.model, UserSetting: tt.setting}
+			DecideFunding(newBillingTestContext(t), info)
+			assert.Equal(t, tt.wantSource, info.Funding.Source)
+			assert.Equal(t, tt.wantReason, info.Funding.Reason)
+			if tt.wantCode == "" {
+				assert.Nil(t, info.Funding.Refusal)
+				return
+			}
+			require.NotNil(t, info.Funding.Refusal)
+			assert.Equal(t, tt.wantCode, info.Funding.Refusal.GetErrorCode())
+
+			// The Midjourney proxy cannot reserve subscription quota, but it
+			// respects the same switch.
+			proxied := &relaycommon.RelayInfo{UserId: userID, OriginModelName: "mj_imagine", UserSetting: tt.setting}
+			require.NotNil(t, UseWalletFunding(proxied))
+		})
+	}
+	assert.EqualValues(t, 0, walletUsedToday(t, userID))
+	model.RecordUsage(model.UsageRecord{At: now, UserId: userID, Source: BillingSourceWallet, ModelName: "in-plan", Quota: 500})
+	for limit, refused := range map[int]bool{500: true, 501: false} {
+		info := &relaycommon.RelayInfo{UserId: userID, OriginModelName: "other", UserSetting: dto.UserSetting{BalanceDailyLimit: limit}}
+		DecideFunding(newBillingTestContext(t), info)
+		assert.Equal(t, refused, info.Funding.Refusal != nil, limit)
+	}
+}
+
+func walletUsedToday(t *testing.T, userID int) int64 {
+	t.Helper()
+	used, err := model.WalletQuotaUsedToday(userID)
+	require.NoError(t, err)
+	return used
 }

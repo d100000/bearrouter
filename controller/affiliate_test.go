@@ -35,6 +35,7 @@ func setupAffiliateTest(t *testing.T) affiliateTest {
 	t.Helper()
 	db := setupManageUserTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.AffiliateProfile{}, &model.AffiliateInvitee{}))
+	require.NoError(t, db.AutoMigrate(model.MembershipTables()...))
 	previousNew, previousInvitee := common.QuotaForNewUser, common.QuotaForInvitee
 	common.QuotaForNewUser, common.QuotaForInvitee = 0, 0
 	confirmPaymentComplianceForTest(t)

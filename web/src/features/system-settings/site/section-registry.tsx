@@ -16,18 +16,37 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { SystemInfoSection } from '../general/system-info-section'
+import { lazy } from 'react'
+
 import {
   parseHeaderNavModules,
   parseSidebarModulesAdmin,
   serializeHeaderNavModules,
   serializeSidebarModulesAdmin,
 } from '../maintenance/config'
-import { HeaderNavigationSection } from '../maintenance/header-navigation-section'
-import { NoticeSection } from '../maintenance/notice-section'
-import { SidebarModulesSection } from '../maintenance/sidebar-modules-section'
 import type { SiteSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
+import { parseEnabledLanguages } from './languages'
+
+// Loaded with the page: routes and the sidebar read this file for the section
+// names alone.
+const SystemInfoSection = lazy(async () => ({
+  default: (await import('../general/system-info-section')).SystemInfoSection,
+}))
+const HeaderNavigationSection = lazy(async () => ({
+  default: (await import('../maintenance/header-navigation-section'))
+    .HeaderNavigationSection,
+}))
+const NoticeSection = lazy(async () => ({
+  default: (await import('../maintenance/notice-section')).NoticeSection,
+}))
+const SidebarModulesSection = lazy(async () => ({
+  default: (await import('../maintenance/sidebar-modules-section'))
+    .SidebarModulesSection,
+}))
+const LanguagesSection = lazy(async () => ({
+  default: (await import('./languages-section')).LanguagesSection,
+}))
 
 const SITE_SECTIONS = [
   {
@@ -50,6 +69,18 @@ const SITE_SECTIONS = [
             user_agreement: settings['legal.user_agreement'],
             privacy_policy: settings['legal.privacy_policy'],
           },
+        }}
+      />
+    ),
+  },
+  {
+    id: 'languages',
+    titleKey: 'Languages',
+    build: (settings: SiteSettings) => (
+      <LanguagesSection
+        defaultValues={{
+          enabled: parseEnabledLanguages(settings['language_setting.enabled']),
+          defaultLanguage: settings['language_setting.default'],
         }}
       />
     ),

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,7 +18,6 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
-	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/QuantumNous/new-api/constant"
@@ -336,47 +336,38 @@ func Register(c *gin.Context) {
 		return
 	}
 
-	// 获取插入后的用户ID
-	var insertedUser model.User
-	if err := model.DB.Where("username = ?", cleanUser.Username).First(&insertedUser).Error; err != nil {
-		common.ApiErrorT(c, "User registration failed or user ID retrieval failed")
-		return
-	}
-	// 生成默认令牌
-	if constant.GenerateDefaultToken {
-		key, err := common.GenerateKey()
-		if err != nil {
-			common.ApiErrorT(c, "Failed to generate default token")
-			common.SysLog(common.LogText("failed to generate token key: %s", err.Error()))
-			return
-		}
-		// 生成默认令牌
-		token := model.Token{
-			UserId:             insertedUser.Id, // 使用插入后的用户ID
-			Name:               i18n.T(c, i18n.MsgUserDefaultTokenName, map[string]any{"Username": cleanUser.Username}),
-			Key:                key,
-			CreatedTime:        common.GetTimestamp(),
-			AccessedTime:       common.GetTimestamp(),
-			ExpiredTime:        -1,     // 永不过期
-			RemainQuota:        500000, // 示例额度
-			UnlimitedQuota:     true,
-			ModelLimitsEnabled: false,
-		}
-		token.AllowUserQuotaQuery = true
-		if setting.DefaultUseAutoGroup {
-			token.Group = "auto"
-		}
-		if err := token.Insert(); err != nil {
-			common.ApiErrorT(c, "Failed to create default token")
-			return
-		}
-	}
+	createDefaultToken(c, &cleanUser)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
 	})
 	return
+}
+
+// createDefaultToken gives a new user a first API key. The key is not part of
+// any reply or log: the owner reveals it through the authenticated key
+// endpoint. The account exists already, so a failure only leaves the user to
+// create the key.
+func createDefaultToken(c *gin.Context, user *model.User) {
+	if !constant.GenerateDefaultToken || user.Role == common.RoleSupplierUser {
+		return
+	}
+	key, err := common.GenerateKey()
+	if err != nil {
+		common.SysError(common.LogText("failed to generate token key: %s", err.Error()))
+		return
+	}
+	now := common.GetTimestamp()
+	token := model.Token{
+		UserId: user.Id, Name: i18n.T(c, i18n.MsgUserDefaultTokenName, map[string]any{"Username": user.Username}), Key: key,
+		CreatedTime: now, AccessedTime: now, ExpiredTime: -1, UnlimitedQuota: true, AllowUserQuotaQuery: true,
+		Group: service.UserTokenGroup(cmp.Or(user.Group, "default")),
+	}
+	token.CrossGroupRetry = token.Group == "auto"
+	if err := token.Insert(); err != nil {
+		common.SysError(common.LogText("failed to create the default token of user %d: %s", user.Id, err.Error()))
+	}
 }
 
 func GetAllUsers(c *gin.Context) {
@@ -686,6 +677,10 @@ func GetUserModels(c *gin.Context) {
 	}
 	groups := service.GetUserUsableGroups(user.Group)
 	group := c.Query("group")
+	if group == "" && c.GetInt("role") < common.RoleAdminUser {
+		// What the user's own keys and the playground reach.
+		group = cmp.Or(service.UserTokenGroup(user.Group), user.Group)
+	}
 	var groupsToQuery []string
 	switch {
 	case group == "":
@@ -1141,6 +1136,7 @@ func CreateUser(c *gin.Context) {
 		}
 	}
 	cleanUser.FinishInsert(0)
+	createDefaultToken(c, &cleanUser)
 
 	auditParams["username"] = cleanUser.Username
 	recordManageAuditFor(c, cleanUser.Id, "user.create", auditParams)
@@ -1414,18 +1410,25 @@ func TopUp(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	quota, err := model.Redeem(req.Key, id)
+	quota, sub, err := model.Redeem(req.Key, id)
 	if err != nil {
+		// A valid subscription code that cannot be used yet says why; its
+		// owner is the only one who sees this.
+		var refusal *common.Message
+		if errors.As(err, &refusal) {
+			common.ApiError(c, refusal)
+			return
+		}
 		// 不向用户暴露兑换失败的细分原因，避免攻击者根据错误类型判断兑换码状态。
 		common.ApiErrorT(c, "Redemption failed, please try again later")
 		logger.LogError(c, common.LogText("failed to redeem key %s for user %d: %s", req.Key, id, err.Error()))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    quota,
-	})
+	reply := gin.H{"success": true, "message": "", "data": quota}
+	if sub != nil {
+		reply["subscription"] = gin.H{"plan_title": sub.Terms.Title, "period": sub.Period, "end_time": sub.EndTime}
+	}
+	c.JSON(http.StatusOK, reply)
 }
 
 type UpdateUserSettingRequest struct {

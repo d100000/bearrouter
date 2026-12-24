@@ -75,6 +75,13 @@ var auditContentTemplates = map[string]string{
 
 	"subscription.plan_reset":       "Reset active subscriptions for plan ${plan_id}",
 	"subscription.user_plan_reset":  "Reset active plan ${plan_id} subscriptions for user ${target_user_id}",
+	"subscription.grant":            "Gave user ${target_user_id} the plan ${plan_title} (ID: ${plan_id}, ${period})",
+	"subscription.extend":           "Extended the subscription of user ${target_user_id} by ${days} days",
+	"subscription.window_reset":     "Reset the quota windows of user ${target_user_id}: ${windows}",
+	"subscription.stop":             "Stopped the subscription ${plan_title} of user ${target_user_id}",
+	"vip.grant":                     "Gave user ${target_user_id} ${days} days of VIP",
+	"vip.stop":                      "Stopped the VIP membership of user ${target_user_id}",
+	"user.model_ratios":             "Set ${count} model ratios for user ${target_user_id}",
 	"subscription.user_quota_reset": "Administrator reset the quota of subscription plan ${plan_title} (ID: ${plan_id})",
 }
 

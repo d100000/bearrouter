@@ -63,7 +63,30 @@ export function getSortLabels(t: TFunction): Record<SortOption, string> {
 }
 
 /** Filter values */
-export const FILTER_ALL = 'all'
+export const FILTER_ALL = 'all' as const
+
+/** How a model is paid for; the last two need a plan of one's own. */
+export const SUBSCRIPTION_FILTERS = [
+  FILTER_ALL,
+  'eligible',
+  'balance',
+  'mine',
+  'upgrade',
+] as const
+
+export type SubscriptionFilter = (typeof SUBSCRIPTION_FILTERS)[number]
+
+export function getSubscriptionFilterLabels(
+  t: TFunction
+): Record<SubscriptionFilter, string> {
+  return {
+    all: t('All'),
+    eligible: t('Plan eligible'),
+    balance: t('Balance only'),
+    mine: t('In your plan'),
+    upgrade: t('Available after upgrade'),
+  }
+}
 
 /** Quota type options */
 export const QUOTA_TYPES = {

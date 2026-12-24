@@ -322,7 +322,7 @@ describe('channel overview contracts', () => {
     expect(table.closest('[data-slot="table-container"]')).toHaveClass(
       'overflow-x-auto'
     )
-    expect(table).toHaveClass('min-w-[1080px]')
+    expect(table).toHaveClass('min-w-270')
     expect(within(table).getAllByText(modelName)).toHaveLength(2)
     const primary = within(table).getByRole('row', { name: /#42/ })
     const backup = within(table).getByRole('row', { name: /#43/ })

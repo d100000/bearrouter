@@ -25,6 +25,9 @@ export function isSupplier(user: AuthUser | null | undefined): boolean {
   return user?.role === ROLE.SUPPLIER
 }
 
+/** Account pages of customers; suppliers neither pay nor invite. */
+const CUSTOMER_ONLY_PATHS = new Set<unknown>(['/wallet', '/referral'])
+
 export function isChannelViewer(user: AuthUser | null | undefined): boolean {
   return user?.role === ROLE.USER && user.channel_viewer === true
 }
@@ -51,12 +54,19 @@ export function filterRoleNavigation(
       }
       if (group.id === 'supply') return false
       if (group.id === 'channel-viewer') return isChannelViewer(user)
-      return group.id !== 'admin' || role >= ROLE.ADMIN
+      return (
+        (group.id !== 'admin' && group.id !== 'operations') ||
+        role >= ROLE.ADMIN
+      )
     })
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => {
-        if (isSupplier(user) && 'url' in item && item.url === '/wallet') {
+        if (
+          isSupplier(user) &&
+          'url' in item &&
+          CUSTOMER_ONLY_PATHS.has(item.url)
+        ) {
           return false
         }
         return item.requiredRole === undefined || role >= item.requiredRole

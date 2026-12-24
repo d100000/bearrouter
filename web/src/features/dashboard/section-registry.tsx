@@ -20,6 +20,8 @@ import type { TFunction } from 'i18next'
 
 import { createSectionRegistry } from '@/features/system-settings/utils/section-registry'
 
+import { isDashboardSectionVisible } from './lib/section-access'
+
 /**
  * Dashboard page section definitions
  */
@@ -42,20 +44,16 @@ const DASHBOARD_SECTIONS = [
   {
     id: 'users',
     titleKey: 'User Analytics',
-    adminOnly: true,
     build: () => null,
   },
   {
     id: 'reliability',
     titleKey: 'Model reliability',
-    adminOnly: true,
     build: () => null,
   },
 ] as const
 
 export type DashboardSectionId = (typeof DASHBOARD_SECTIONS)[number]['id']
-
-const ADMIN_ONLY_SECTIONS = new Set<string>(['users', 'reliability'])
 
 const dashboardRegistry = createSectionRegistry<
   DashboardSectionId,
@@ -76,8 +74,10 @@ export function getDashboardSectionNavItems(
   options?: { isAdmin?: boolean }
 ) {
   const all = dashboardRegistry.getSectionNavItems(t)
-  if (options?.isAdmin) return all
-  return all.filter(
-    (_, idx) => !ADMIN_ONLY_SECTIONS.has(DASHBOARD_SECTIONS[idx].id)
+  return all.filter((_, index) =>
+    isDashboardSectionVisible(
+      DASHBOARD_SECTIONS[index].id,
+      options?.isAdmin === true
+    )
   )
 }

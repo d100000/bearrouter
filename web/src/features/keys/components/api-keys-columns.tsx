@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status-badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useMediaQuery } from '@/hooks'
+import { useIsAdmin } from '@/hooks/use-admin'
 import { toIntlLocale } from '@/i18n/languages'
 import { getUserGroups } from '@/lib/api'
 import { getCurrencyDisplay } from '@/lib/currency'
@@ -47,10 +48,11 @@ import { DataTableRowActions } from './data-table-row-actions'
 
 const EMPTY_GROUP_RATIOS: Record<string, number | string> = {}
 
-function useGroupRatios(): Record<string, number | string> {
+function useGroupRatios(enabled: boolean): Record<string, number | string> {
   const { data } = useQuery({
     queryKey: ['user-groups'],
     queryFn: async () => requireServerSuccess(await getUserGroups()),
+    enabled,
     staleTime: 0,
     select: (res) => {
       if (!res.success || !res.data) return {}
@@ -72,12 +74,13 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
   useSystemConfigStore((state) => state.config.currency)
   const { meta: currency } = getCurrencyDisplay()
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
-  const groupRatios = useGroupRatios()
+  const isAdmin = useIsAdmin()
+  const groupRatios = useGroupRatios(isAdmin)
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const justNowLabel = t('Just now')
-  return useMemo<ColumnDef<ApiKey>[]>(
-    () => [
+  return useMemo<ColumnDef<ApiKey>[]>(() => {
+    const columns: ColumnDef<ApiKey>[] = [
       {
         id: 'select',
         header: ({ table }) => (
@@ -109,7 +112,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         cell: ({ row }) => (
           <span className='font-medium'>{row.getValue('name')}</span>
         ),
-        size: 180,
+        size: 140,
         meta: { mobileTitle: true },
       },
       {
@@ -129,7 +132,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
           )
         },
         filterFn: (row, id, value) => value.includes(String(row.getValue(id))),
-        size: 120,
+        size: 100,
         meta: { mobileBadge: true },
       },
       {
@@ -138,17 +141,18 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         header: t('API Key'),
         cell: ({ row }) => <ApiKeyCell apiKey={row.original} />,
         enableSorting: false,
-        size: 260,
+        size: 240,
       },
       {
         id: 'quota',
         accessorKey: 'remain_quota',
         header: `${t('Quota')} (${quotaUnit})`,
         cell: ({ row }) => <ApiKeyQuotaCell apiKey={row.original} now={now} />,
-        size: 260,
-        minSize: 260,
+        size: 205,
+        minSize: 205,
       },
       {
+        id: 'group',
         accessorKey: 'group',
         header: t('Group'),
         cell: ({ row }) => {
@@ -191,7 +195,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         cell: ({ row }) => (
           <ApiKeyActivityCell apiKey={row.original} now={now} />
         ),
-        size: 220,
+        size: 215,
         meta: { mobileHidden: true },
       },
       {
@@ -223,7 +227,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
             />
           )
         },
-        size: 180,
+        size: 130,
         meta: { mobileHidden: true },
       },
       {
@@ -232,7 +236,17 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         cell: ({ row }) => <DataTableRowActions row={row} />,
         meta: { pinned: 'right' as const },
       },
-    ],
-    [t, quotaUnit, now, groupRatios, shouldReduceMotion, locale, justNowLabel]
-  )
+    ]
+    // Groups are an internal routing detail: normal users never see them.
+    return isAdmin ? columns : columns.filter((column) => column.id !== 'group')
+  }, [
+    t,
+    quotaUnit,
+    now,
+    groupRatios,
+    shouldReduceMotion,
+    locale,
+    justNowLabel,
+    isAdmin,
+  ])
 }

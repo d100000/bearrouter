@@ -56,9 +56,16 @@ func GetPricing(c *gin.Context) {
 		}
 	}
 
+	rows, plans, subscription, err := pricingMembership(c.GetInt("id"), pricing)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	c.JSON(200, gin.H{
 		"success":            true,
-		"data":               pricing,
+		"data":               rows,
+		"subscription_plans": plans,
+		"my_subscription":    subscription,
 		"vendors":            model.GetVendors(),
 		"group_ratio":        groupRatio,
 		"usable_group":       usableGroup,
@@ -67,6 +74,62 @@ func GetPricing(c *gin.Context) {
 		"model_order":        service.BuildModelSquareOrder(pricing),
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
 	})
+}
+
+// membershipPricing adds to a model how it can be paid for.
+type membershipPricing struct {
+	model.Pricing
+	Subscription modelSubscription `json:"subscription"`
+	VipRatio     float64           `json:"vip_ratio,omitempty"`
+}
+
+type modelSubscription struct {
+	Eligible bool  `json:"eligible"`
+	PlanIds  []int `json:"plan_ids"`
+}
+
+// pricingMembership tells for each model which plans cover it and what a VIP
+// member pays, and returns the plans on sale and the viewer's subscription.
+func pricingMembership(userId int, pricing []model.Pricing) ([]membershipPricing, []gin.H, gin.H, error) {
+	plans := []model.SubscriptionPlan{}
+	if operation_setting.IsPaymentComplianceConfirmed() {
+		var err error
+		if plans, err = model.ListSubscriptionPlans(true); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	eligible, err := model.SubscriptionEligibleModels(model.DB)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	planIds := make(map[string][]int)
+	briefs := make([]gin.H, 0, len(plans))
+	for _, plan := range plans {
+		briefs = append(briefs, gin.H{"id": plan.Id, "title": plan.Title, "i18n": plan.I18n, "level_rank": plan.LevelRank})
+		for _, name := range plan.ResolvedModels(eligible) {
+			planIds[name] = append(planIds[name], plan.Id)
+		}
+	}
+	vip := operation_setting.GetVipSetting()
+	rows := make([]membershipPricing, 0, len(pricing))
+	for _, item := range pricing {
+		row := membershipPricing{Pricing: item, Subscription: modelSubscription{Eligible: !model.IsBalanceOnlyModel(item.ModelName), PlanIds: planIds[item.ModelName]}}
+		if row.Subscription.PlanIds == nil {
+			row.Subscription.PlanIds = []int{}
+		}
+		if vip.Enabled {
+			row.VipRatio, _ = model.VipModelDiscount(item.ModelName)
+		}
+		rows = append(rows, row)
+	}
+	if userId <= 0 {
+		return rows, briefs, nil, nil
+	}
+	sub, err := model.GetActiveUserSubscription(userId)
+	if err != nil || sub == nil {
+		return rows, briefs, nil, err
+	}
+	return rows, briefs, gin.H{"plan_id": sub.PlanId, "level_rank": sub.Terms.LevelRank, "models": coveredModels(sub.Terms)}, nil
 }
 
 type modelSquareUsage struct {

@@ -292,7 +292,7 @@ export function ChannelAffinitySection(props: Props) {
                 id='channel-affinity-rules-json'
                 value={props.rulesJson}
                 onChange={props.onRulesChange}
-                heightClassName='h-[300px] min-h-[300px] max-h-[300px]'
+                heightClassName='h-75 min-h-75 max-h-75'
               />
             </div>
           </TabsContent>

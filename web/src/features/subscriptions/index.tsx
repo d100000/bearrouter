@@ -16,12 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Info } from 'lucide-react'
+import { getRouteApi } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
+import { OptionTabs } from './admin-ui'
+import { SubscriptionModelsTab } from './components/subscription-models-tab'
 import { SubscriptionsDialogs } from './components/subscriptions-dialogs'
 import { SubscriptionsPrimaryButtons } from './components/subscriptions-primary-buttons'
 import {
@@ -30,32 +32,35 @@ import {
 } from './components/subscriptions-provider'
 import { SubscriptionsTable } from './components/subscriptions-table'
 
+const route = getRouteApi('/_authenticated/subscriptions/')
+
 function SubscriptionsContent() {
   const { t } = useTranslation()
   const { complianceConfirmed } = useSubscriptions()
+  const { tab = 'plans' } = route.useSearch()
+  const navigate = route.useNavigate()
 
   return (
     <>
       <SectionPageLayout fixedContent>
         <SectionPageLayout.Title>
-          {t('Subscription Management')}
+          {t('Plan management')}
         </SectionPageLayout.Title>
         <SectionPageLayout.Actions>
-          <div className='flex items-center gap-2'>
-            <Alert variant='default' className='hidden px-3 py-2 sm:flex'>
-              <Info className='h-4 w-4' />
-              <AlertDescription className='text-xs'>
-                {t(
-                  'Stripe/Creem requires creating products on the third-party platform and entering the ID'
-                )}
-              </AlertDescription>
-            </Alert>
-            <SubscriptionsPrimaryButtons />
-          </div>
+          {tab === 'plans' ? <SubscriptionsPrimaryButtons /> : null}
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='flex h-full min-h-0 flex-col gap-4'>
-            {!complianceConfirmed ? (
+            <OptionTabs
+              aria-label={t('Plan management')}
+              value={tab}
+              onChange={(next) => void navigate({ search: { tab: next } })}
+              options={[
+                { value: 'plans', label: t('Plans') },
+                { value: 'models', label: t('Models for subscriptions') },
+              ]}
+            />
+            {tab === 'plans' && !complianceConfirmed ? (
               <Alert variant='destructive' className='shrink-0'>
                 <AlertDescription>
                   {t(
@@ -65,7 +70,11 @@ function SubscriptionsContent() {
               </Alert>
             ) : null}
             <div className='min-h-0 flex-1'>
-              <SubscriptionsTable />
+              {tab === 'plans' ? (
+                <SubscriptionsTable />
+              ) : (
+                <SubscriptionModelsTab />
+              )}
             </div>
           </div>
         </SectionPageLayout.Content>

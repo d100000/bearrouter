@@ -52,13 +52,11 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
 
   return (
     <div className='flex flex-col items-center gap-6 text-center'>
-      <div className='rounded-2xl bg-emerald-500/10 p-4 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300'>
+      <div className='text-success'>
         <CheckCircle2 className='size-8' />
       </div>
       <div className='space-y-2'>
-        <h2 className='text-2xl font-semibold tracking-tight'>
-          {t('Ready to initialize')}
-        </h2>
+        <h2 className='type-heading-xs'>{t('Ready to initialize')}</h2>
         <p className='text-muted-foreground max-w-lg text-sm sm:text-base'>
           {t(
             'Double check the configuration below. Your system will be locked until initialization is complete.'
@@ -66,14 +64,12 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
         </p>
       </div>
 
-      <div className='bg-card w-full rounded-xl border p-6 text-left shadow-sm sm:p-8'>
+      <div className='w-full border-t pt-6 text-left'>
         <dl className='grid gap-6'>
           <div className='space-y-1.5'>
-            <dt className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>
-              {t('Database')}
-            </dt>
+            <dt className='text-muted-foreground text-xs'>{t('Database')}</dt>
             <dd className='flex flex-wrap items-center gap-2'>
-              <span className='text-sm font-semibold'>{dbType}</span>
+              <span className='text-sm'>{dbType}</span>
               <StatusBadge
                 label={dbType}
                 variant={databaseVariant}
@@ -85,10 +81,10 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
           <Separator />
 
           <div className='space-y-1.5'>
-            <dt className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>
+            <dt className='text-muted-foreground text-xs'>
               {t('Administrator account')}
             </dt>
-            <dd className='text-sm font-semibold'>
+            <dd className='text-sm'>
               {status?.root_init
                 ? t('Existing account will be reused')
                 : values.username || t('Not set yet')}
@@ -98,10 +94,8 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
           <Separator />
 
           <div className='space-y-1.5'>
-            <dt className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>
-              {t('Usage mode')}
-            </dt>
-            <dd className='text-sm font-semibold'>{t(usageLabelKey)}</dd>
+            <dt className='text-muted-foreground text-xs'>{t('Usage mode')}</dt>
+            <dd className='text-sm'>{t(usageLabelKey)}</dd>
           </div>
         </dl>
       </div>

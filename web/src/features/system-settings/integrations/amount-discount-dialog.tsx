@@ -118,7 +118,7 @@ export function AmountDiscountDialog({
       description={t(
         'Set a discount rate for a specific recharge amount threshold.'
       )}
-      contentClassName='sm:max-w-[500px]'
+      contentClassName='sm:max-w-125'
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={

@@ -386,7 +386,7 @@ export function RuleEditorDialog(props: Props) {
                     setKeySources(next)
                   }}
                 >
-                  <SelectTrigger className='w-full sm:w-[160px]'>
+                  <SelectTrigger className='w-full sm:w-40'>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent alignItemWithTrigger={false}>

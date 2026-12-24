@@ -16,11 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Database, type LucideIcon } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FadeIn } from '@/components/page-transition'
+import { ParticleField } from '@/components/particle-field'
 import {
   Empty,
   EmptyContent,
@@ -32,6 +33,7 @@ import {
 import { cn } from '@/lib/utils'
 
 interface EmptyStateProps {
+  /** Left out, a small still cluster of particles takes its place. */
   icon?: LucideIcon
   title?: string
   description?: string
@@ -42,21 +44,23 @@ interface EmptyStateProps {
 
 export function EmptyState(props: EmptyStateProps) {
   const { t } = useTranslation()
-  const Icon = props.icon ?? Database
+  const Icon = props.icon
 
   return (
     <FadeIn>
       <Empty
-        className={cn(
-          'min-h-[300px]',
-          props.bordered && 'border',
-          props.className
-        )}
+        className={cn('min-h-75', props.bordered && 'border', props.className)}
       >
         <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <Icon className='size-6' />
-          </EmptyMedia>
+          {Icon ? (
+            <EmptyMedia variant='icon'>
+              <Icon className='size-6' />
+            </EmptyMedia>
+          ) : (
+            <div className='size-24'>
+              <ParticleField variant='cluster' still />
+            </div>
+          )}
           <EmptyTitle>{props.title ?? t('No Data')}</EmptyTitle>
           {props.description != null && (
             <EmptyDescription>{props.description}</EmptyDescription>

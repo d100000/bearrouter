@@ -257,6 +257,7 @@ func CompleteOverviewRelay(info *relaycommon.RelayInfo) {
 	for i := range events {
 		events[i].RequestComplete = complete
 	}
+	recordRequestUsage(info, events)
 	if err := model.CompleteOverviewRequest(events); err != nil {
 		common.SysError("channel overview completion failed: " + err.Error())
 	}

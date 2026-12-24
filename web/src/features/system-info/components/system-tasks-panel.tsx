@@ -129,7 +129,7 @@ export function SystemTasksPanel() {
             onRetry={() => {
               void tasksQuery.refetch()
             }}
-            className='min-h-[260px]'
+            className='min-h-65'
           />
         )}
         {!loading && !tasksQuery.isError && (

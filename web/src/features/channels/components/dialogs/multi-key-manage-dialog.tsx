@@ -434,7 +434,7 @@ export function MultiKeyManageDialog({
             {!isLoading && !(keys.length === 0) && (
               <StaticDataTable
                 className='rounded-none border-0'
-                tableClassName='min-w-[800px]'
+                tableClassName='min-w-200'
                 data={keys}
                 getRowKey={(key) => key.index}
                 columns={[
@@ -485,7 +485,7 @@ export function MultiKeyManageDialog({
                   {
                     id: 'reason',
                     header: t('Disabled Reason'),
-                    className: 'min-w-[200px]',
+                    className: 'min-w-50',
                     cellClassName: 'max-w-xs truncate text-sm',
                     cell: (key) =>
                       key.reason ? translateServerText(t, key.reason) : '-',

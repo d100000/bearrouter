@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
 import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
@@ -31,38 +32,51 @@ import { redeemTopupCode } from '../api'
 // ============================================================================
 
 export function useRedemption() {
+  const queryClient = useQueryClient()
   const [redeeming, setRedeeming] = useState(false)
 
-  const redeemCode = useCallback(async (code: string): Promise<boolean> => {
-    if (!code || code.trim() === '') {
-      toast.error(i18next.t('Please enter a redemption code'))
-      return false
-    }
-
-    try {
-      setRedeeming(true)
-      const response = await redeemTopupCode({ key: code })
-
-      if (response.success && response.data) {
-        const quotaAdded = response.data
-        toast.success(
-          i18next.t('Redemption successful! Added: {{quota}}', {
-            quota: formatQuota(quotaAdded),
-          })
-        )
-        await getSelf()
-        return true
+  const redeemCode = useCallback(
+    async (code: string): Promise<boolean> => {
+      if (!code || code.trim() === '') {
+        toast.error(i18next.t('Please enter a redemption code'))
+        return false
       }
 
-      handleServerError(response, i18next.t('Redemption failed'))
-      return false
-    } catch (_error) {
-      handleServerError(_error, i18next.t('Redemption failed'))
-      return false
-    } finally {
-      setRedeeming(false)
-    }
-  }, [])
+      try {
+        setRedeeming(true)
+        const response = await redeemTopupCode({ key: code })
+
+        // A subscription code adds nothing to the balance: `data` is 0.
+        if (response.success && (response.data || response.subscription)) {
+          toast.success(
+            response.subscription
+              ? i18next.t('Your {{plan}} subscription is active', {
+                  plan: response.subscription.plan_title,
+                })
+              : i18next.t('Redemption successful! Added: {{quota}}', {
+                  quota: formatQuota(response.data ?? 0),
+                })
+          )
+          await Promise.all([
+            getSelf(),
+            queryClient.invalidateQueries({ queryKey: ['my-subscription'] }),
+            // It also tells which models the new plan covers.
+            queryClient.invalidateQueries({ queryKey: ['pricing'] }),
+          ])
+          return true
+        }
+
+        handleServerError(response, i18next.t('Redemption failed'))
+        return false
+      } catch (_error) {
+        handleServerError(_error, i18next.t('Redemption failed'))
+        return false
+      } finally {
+        setRedeeming(false)
+      }
+    },
+    [queryClient]
+  )
 
   return {
     redeeming,

@@ -481,7 +481,7 @@ export function ChannelDetailsDialog(props: {
         )}
         {data && rows.length > 0 && (
           <div className='flex flex-col gap-2'>
-            <Table className='min-w-[720px]'>
+            <Table className='min-w-180'>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('Time')}</TableHead>

@@ -70,7 +70,7 @@ export function ChannelTable(props: {
   }
   return (
     <StaticDataTable
-      tableClassName='min-w-[1800px] text-xs'
+      tableClassName='min-w-450 text-xs'
       containerProps={{ 'aria-label': t('Channel routing details') }}
     >
       <TableHeader>

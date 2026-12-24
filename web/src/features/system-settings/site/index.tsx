@@ -38,6 +38,8 @@ const defaultSiteSettings: SiteSettings = {
   'legal.privacy_policy': '',
   HeaderNavModules: '',
   SidebarModulesAdmin: '',
+  'language_setting.enabled': '',
+  'language_setting.default': 'zhCN',
 }
 
 export function SiteSettings() {

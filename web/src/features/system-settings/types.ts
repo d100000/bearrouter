@@ -154,6 +154,9 @@ export type SiteSettings = {
   'legal.privacy_policy': string
   HeaderNavModules: string
   SidebarModulesAdmin: string
+  /** JSON array of interface language codes. */
+  'language_setting.enabled': string
+  'language_setting.default': string
 }
 
 export type AuthSettings = {

@@ -26,26 +26,34 @@ import {
 } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge } from '@/components/status-badge'
+import type { OwnSubscription, PlanSummary } from '@/features/plans'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
 import { parseTags } from '../lib/filters'
 import type { PricingModel } from '../types'
 import { CachedPriceCell } from './cached-price-cell'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
+import { ModelPlanInfo } from './model-plan-info'
 import { ModelPriceCell, type ModelPriceCellOptions } from './model-price-cell'
+import { VipPriceCell } from './vip-price-cell'
 
 // ----------------------------------------------------------------------------
 // Pricing Table Columns
 // ----------------------------------------------------------------------------
 
-export type PricingColumnsOptions = ModelPriceCellOptions
+export type PricingColumnsOptions = ModelPriceCellOptions & {
+  plans?: PlanSummary[]
+  ownSubscription?: OwnSubscription | null
+  showGroups?: boolean
+}
 
 export function usePricingColumns(
   options: PricingColumnsOptions = {}
 ): ColumnDef<PricingModel>[] {
   const { t } = useTranslation()
+  const plans = options.plans ?? []
 
-  return [
+  const columns: ColumnDef<PricingModel>[] = [
     // Model column
     {
       accessorKey: 'model_name',
@@ -89,7 +97,10 @@ export function usePricingColumns(
         <DataTableColumnHeader column={column} title={t('Price')} />
       ),
       cell: ({ row }) => (
-        <ModelPriceCell model={row.original} options={options} />
+        <div className='space-y-2'>
+          <ModelPriceCell model={row.original} options={options} />
+          <VipPriceCell model={row.original} options={options} />
+        </div>
       ),
       size: 180,
       enableSorting: false,
@@ -113,7 +124,7 @@ export function usePricingColumns(
       cell: ({ row }) => {
         const model = row.original
         if (!model.vendor_name) {
-          return <span className='text-muted-foreground/50 text-xs'>—</span>
+          return <span className='text-muted-foreground text-xs'>—</span>
         }
         const vendorIcon = model.vendor_icon
           ? getLobeIcon(model.vendor_icon, 12)
@@ -181,9 +192,25 @@ export function usePricingColumns(
       size: 130,
       enableSorting: false,
     },
+  ]
 
-    // Enable Groups column
-    {
+  if (plans.length > 0) {
+    columns.splice(1, 0, {
+      id: 'subscription',
+      header: t('Subscription'),
+      cell: ({ row }) => (
+        <ModelPlanInfo
+          model={row.original}
+          plans={plans}
+          ownSubscription={options.ownSubscription}
+        />
+      ),
+      size: 180,
+      enableSorting: false,
+    })
+  }
+  if (options.showGroups) {
+    columns.push({
       accessorKey: 'enable_groups',
       header: t('Groups'),
       cell: ({ row }) => {
@@ -193,12 +220,14 @@ export function usePricingColumns(
             items={groups.map((group) => (
               <GroupBadge key={group} group={group} size='sm' />
             ))}
-            tooltipClassName='max-w-[280px] p-2'
+            tooltipClassName='max-w-70 p-2'
           />
         )
       },
       size: 130,
       enableSorting: false,
-    },
-  ]
+    })
+  }
+
+  return columns
 }

@@ -120,7 +120,14 @@ function buildDetailSegments(
   language: string,
   usageSchema?: BillingUsageSchema
 ): DetailSegment[] {
-  const segments = buildTypeDetailSegments(log, other, t, language, usageSchema)
+  const segments = buildTypeDetailSegments(
+    log,
+    other,
+    t,
+    isAdmin,
+    language,
+    usageSchema
+  )
   const adminSegments: DetailSegment[] = []
   // Quota saturation is a rare, admin-only anomaly marker; surface it first
   // and in danger styling so it stands out on the related billing log. The
@@ -136,6 +143,7 @@ function buildTypeDetailSegments(
   log: UsageLog,
   other: LogOtherData | null,
   t: (key: string, opts?: Record<string, unknown>) => string,
+  isAdmin: boolean,
   language: string,
   usageSchema?: BillingUsageSchema
 ): DetailSegment[] {
@@ -320,7 +328,7 @@ function buildTypeDetailSegments(
           })
         }
       }
-    } else {
+    } else if (isAdmin) {
       const userGroupRatio = other.user_group_ratio
       const groupRatio = other.group_ratio
       const isUserGroup =
@@ -352,8 +360,7 @@ function buildTypeDetailSegments(
 
 export function useCommonLogsColumns(
   isAdmin: boolean,
-  isRoot: boolean,
-  showBillingSource = false
+  isRoot: boolean
 ): ColumnDef<UsageLog>[] {
   const { t } = useTranslation()
   const currency = useSystemConfigStore((state) => state.config.currency)
@@ -431,9 +438,7 @@ export function useCommonLogsColumns(
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger
-                    render={
-                      <div className='flex max-w-[160px] flex-col gap-0.5' />
-                    }
+                    render={<div className='flex max-w-40 flex-col gap-0.5' />}
                   >
                     <div className='relative inline-flex w-fit items-center gap-1'>
                       <StatusBadge
@@ -509,7 +514,7 @@ export function useCommonLogsColumns(
                       )}
                     </div>
                     {log.channel_name && (
-                      <span className='text-muted-foreground/70 truncate [font-family:var(--font-body)] !text-xs'>
+                      <span className='text-muted-foreground truncate [font-family:var(--font-body)] !text-xs'>
                         {channelName}
                       </span>
                     )}
@@ -587,7 +592,7 @@ export function useCommonLogsColumns(
                 <Avatar className='ring-border/60 size-6 ring-1 max-sm:hidden'>
                   <AvatarFallback
                     className={cn(
-                      'text-[11px] font-semibold',
+                      'text-xs font-semibold',
                       !sensitiveVisible && 'bg-muted text-muted-foreground'
                     )}
                     style={
@@ -605,7 +610,7 @@ export function useCommonLogsColumns(
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <span className='text-muted-foreground max-w-[100px] truncate text-sm hover:underline' />
+                        <span className='text-muted-foreground max-w-25 truncate text-sm hover:underline' />
                       }
                     >
                       {sensitiveVisible ? log.username : '••••'}
@@ -635,12 +640,12 @@ export function useCommonLogsColumns(
 
         const other = parseLogOther(log.other)
         const displayName = sensitiveVisible ? tokenName : '••••'
-        let group = log.group
-        if (!group) group = other?.group || ''
-        const groupRatio = getGroupRatio(other)
+        // Groups and ratios are internal: normal users never see them.
+        const group = isAdmin ? log.group || other?.group || '' : ''
+        const groupRatio = isAdmin ? getGroupRatio(other) : null
 
         return (
-          <div className='flex max-w-[200px] flex-col gap-0.5'>
+          <div className='flex max-w-50 flex-col gap-0.5'>
             <TooltipProvider delay={300}>
               <Tooltip>
                 <TooltipTrigger render={<div className='max-w-full' />}>
@@ -673,7 +678,7 @@ export function useCommonLogsColumns(
                 ) : null}
                 {group && groupRatio != null ? ' ' : null}
                 {groupRatio != null ? (
-                  <span className='text-muted-foreground/60 relative top-px align-baseline tabular-nums'>
+                  <span className='text-muted-foreground relative top-px align-baseline tabular-nums'>
                     {formatRatioCompact(groupRatio)}x
                   </span>
                 ) : null}
@@ -784,14 +789,14 @@ export function useCommonLogsColumns(
                 {completionTokens.toLocaleString()}
               </span>
               {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
-                <div className='flex items-center gap-1 text-[11px]'>
+                <div className='flex items-center gap-1 text-xs'>
                   {cacheReadTokens > 0 && (
-                    <span className='text-muted-foreground/60'>
+                    <span className='text-muted-foreground'>
                       {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
                     </span>
                   )}
                   {cacheWriteTokens > 0 && (
-                    <span className='text-muted-foreground/60'>
+                    <span className='text-muted-foreground'>
                       ↑ {cacheWriteTokens.toLocaleString()}
                     </span>
                   )}
@@ -810,13 +815,7 @@ export function useCommonLogsColumns(
 
           const quota = row.getValue('quota') as number
           const other = parseLogOther(log.other)
-          return (
-            <LogCostDisplay
-              quota={quota}
-              other={other}
-              showBillingSource={showBillingSource}
-            />
-          )
+          return <LogCostDisplay quota={quota} other={other} />
         },
       },
 
@@ -873,13 +872,11 @@ export function useCommonLogsColumns(
           const hasMore = segments.length > 1
           let primaryTextClass = 'text-foreground'
           if (primary?.muted) {
-            primaryTextClass = 'text-muted-foreground/60'
+            primaryTextClass = 'text-muted-foreground'
           } else if (primary?.danger) {
             primaryTextClass = 'text-red-600 dark:text-red-400'
           }
-          let detailPreview = (
-            <span className='text-muted-foreground/40'>—</span>
-          )
+          let detailPreview = <span className='text-muted-foreground'>—</span>
           if (primary) {
             detailPreview = (
               <span
@@ -890,7 +887,7 @@ export function useCommonLogsColumns(
               >
                 {primary.text}
                 {hasMore && (
-                  <span className='text-muted-foreground/40 ml-0.5'>
+                  <span className='text-muted-foreground ml-0.5'>
                     +{segments.length - 1}
                   </span>
                 )}
@@ -908,7 +905,7 @@ export function useCommonLogsColumns(
             <>
               <button
                 type='button'
-                className='group flex max-w-[200px] items-center gap-1 text-left text-xs'
+                className='group flex max-w-50 items-center gap-1 text-left text-xs'
                 onClick={() => setDialogOpen(true)}
                 title={t('Click to view full details')}
               >
@@ -932,5 +929,5 @@ export function useCommonLogsColumns(
     return columns
     // Log formatters read currency settings from the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, isAdmin, isRoot, showBillingSource, currency])
+  }, [t, isAdmin, isRoot, currency])
 }

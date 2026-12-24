@@ -98,7 +98,7 @@ export function ChatDialog({
       onOpenChange={onOpenChange}
       title={isEditMode ? t('Edit chat preset') : t('Add chat preset')}
       description={t('Configure a predefined chat link for end users.')}
-      contentClassName='sm:max-w-[500px]'
+      contentClassName='sm:max-w-125'
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={

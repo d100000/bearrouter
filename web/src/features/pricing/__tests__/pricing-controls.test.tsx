@@ -321,10 +321,10 @@ describe('pricing controls', () => {
   it('changes the recharge display mode with an accessible selected state', async () => {
     const props = toolbarProps()
     const user = userEvent.setup()
-    const { rerender } = render(<PricingToolbar {...props} />)
+    const { rerender } = render(<PricingToolbar {...props} isAdmin />)
     await user.click(screen.getByRole('button', { name: 'Recharge' }))
     expect(props.onRechargePriceChange).toHaveBeenCalledWith(true)
-    rerender(<PricingToolbar {...props} showRechargePrice />)
+    rerender(<PricingToolbar {...props} isAdmin showRechargePrice />)
     expect(screen.getByRole('button', { name: 'Recharge' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -384,10 +384,20 @@ describe('pricing controls', () => {
     expect(props.onSortChange).toHaveBeenCalledWith('requests')
   })
 
-  it('opens mobile filters from the left, selects a group, and restores focus on close', async () => {
+  it('keeps groups and recharge prices away from ordinary users', async () => {
+    const user = userEvent.setup()
+    render(<PricingToolbar {...toolbarProps()} />)
+    expect(screen.queryByRole('button', { name: 'Recharge' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' })
+    expect(within(dialog).queryByText('Groups')).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: /premium/ })).toBeNull()
+  })
+
+  it('opens the filters from the left, selects a group, and restores focus on close', async () => {
     const props = toolbarProps()
     const user = userEvent.setup()
-    const { rerender } = render(<PricingToolbar {...props} />)
+    const { rerender } = render(<PricingToolbar {...props} isAdmin />)
     await user.click(screen.getByRole('button', { name: 'Filter' }))
     const dialog = await screen.findByRole('dialog', { name: 'Filter' })
     expect(dialog).toHaveAttribute('data-side', 'left')
@@ -397,6 +407,7 @@ describe('pricing controls', () => {
     rerender(
       <PricingToolbar
         {...props}
+        isAdmin
         groupFilter='premium'
         hasActiveFilters
         activeFilterCount={1}

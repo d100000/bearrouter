@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ERROR_MESSAGES } from '../../constants'
+import type { ApiErrorMetadata } from '../../types'
 
 type RequestErrorLike = {
   message?: string
@@ -24,6 +25,8 @@ type RequestErrorLike = {
     data?: {
       error?: {
         code?: string
+        message?: string
+        metadata?: ApiErrorMetadata
       }
       message?: string
     }
@@ -33,6 +36,7 @@ type RequestErrorLike = {
 export type RequestErrorDetails = {
   errorCode?: string
   errorMessage: string
+  errorMetadata?: ApiErrorMetadata
 }
 
 export function parseRequestErrorDetails(error: unknown): RequestErrorDetails {
@@ -40,7 +44,9 @@ export function parseRequestErrorDetails(error: unknown): RequestErrorDetails {
 
   return {
     errorCode: requestError?.response?.data?.error?.code || undefined,
+    errorMetadata: requestError?.response?.data?.error?.metadata,
     errorMessage:
+      requestError?.response?.data?.error?.message ||
       requestError?.response?.data?.message ||
       requestError?.message ||
       ERROR_MESSAGES.API_REQUEST_ERROR,

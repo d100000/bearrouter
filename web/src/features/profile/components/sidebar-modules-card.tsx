@@ -32,6 +32,7 @@ import {
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Switch } from '@/components/ui/switch'
 import { parseSidebarModulesAdmin } from '@/features/system-settings/maintenance/config'
+import { useIsAdmin } from '@/hooks/use-admin'
 import { useStatus } from '@/hooks/use-status'
 import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -54,6 +55,7 @@ type SectionDef = {
 export function SidebarModulesCard() {
   const { t } = useTranslation()
   const { status } = useStatus()
+  const isAdmin = useIsAdmin()
   const [loading, setLoading] = useState(false)
   const [config, setConfig] = useState<SidebarModulesConfig>({})
   const currentUser = useAuthStore((s) => s.auth.user)
@@ -70,11 +72,15 @@ export function SidebarModulesCard() {
           title: t('Playground'),
           description: t('AI model testing environment'),
         },
-        {
-          key: 'chat',
-          title: t('Chat'),
-          description: t('Chat session management'),
-        },
+        ...(isAdmin
+          ? [
+              {
+                key: 'chat',
+                title: t('Chat'),
+                description: t('Chat session management'),
+              },
+            ]
+          : []),
       ],
     },
     {

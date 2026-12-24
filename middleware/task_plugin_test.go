@@ -2452,6 +2452,7 @@ func setupChannelRoutingTestDB(t *testing.T, dialect string) *gorm.DB {
 	// a test DSN at a database shared with another test suite.
 	database.Config.NamingStrategy = schema.NamingStrategy{TablePrefix: "endpoint_" + common.GetUUID()[:12] + "_"}
 	require.NoError(t, database.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.Task{}))
+	require.NoError(t, database.AutoMigrate(model.MembershipTables()...))
 	require.NoError(t, model.AutoMigrateUpstreamCredentialSchema(database))
 	require.NoError(t, model.AutoMigrateChannelLimitSchema(database))
 	t.Cleanup(func() {

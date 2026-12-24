@@ -296,7 +296,7 @@ export function ComboboxInput({
               width: dropdown.width,
             }}
             className={cn(
-              'bg-popover text-popover-foreground z-100 rounded-md border shadow-md',
+              'bg-popover text-popover-foreground z-100 rounded-md border',
               popupClassName
             )}
           >
@@ -305,7 +305,7 @@ export function ComboboxInput({
                 ref={listRef}
                 id={listId}
                 role='listbox'
-                className='max-h-[200px] overflow-y-auto p-1'
+                className='max-h-50 overflow-y-auto p-1'
               >
                 {filteredOptions.map((option, index) => (
                   <li

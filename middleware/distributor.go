@@ -71,7 +71,7 @@ func Distribute() func(c *gin.Context) {
 				s, ok := common.GetContextKey(c, constant.ContextKeyTokenModelLimit)
 				if !ok {
 					// token model limit is empty, all models are not allowed
-					abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorTokenNoModelAccess))
+					abortWithOpenAiMessage(c, http.StatusForbidden, service.KeyModelRestrictedMessage(modelRequest.Model), types.ErrorCodeKeyModelRestricted)
 					return
 				}
 				var tokenModelLimit map[string]bool
@@ -80,7 +80,7 @@ func Distribute() func(c *gin.Context) {
 					tokenModelLimit = map[string]bool{}
 				}
 				if !TokenModelLimitAllows(tokenModelLimit, modelRequest.Model) {
-					abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorTokenModelForbidden, map[string]any{"Model": modelRequest.Model}))
+					abortWithOpenAiMessage(c, http.StatusForbidden, service.KeyModelRestrictedMessage(modelRequest.Model), types.ErrorCodeKeyModelRestricted)
 					return
 				}
 			}
@@ -95,7 +95,12 @@ func Distribute() func(c *gin.Context) {
 						abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidPlayground, map[string]any{"Error": err.Error()}))
 						return
 					}
-					if playgroundRequest.Group != "" {
+					if c.GetInt("role") < common.RoleAdminUser {
+						// Users do not choose groups: this behaves like their keys.
+						if group := service.UserTokenGroup(usingGroup); group != "" {
+							common.SetContextKey(c, constant.ContextKeyUsingGroup, group)
+						}
+					} else if playgroundRequest.Group != "" {
 						if !service.GroupInUserUsableGroups(usingGroup, playgroundRequest.Group) && playgroundRequest.Group != usingGroup {
 							abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorGroupAccessDenied))
 							return
@@ -116,6 +121,14 @@ func Distribute() func(c *gin.Context) {
 				// Remix submissions also defer selection, but remain gated.
 				selectForRequest = false
 			}
+		}
+		if selectForRequest && !strings.Contains(requestPath, "count_tokens") {
+			release, limitErr := service.AcquireSubscriptionSlot(c, c.GetInt("id"))
+			if limitErr != nil {
+				abortWithAPIError(c, limitErr)
+				return
+			}
+			defer release()
 		}
 		if selectForRequest {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
@@ -143,6 +156,10 @@ func Distribute() func(c *gin.Context) {
 					logTaskPluginChannelDecision(c, selectErr.Channel, modelRequest.Model, "channel_rejected", "identity_mismatch")
 				}
 				message := selectErr.Message
+				if selectErr.NoAvailableChannel && !model.IsKnownModel(modelRequest.Model) {
+					abortWithOpenAiMessage(c, http.StatusNotFound, service.ModelNotFoundMessage(modelRequest.Model), types.ErrorCodeModelNotFound)
+					return
+				}
 				if selectErr.NoAvailableChannel {
 					message = noAvailableChannelMessage(c, usingGroup, modelRequest.Model, selectErr.MessageID)
 				} else if selectErr.MessageID != "" {

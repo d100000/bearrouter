@@ -45,6 +45,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 import {
   DEFAULT_CURRENCY_CONFIG,
   useSystemConfigStore,
@@ -143,6 +144,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  useAuthStore.getState().auth.setUser(null)
   toast.dismiss()
   localStorage.clear()
   clients.splice(0).forEach((client) => client.clear())
@@ -354,6 +356,11 @@ async function renderKeysPage(
 }
 
 it('combines creation and last use while keeping expiry, models and IP restrictions separate', async () => {
+  localStorage.setItem(
+    'api-keys:column-visibility',
+    JSON.stringify({ model_limits: true, allow_ips: true })
+  )
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role: 10 })
   await renderKeysPage()
   for (const name of ['Name', 'API Key', 'Group', 'Models', 'IP Restriction']) {
     expect(screen.getByRole('columnheader', { name })).toBeInTheDocument()
@@ -637,7 +644,16 @@ it('does not open AstrLink when resolving the API key fails', async () => {
   }
 })
 
+it('hides the group and the rarely used limits from normal users by default', async () => {
+  await renderKeysPage()
+  expect(screen.getByRole('columnheader', { name: 'API Key' })).toBeVisible()
+  for (const name of ['Group', 'Models', 'IP Restriction']) {
+    expect(screen.queryByRole('columnheader', { name })).not.toBeInTheDocument()
+  }
+})
+
 it('keeps full mobile information without group or quota section headings', async () => {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role: 10 })
   const matchMedia = window.matchMedia
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     ...matchMedia(query),

@@ -17,189 +17,188 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { ColumnDef } from '@tanstack/react-table'
+import { Pencil } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { BadgeCell } from '@/components/data-table'
-import { GroupBadge } from '@/components/group-badge'
-import { StatusBadge } from '@/components/status-badge'
-import { TableId } from '@/components/table-id'
-import { formatQuota } from '@/lib/format'
+import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
+import {
+  getPlanPrice,
+  localizedField,
+  PLAN_PERIOD_UNIT_KEYS,
+  PLAN_PERIODS,
+} from '@/features/plans'
+import { formatFixedUSD } from '@/lib/currency'
 
-import { formatDuration, formatResetPeriod } from '../lib'
-import type { PlanRecord } from '../types'
-import { DataTableRowActions } from './data-table-row-actions'
+import { useAdminFormat } from '../admin-ui'
+import type { AdminPlanRecord } from '../types'
+import { useSubscriptions } from './subscriptions-provider'
 
-export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
-  const { t } = useTranslation()
+export function useSubscriptionsColumns(): ColumnDef<AdminPlanRecord>[] {
+  const { t, i18n } = useTranslation()
+  const format = useAdminFormat()
+  const { setOpen, setCurrentRow, complianceConfirmed } = useSubscriptions()
+  const language = i18n.resolvedLanguage || i18n.language
 
-  return useMemo(
-    (): ColumnDef<PlanRecord>[] => [
-      {
-        accessorFn: (row) => row.plan.id,
-        id: 'id',
-        header: t('ID'),
-        meta: { mobileHidden: true },
-        cell: ({ row }) => <TableId value={row.original.plan.id} />,
-        size: 60,
-      },
+  return useMemo((): ColumnDef<AdminPlanRecord>[] => {
+    const limit = (value: number, show: (value: number) => string) =>
+      value > 0 ? show(value) : t('Unlimited')
+
+    return [
       {
         accessorFn: (row) => row.plan.title,
         id: 'title',
         header: t('Plan'),
         meta: { mobileTitle: true },
         cell: ({ row }) => {
-          const plan = row.original.plan
+          const { plan } = row.original
+          const subtitle = localizedField(plan, 'subtitle', language)
           return (
-            <div className='max-w-full min-w-0'>
-              <div className='truncate font-medium'>{plan.title}</div>
-              {plan.subtitle && (
+            <div className='min-w-0'>
+              <div className='flex items-center gap-2'>
+                <span className='truncate'>
+                  {localizedField(plan, 'title', language)}
+                </span>
+                {plan.recommended ? (
+                  <span className='text-warning shrink-0 text-xs'>
+                    {t('Recommended')}
+                  </span>
+                ) : null}
+              </div>
+              {subtitle ? (
                 <div className='text-muted-foreground truncate text-xs'>
-                  {plan.subtitle}
+                  {subtitle}
                 </div>
-              )}
+              ) : null}
             </div>
           )
         },
-        size: 200,
+        size: 220,
       },
       {
-        accessorFn: (row) => row.plan.price_amount,
-        id: 'price',
+        accessorFn: (row) => row.plan.level_rank,
+        id: 'level_rank',
+        header: t('Level'),
+        cell: ({ row }) => format.number(row.original.plan.level_rank),
+        size: 70,
+      },
+      {
+        id: 'prices',
         header: t('Price'),
-        cell: ({ row }) => (
-          <span className='font-semibold text-emerald-600'>
-            ${Number(row.original.plan.price_amount || 0).toFixed(2)}
-          </span>
-        ),
-        size: 100,
-      },
-      {
-        id: 'duration',
-        header: t('Validity'),
-        cell: ({ row }) => (
-          <span className='text-muted-foreground'>
-            {formatDuration(row.original.plan, t)}
-          </span>
-        ),
-        size: 100,
-      },
-      {
-        id: 'reset',
-        header: t('Quota Reset'),
-        meta: { mobileHidden: true },
-        cell: ({ row }) => (
-          <span className='text-muted-foreground'>
-            {formatResetPeriod(row.original.plan, t)}
-          </span>
-        ),
-        size: 100,
-      },
-      {
-        accessorFn: (row) => row.plan.sort_order,
-        id: 'sort_order',
-        header: t('Priority'),
-        meta: { mobileHidden: true },
-        cell: ({ row }) => (
-          <span className='text-muted-foreground'>
-            {row.original.plan.sort_order}
-          </span>
-        ),
-        size: 100,
-      },
-      {
-        accessorFn: (row) => row.plan.enabled,
-        id: 'enabled',
-        header: t('Status'),
-        meta: { mobileBadge: true },
-        cell: ({ row }) =>
-          row.original.plan.enabled ? (
-            <StatusBadge
-              label={t('Enabled')}
-              variant='success'
-              copyable={false}
-              className='-ml-1.5'
-            />
-          ) : (
-            <StatusBadge
-              label={t('Disabled')}
-              variant='neutral'
-              copyable={false}
-              className='-ml-1.5'
-            />
-          ),
-        size: 80,
-      },
-      {
-        id: 'payment',
-        header: t('Payment Channel'),
-        meta: { mobileHidden: true },
         cell: ({ row }) => {
-          const plan = row.original.plan
+          const { plan } = row.original
+          const periods = PLAN_PERIODS.filter(
+            (period) => getPlanPrice(plan, period) !== null
+          )
+          if (periods.length === 0) {
+            return (
+              <span className='text-muted-foreground'>{t('Not on sale')}</span>
+            )
+          }
           return (
-            <BadgeCell>
-              {plan.stripe_price_id && (
-                <StatusBadge
-                  label='Stripe'
-                  variant='neutral'
-                  copyable={false}
-                />
-              )}
-              {plan.creem_product_id && (
-                <StatusBadge label='Creem' variant='neutral' copyable={false} />
-              )}
-              {plan.waffo_pancake_product_id && (
-                <StatusBadge
-                  label='Waffo Pancake'
-                  variant='neutral'
-                  copyable={false}
-                />
-              )}
-            </BadgeCell>
+            <div className='tabular-nums'>
+              {periods.map((period) => (
+                <div key={period} className='whitespace-nowrap'>
+                  {formatFixedUSD(getPlanPrice(plan, period) ?? 0)}
+                  <span className='text-muted-foreground ms-1 text-xs'>
+                    {t(PLAN_PERIOD_UNIT_KEYS[period])}
+                  </span>
+                </div>
+              ))}
+            </div>
           )
         },
         size: 140,
       },
       {
-        id: 'total_amount',
-        header: t('Plan Quota'),
-        meta: { mobileHidden: true },
+        id: 'quotas',
+        header: t('Quota: 5 hours / week / month'),
         cell: ({ row }) => {
-          const total = Number(row.original.plan.total_amount || 0)
+          const { plan } = row.original
           return (
-            <span className='text-muted-foreground'>
-              {total > 0 ? formatQuota(total) : t('Unlimited')}
+            <span className='tabular-nums'>
+              {[
+                plan.window_5h_quota,
+                plan.window_week_quota,
+                plan.window_month_quota,
+              ]
+                .map((quota) => limit(quota, format.quota))
+                .join(' / ')}
             </span>
           )
         },
+        size: 240,
+      },
+      {
+        id: 'limits',
+        header: t('Concurrency / RPM'),
+        meta: { mobileHidden: true },
+        cell: ({ row }) => (
+          <span className='tabular-nums'>
+            {[row.original.plan.max_concurrency, row.original.plan.rpm]
+              .map((value) => limit(value, format.number))
+              .join(' / ')}
+          </span>
+        ),
         size: 150,
       },
       {
-        id: 'upgrade_group',
-        header: t('Upgrade Group'),
+        accessorFn: (row) => row.active_count,
+        id: 'active_count',
+        header: t('Active subscribers'),
+        cell: ({ row }) => format.number(row.original.active_count),
+        size: 130,
+      },
+      {
+        accessorFn: (row) => row.plan.commission_ratio,
+        id: 'commission_ratio',
+        header: t('Commission'),
         meta: { mobileHidden: true },
-        cell: ({ row }) => {
-          const group = row.original.plan.upgrade_group
-          if (!group) {
-            return (
-              <span className='text-muted-foreground'>{t('No Upgrade')}</span>
-            )
-          }
-          return (
-            <BadgeCell>
-              <GroupBadge group={group} />
-            </BadgeCell>
-          )
-        },
-        size: 120,
+        cell: ({ row }) =>
+          format.share((row.original.plan.commission_ratio ?? 0) / 100),
+        size: 110,
+      },
+      {
+        accessorFn: (row) => row.plan.enabled,
+        id: 'enabled',
+        header: t('On sale'),
+        meta: { mobileBadge: true },
+        cell: ({ row }) => (
+          <Switch
+            checked={row.original.plan.enabled}
+            disabled={!complianceConfirmed}
+            aria-label={t('On sale: {{plan}}', {
+              plan: row.original.plan.title,
+            })}
+            onCheckedChange={() => {
+              setCurrentRow(row.original)
+              setOpen('toggle-status')
+            }}
+          />
+        ),
+        size: 90,
       },
       {
         id: 'actions',
         header: () => t('Actions'),
-        cell: ({ row }) => <DataTableRowActions row={row} />,
+        cell: ({ row }) => (
+          <Button
+            variant='outline'
+            size='sm'
+            disabled={!complianceConfirmed}
+            onClick={() => {
+              setCurrentRow(row.original)
+              setOpen('update')
+            }}
+          >
+            <Pencil aria-hidden='true' />
+            {t('Edit')}
+          </Button>
+        ),
         meta: { pinned: 'right' as const },
+        size: 110,
       },
-    ],
-    [t]
-  )
+    ]
+  }, [complianceConfirmed, format, language, setCurrentRow, setOpen, t])
 }

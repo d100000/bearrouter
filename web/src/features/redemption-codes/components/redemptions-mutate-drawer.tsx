@@ -41,6 +41,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import {
   Sheet,
   SheetClose,
@@ -64,7 +65,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { addTimeToDate } from '@/lib/time'
 
 import { createRedemption, updateRedemption, getRedemption } from '../api'
-import { SUCCESS_MESSAGES } from '../constants'
+import { REDEMPTION_VALIDATION, SUCCESS_MESSAGES } from '../constants'
 import {
   getRedemptionFormSchema,
   type RedemptionFormValues,
@@ -73,6 +74,7 @@ import {
   transformRedemptionToFormDefaults,
 } from '../lib'
 import type { Redemption } from '../types'
+import { RedemptionPlanFields } from './redemption-plan-fields'
 import {
   RedemptionsExportDialog,
   type RedemptionExportData,
@@ -101,6 +103,8 @@ export function RedemptionsMutateDrawer({
   const [redemptionLoadState, setRedemptionLoadState] = useState<
     'idle' | 'loading' | 'ready' | 'error'
   >('idle')
+  // Plan and period in words, for the default name and the export.
+  const [planLabel, setPlanLabel] = useState('')
   const [loadedRedemption, setLoadedRedemption] = useState<Redemption | null>(
     null
   )
@@ -109,6 +113,8 @@ export function RedemptionsMutateDrawer({
     resolver: zodResolver(getRedemptionFormSchema(t)),
     defaultValues: REDEMPTION_FORM_DEFAULT_VALUES,
   })
+
+  const codeType = form.watch('type')
 
   // Load existing data when updating
   useEffect(() => {
@@ -177,9 +183,11 @@ export function RedemptionsMutateDrawer({
       const basePayload = transformFormDataToPayload(data)
 
       if (isUpdate && currentRow && loadedRedemption) {
-        const quota = form.getFieldState('quota_dollars').isDirty
-          ? basePayload.quota
-          : loadedRedemption.quota
+        const keepsQuota =
+          data.type === 'balance' &&
+          !loadedRedemption.plan_id &&
+          !form.getFieldState('quota_dollars').isDirty
+        const quota = keepsQuota ? loadedRedemption.quota : basePayload.quota
         const result = await updateRedemption({
           ...basePayload,
           quota,
@@ -208,9 +216,12 @@ export function RedemptionsMutateDrawer({
             setCreatedCodes({
               keys: result.data,
               name: basePayload.name,
-              quota: formatQuotaWithCurrency(basePayload.quota, {
-                abbreviate: false,
-              }),
+              quota:
+                data.type === 'subscription'
+                  ? planLabel
+                  : formatQuotaWithCurrency(basePayload.quota, {
+                      abbreviate: false,
+                    }),
             })
           }
           onOpenChange(false)
@@ -230,8 +241,13 @@ export function RedemptionsMutateDrawer({
     if (!isUpdate) {
       const name = form.getValues('name')
       if (!name?.trim()) {
-        const quota = parseQuotaFromDollars(form.getValues('quota_dollars'))
-        form.setValue('name', formatQuota(quota), { shouldValidate: true })
+        const defaultName =
+          form.getValues('type') === 'subscription'
+            ? planLabel.slice(0, REDEMPTION_VALIDATION.NAME_MAX_LENGTH)
+            : formatQuota(
+                parseQuotaFromDollars(form.getValues('quota_dollars'))
+              )
+        form.setValue('name', defaultName, { shouldValidate: true })
       }
     }
 
@@ -261,9 +277,7 @@ export function RedemptionsMutateDrawer({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          className={sideDrawerContentClassName('sm:max-w-[600px]')}
-        >
+        <SheetContent className={sideDrawerContentClassName('sm:max-w-150')}>
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle>
               {isUpdate
@@ -310,34 +324,59 @@ export function RedemptionsMutateDrawer({
 
                   <FormField
                     control={form.control}
-                    name='quota_dollars'
+                    name='type'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{quotaLabel}</FormLabel>
+                        <FormLabel>{t('Code type')}</FormLabel>
                         <FormControl>
-                          <Input
-                            {...field}
-                            type='number'
-                            step={quotaStep}
-                            placeholder={quotaPlaceholder}
-                            onChange={(e) =>
-                              field.onChange(
-                                Number.parseFloat(e.target.value) || 0
-                              )
-                            }
-                          />
+                          <NativeSelect {...field} className='w-full'>
+                            <NativeSelectOption value='balance'>
+                              {t('Balance')}
+                            </NativeSelectOption>
+                            <NativeSelectOption value='subscription'>
+                              {t('Subscription')}
+                            </NativeSelectOption>
+                          </NativeSelect>
                         </FormControl>
-                        <FormDescription>
-                          {tokensOnly
-                            ? t('Enter the quota amount in tokens')
-                            : t('Enter the quota amount in {{currency}}', {
-                                currency: currencyLabel,
-                              })}
-                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
+
+                  {codeType === 'subscription' ? (
+                    <RedemptionPlanFields onLabelChange={setPlanLabel} />
+                  ) : (
+                    <FormField
+                      control={form.control}
+                      name='quota_dollars'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{quotaLabel}</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              type='number'
+                              step={quotaStep}
+                              placeholder={quotaPlaceholder}
+                              onChange={(e) =>
+                                field.onChange(
+                                  Number.parseFloat(e.target.value) || 0
+                                )
+                              }
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            {tokensOnly
+                              ? t('Enter the quota amount in tokens')
+                              : t('Enter the quota amount in {{currency}}', {
+                                  currency: currencyLabel,
+                                })}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
 
                   <FormField
                     control={form.control}

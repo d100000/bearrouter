@@ -208,8 +208,8 @@ function SetupGuideBackdrop(props: { compact?: boolean }) {
           className={cn(
             'absolute right-3 [mask-image:linear-gradient(90deg,transparent_0%,black_30%,black_82%,transparent_100%)] text-right tracking-[0.38em] whitespace-pre',
             props.compact
-              ? '-top-6 text-[9px] leading-4'
-              : 'top-1 text-[11px] leading-5'
+              ? '-top-6 text-xs leading-4'
+              : 'top-1 text-xs leading-5'
           )}
         >
           {SETUP_GUIDE_CODE_PATTERN}

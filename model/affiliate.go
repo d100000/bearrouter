@@ -142,11 +142,46 @@ type InvitedUser struct {
 }
 
 // ListInvitedUsers returns invited accounts with an ID above afterID, by ID.
+// UsedQuota is what they consumed from the balance.
 func ListInvitedUsers(afterID, limit int) ([]InvitedUser, error) {
 	var users []InvitedUser
 	err := DB.Model(&User{}).Select("id", "inviter_id", "used_quota").
 		Where("inviter_id > 0 AND id > ?", afterID).Order("id").Limit(limit).Find(&users).Error
-	return users, err
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int, len(users))
+	for index, user := range users {
+		ids[index] = user.Id
+	}
+	subscription, err := subscriptionConsumption(DB, ids)
+	if err != nil {
+		return nil, err
+	}
+	for index := range users {
+		users[index].UsedQuota = int(max(int64(users[index].UsedQuota)-subscription[users[index].Id], 0))
+	}
+	return users, nil
+}
+
+// subscriptionConsumption returns what the users consumed from subscriptions.
+// It earns no consumption commission: the subscription order already did.
+func subscriptionConsumption(tx *gorm.DB, userIDs []int) (map[int]int64, error) {
+	var rows []struct {
+		UserId int
+		Used   int64
+	}
+	if len(userIDs) > 0 {
+		if err := tx.Model(&UserSubscription{}).Select("user_id, SUM(lifetime_used) AS used").
+			Where("user_id IN ?", userIDs).Group("user_id").Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+	}
+	used := make(map[int]int64, len(rows))
+	for _, row := range rows {
+		used[row.UserId] = row.Used
+	}
+	return used, nil
 }
 
 // GetAffiliateInvitees returns the settlement state of the given invitees.
@@ -246,7 +281,11 @@ func SettleAffiliateInvitee(inviteeID int, policy AffiliatePolicy) (AffiliateSet
 		if err := tx.Select("id", "used_quota").First(&invitee, inviteeID).Error; err != nil {
 			return err
 		}
-		delta := int64(invitee.UsedQuota) - row.SettledUsedQuota
+		subscription, err := subscriptionConsumption(tx, []int{inviteeID})
+		if err != nil {
+			return err
+		}
+		delta := int64(invitee.UsedQuota) - subscription[inviteeID] - row.SettledUsedQuota
 		if delta <= 0 {
 			return nil
 		}

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
-import { cn } from '@/lib/utils'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import type { RankingPeriod } from '../types'
 
@@ -32,62 +32,40 @@ const PERIODS: { id: RankingPeriod; labelKey: string }[] = [
 type RankingsHeroProps = {
   period: RankingPeriod
   onPeriodChange: (period: RankingPeriod) => void
+  /** Say so when generated sample data is part of the figures. */
+  includesSample: boolean
 }
 
-/**
- * Hero strip for the rankings page. Intentionally minimal — title +
- * subtitle + period tabs only.
- */
 export function RankingsHero(props: RankingsHeroProps) {
   const { t } = useTranslation()
 
   return (
-    <section className='space-y-5'>
-      <div className='space-y-2'>
-        <h1 className='text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.15] font-bold tracking-tight'>
-          {t('Rankings')}
-        </h1>
-        <p className='text-muted-foreground/80 max-w-2xl text-sm'>
+    <section className='flex flex-col gap-9'>
+      <div className='flex flex-col gap-3'>
+        <h1 className='type-heading-sm'>{t('Model heat')}</h1>
+        <p className='type-body max-w-160'>
           {t(
-            'Discover the most-used models and rising vendors on the platform, updated from live usage data.'
+            'Which models are popular right now. Heat is a relative score for comparing models, not a count of real usage.'
           )}
         </p>
+        {props.includesSample && (
+          <p className='text-muted-foreground text-xs'>
+            {t('Includes sample data.')}
+          </p>
+        )}
       </div>
-
-      {/* Underline tabs for period — clean and unobtrusive. */}
-      <div
-        role='tablist'
-        aria-label={t('Period')}
-        className='border-border/60 flex items-center border-b'
+      <Tabs
+        value={props.period}
+        onValueChange={(value) => props.onPeriodChange(value as RankingPeriod)}
       >
-        {PERIODS.map((p) => {
-          const isActive = props.period === p.id
-          return (
-            <button
-              key={p.id}
-              role='tab'
-              type='button'
-              aria-selected={isActive}
-              onClick={() => props.onPeriodChange(p.id)}
-              className={cn(
-                'focus-visible:ring-ring/40 relative -mb-px rounded-sm px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                isActive
-                  ? 'text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t(p.labelKey)}
-              <span
-                aria-hidden
-                className={cn(
-                  'bg-foreground absolute inset-x-3 -bottom-px h-[2px] rounded-full transition-opacity',
-                  isActive ? 'opacity-100' : 'opacity-0'
-                )}
-              />
-            </button>
-          )
-        })}
-      </div>
+        <TabsList variant='line' aria-label={t('Period')}>
+          {PERIODS.map((period) => (
+            <TabsTrigger key={period.id} value={period.id}>
+              {t(period.labelKey)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
     </section>
   )
 }

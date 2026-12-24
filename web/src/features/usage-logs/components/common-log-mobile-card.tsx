@@ -69,11 +69,13 @@ export function CommonLogMobileCard<TData>(props: {
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
   const model = formatModelName(log)
-  const group = log.group || other?.group || ''
-  const groupRatio =
+  // Groups and ratios are internal: normal users never see them.
+  const group = isAdminView ? log.group || other?.group || '' : ''
+  const recordedRatio =
     other?.user_group_ratio != null && other.user_group_ratio !== -1
       ? other.user_group_ratio
       : other?.group_ratio
+  const groupRatio = isAdminView ? recordedRatio : undefined
   const fields: Record<FieldName, LogField> = {
     model: {
       label: t('Model'),
@@ -250,7 +252,7 @@ export function CommonLogMobileCard<TData>(props: {
                   {id === 'user' ? (
                     <Avatar className='ring-border/60 size-6 shrink-0 ring-1'>
                       <AvatarFallback
-                        className='text-[11px] font-semibold'
+                        className='text-xs font-semibold'
                         style={
                           context.sensitiveVisible
                             ? getUserAvatarStyle(log.username)

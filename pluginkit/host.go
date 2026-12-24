@@ -37,12 +37,14 @@ const MaxPluginKeyLength = 30
 // namespaces, and the route prefixes its built-in plugins own. A root-module
 // test derives the set from new-api's routers and checks this list.
 var newAPIReservedKeys = []string{
-	"401", "403", "404", "500", "503", "about", "affiliate", "ali", "api", "assets", "auth-cooldown", "channel-overview", "channels", "chat", "chat2link",
-	"console", "dashboard", "error-analysis", "errors", "forbidden", "forgot-password", "keys", "login", "mj", "models",
-	"oauth", "otp", "pg", "playground", "pricing", "privacy-policy", "profile", "rankings",
-	"redemption-codes", "register", "request-processing", "reset", "scheduling", "security", "setup", "sign-in",
-	"sign-up", "subscriptions", "suno", "supplier", "suppliers", "system-info", "system-settings", "task-plugins", "usage-logs",
-	"user", "user-agreement", "users", "v1", "v1beta", "wallet",
+	"401", "403", "404", "500", "503", "about", "affiliate", "ali", "api", "assets", "auth-cooldown",
+	"channel-overview", "channels", "chat", "chat2link", "console", "dashboard", "error-analysis", "errors",
+	"forbidden", "forgot-password", "inspection", "keys", "login", "mj", "models", "oauth", "otp", "pg", "plans",
+	"playground", "pricing", "privacy-policy", "profile", "rankings", "redemption-codes", "referral", "register",
+	"request-processing", "reset", "scheduling", "security", "setup", "sign-in", "sign-up", "subscribers",
+	"subscription", "subscription-analytics", "subscription-cost", "subscriptions", "suno", "supplier", "suppliers",
+	"system-info", "system-settings", "task-plugins", "usage-logs", "user", "user-agreement", "users", "v1", "v1beta",
+	"vip", "vip-admin", "wallet",
 }
 
 // NewAPIReservedKeys returns, sorted, the plugin keys new-api refuses because

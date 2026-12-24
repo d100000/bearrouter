@@ -110,7 +110,7 @@ export function RateLimitDialog({
       description={t(
         'Configure rate limiting rules for a specific user group.'
       )}
-      contentClassName='sm:max-w-[500px]'
+      contentClassName='sm:max-w-125'
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={

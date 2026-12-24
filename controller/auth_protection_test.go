@@ -2,6 +2,7 @@ package controller
 
 import (
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
@@ -11,8 +12,10 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -475,4 +478,48 @@ func TestRegisterRequiresSignupVerification(t *testing.T) {
 	assert.False(t, off.Data.Enabled)
 	body := `{"username":"plain-signup","password":"registration-password"}`
 	assert.True(t, authProtectionRequest(t, "POST", "/api/user/register", body, "203.0.113.51", Register).Success)
+}
+
+// A new account gets one key that works at once, whether or not the site lets
+// users have the Auto groups. The key is not part of the signup response.
+func TestRegisterCreatesWorkingDefaultKey(t *testing.T) {
+	setupAuthProtectionTest(t)
+	disableAuthProtectionForTest(t)
+	// Initializes the quoted column names, which the API key lookup needs.
+	t.Setenv("LOG_SQL_DSN", "")
+	require.NoError(t, model.InitLogDB())
+	constant.GenerateDefaultToken = true
+	usableGroups, autoGroups := setting.UserUsableGroups2JSONString(), setting.AutoGroups2JsonString()
+	t.Cleanup(func() {
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(usableGroups))
+		require.NoError(t, setting.UpdateAutoGroupsByJsonString(autoGroups))
+	})
+	require.NoError(t, setting.UpdateAutoGroupsByJsonString(`["default"]`))
+	for username, tt := range map[string]struct{ usable, wantGroup string }{
+		"plain-user": {usable: `{"default":"Default"}`, wantGroup: ""},
+		"auto-user":  {usable: `{"default":"Default","auto":"Auto"}`, wantGroup: "auto"},
+	} {
+		t.Run(username, func(t *testing.T) {
+			require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(tt.usable))
+			recorder := httptest.NewRecorder()
+			c, engine := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/api/user/register", strings.NewReader(`{"username":"`+username+`","password":"registration-password"}`))
+			Register(c)
+			var user model.User
+			require.NoError(t, model.DB.Where("username = ?", username).First(&user).Error, recorder.Body.String())
+			var tokens []model.Token
+			require.NoError(t, model.DB.Where("user_id = ?", user.Id).Find(&tokens).Error)
+			require.Len(t, tokens, 1)
+			assert.Equal(t, tt.wantGroup, tokens[0].Group)
+			assert.Len(t, tokens[0].Key, 48)
+			assert.NotContains(t, recorder.Body.String(), tokens[0].Key)
+
+			engine.GET("/v1/chat/completions", middleware.TokenAuth(), func(c *gin.Context) { c.Status(http.StatusOK) })
+			request := httptest.NewRequest(http.MethodGet, "/v1/chat/completions", nil)
+			request.Header.Set("Authorization", "Bearer sk-"+tokens[0].Key)
+			answer := httptest.NewRecorder()
+			engine.ServeHTTP(answer, request)
+			assert.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
+		})
+	}
 }

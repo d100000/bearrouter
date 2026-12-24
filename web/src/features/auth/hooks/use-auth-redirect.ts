@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useNavigate } from '@tanstack/react-router'
-import i18n from 'i18next'
 import { useCallback, useEffect, useRef } from 'react'
 
 import {
   getSavedLanguage,
   sanitizeAuthRedirect,
 } from '@/features/auth/lib/auth-redirect'
+import { applyAccountLanguage } from '@/i18n/config'
 import { applyAuthBundle, isAuthBundle } from '@/lib/api'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { useAuthStore, type AuthBundle } from '@/stores/auth-store'
@@ -59,9 +59,7 @@ export function useAuthRedirect() {
       }
       applyAuthBundle(bundle)
       const savedLang = getSavedLanguage(bundle.user)
-      if (savedLang && savedLang !== i18n.language) {
-        await i18n.changeLanguage(savedLang)
-      }
+      if (savedLang) await applyAccountLanguage(savedLang)
 
       const targetPath =
         sanitizeAuthRedirect(redirectTo, window.location.origin) ?? '/dashboard'
@@ -105,11 +103,18 @@ export function useAuthRedirect() {
   )
 
   /**
-   * Redirect to login page
+   * Redirect to login page, which goes on to `redirectTo` after signing in
    */
-  const redirectToLogin = useCallback(() => {
-    void navigate({ to: '/sign-in', replace: true })
-  }, [navigate])
+  const redirectToLogin = useCallback(
+    (redirectTo?: string) => {
+      void navigate({
+        to: '/sign-in',
+        search: { redirect: redirectTo },
+        replace: true,
+      })
+    },
+    [navigate]
+  )
 
   /**
    * Redirect to register page

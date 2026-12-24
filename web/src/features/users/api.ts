@@ -32,6 +32,7 @@ import type {
   ManageUserAction,
   ManageUserQuotaPayload,
   UserAffiliatePayload,
+  UserModelRatio,
   ApiResponse,
 } from './types'
 
@@ -278,4 +279,25 @@ export async function adminUnbindCustomOAuth(
     securityProofConfig(proofToken)
   )
   return res.data
+}
+
+export async function getUserModelRatios(
+  userId: number
+): Promise<UserModelRatio[]> {
+  const res = await api.get<ApiResponse<{ ratios: UserModelRatio[] | null }>>(
+    `/api/subscription/admin/users/${userId}/model-ratios`
+  )
+  return requireServerSuccess(res.data).data?.ratios ?? []
+}
+
+/** Replaces the user's whole table. */
+export async function updateUserModelRatios(
+  userId: number,
+  ratios: UserModelRatio[]
+): Promise<void> {
+  const res = await api.put<ApiResponse>(
+    `/api/subscription/admin/users/${userId}/model-ratios`,
+    { ratios }
+  )
+  requireServerSuccess(res.data)
 }

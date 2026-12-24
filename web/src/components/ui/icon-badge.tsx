@@ -26,17 +26,17 @@ const iconBadgeVariants = cva(
   {
     variants: {
       tone: {
-        neutral: 'bg-muted text-muted-foreground',
-        primary: 'bg-primary/10 text-primary',
-        success: 'bg-success/10 text-success',
-        warning: 'bg-warning/10 text-warning',
-        info: 'bg-info/10 text-info',
-        destructive: 'bg-destructive/10 text-destructive',
-        'chart-1': 'bg-chart-1/10 text-chart-1',
-        'chart-2': 'bg-chart-2/10 text-chart-2',
-        'chart-3': 'bg-chart-3/10 text-chart-3',
-        'chart-4': 'bg-chart-4/10 text-chart-4',
-        'chart-5': 'bg-chart-5/10 text-chart-5',
+        neutral: 'text-muted-foreground',
+        primary: 'text-primary',
+        success: 'text-success',
+        warning: 'text-warning',
+        info: 'text-info',
+        destructive: 'text-destructive',
+        'chart-1': 'text-chart-1',
+        'chart-2': 'text-chart-2',
+        'chart-3': 'text-chart-3',
+        'chart-4': 'text-chart-4',
+        'chart-5': 'text-chart-5',
       },
       size: {
         xs: 'size-5 rounded-md [&>svg]:size-3',

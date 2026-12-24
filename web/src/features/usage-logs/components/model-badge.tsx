@@ -69,7 +69,7 @@ function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
       >
         {provider?.icon && (
           <span
-            className='flex h-[18px] w-[18px] shrink-0 items-center justify-center'
+            className='flex h-4.5 w-4.5 shrink-0 items-center justify-center'
             title={provider.label ?? provider.name}
             aria-label={provider.label ?? provider.name}
           >

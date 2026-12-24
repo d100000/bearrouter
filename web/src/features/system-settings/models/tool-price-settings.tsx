@@ -342,7 +342,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
             {
               id: 'price',
               header: t('Price ($/1K calls)'),
-              className: 'w-[200px]',
+              className: 'w-50',
               cell: (row) => {
                 const isInvalid = invalidRowIds.has(row.id)
                 return (

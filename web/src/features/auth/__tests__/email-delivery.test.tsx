@@ -48,7 +48,7 @@ async function renderAuthPage(page: typeof SignUp, status: SystemStatus) {
       <Toaster />
     </QueryClientProvider>
   )
-  await screen.findByRole('heading', { level: 2 })
+  await screen.findByRole('heading', { level: 1 })
 }
 
 afterEach(() => {

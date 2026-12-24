@@ -404,6 +404,7 @@ func TestFixedPriceBillingDatabaseMatrix(t *testing.T) {
 			common.SetDatabaseTypes(dialect.name, dialect.name)
 			t.Cleanup(func() { model.DB, model.LOG_DB = oldDB, oldLogDB; common.SetDatabaseTypes(oldMainType, oldLogType) })
 			require.NoError(t, db.AutoMigrate(&model.User{}, &model.Token{}, &model.Channel{}))
+			require.NoError(t, db.AutoMigrate(model.MembershipTables()...))
 			require.NoError(t, logDB.AutoMigrate(&model.Log{}))
 			versionQuery := "select version()"
 			if dialect.name == common.DatabaseTypeSQLite {
@@ -627,7 +628,7 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 			assert.Zero(t, deferredCalls, "reservation must not tokenize input")
 			if tc.insufficient {
 				require.NotNil(t, apiErr)
-				assert.Equal(t, types.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+				assert.Equal(t, types.ErrorCodeInsufficientBalance, apiErr.GetErrorCode())
 			} else {
 				require.Nil(t, apiErr)
 				held, err := model.GetUserQuota(user.Id, true)
@@ -637,7 +638,7 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 					reserveErr := PrepareImageBillingForRequest(ctx, info, tc.outboundImages)
 					if tc.reserveInsufficient {
 						require.NotNil(t, reserveErr)
-						assert.Equal(t, types.ErrorCodeInsufficientUserQuota, reserveErr.GetErrorCode())
+						assert.Equal(t, types.ErrorCodeInsufficientBalance, reserveErr.GetErrorCode())
 						assert.Equal(t, reservation, info.Billing.GetPreConsumedQuota())
 					} else {
 						require.Nil(t, reserveErr)
@@ -648,7 +649,7 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 					retryErr := PreConsumeBilling(ctx, tc.retryReservation, info)
 					if tc.reserveInsufficient {
 						require.NotNil(t, retryErr)
-						assert.Equal(t, types.ErrorCodeInsufficientUserQuota, retryErr.GetErrorCode())
+						assert.Equal(t, types.ErrorCodeInsufficientBalance, retryErr.GetErrorCode())
 						assert.Equal(t, reservation, info.Billing.GetPreConsumedQuota())
 					} else {
 						require.Nil(t, retryErr)

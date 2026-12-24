@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -54,6 +55,41 @@ func ListAffiliateInvitees(c *gin.Context) {
 	}
 	pageInfo := common.GetPageQuery(c)
 	rows, total, err := model.ListAffiliateInvitees(inviterID, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	pageInfo.SetTotal(int(total))
+	pageInfo.SetItems(rows)
+	common.ApiSuccess(c, pageInfo)
+}
+
+// GetSubscriptionCommissions lists what the caller earned from the
+// subscription orders of invited users. Their names are masked.
+func GetSubscriptionCommissions(c *gin.Context) {
+	pageInfo := common.GetPageQuery(c)
+	rows, total, err := model.ListOrderCommissions(c.GetInt("id"), "", pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	items := make([]gin.H, 0, len(rows))
+	for _, row := range rows {
+		name := []rune(row.InviteeName)
+		items = append(items, gin.H{
+			"id": row.Id, "invitee_name": string(name[:min(len(name), 2)]) + "***", "plan_title": row.PlanTitle, "plan_i18n": row.PlanI18n,
+			"order_type": row.OrderType, "period": row.Period, "amount": row.Amount, "ratio": row.Ratio, "commission_quota": row.CommissionQuota, "created_at": row.CreatedAt,
+		})
+	}
+	pageInfo.SetTotal(int(total))
+	pageInfo.SetItems(items)
+	common.ApiSuccess(c, pageInfo)
+}
+
+// ListSubscriptionCommissions lists the order commissions of every inviter.
+func ListSubscriptionCommissions(c *gin.Context) {
+	pageInfo := common.GetPageQuery(c)
+	rows, total, err := model.ListOrderCommissions(0, strings.TrimSpace(c.Query("keyword")), pageInfo.GetStartIdx(), pageInfo.GetPageSize())
 	if err != nil {
 		common.ApiError(c, err)
 		return

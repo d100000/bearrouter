@@ -244,9 +244,7 @@ export function ModelMutateDrawer(props: {
   return (
     <>
       <Sheet open={props.open} onOpenChange={close}>
-        <SheetContent
-          className={sideDrawerContentClassName('sm:max-w-[1280px]')}
-        >
+        <SheetContent className={sideDrawerContentClassName('sm:max-w-320')}>
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle className='pr-6 break-all'>
               {hasModelName ? currentRow?.model_name : t('Create Model')}
@@ -492,7 +490,7 @@ export function ModelMutateDrawer(props: {
                           onValueChange={(value: string | null) => {
                             if (value) handleFillEndpointTemplate(value)
                           }}
-                          className='w-[200px]'
+                          className='w-50'
                           placeholder={t('Load template...')}
                           aria-label={t('Load template...')}
                         />

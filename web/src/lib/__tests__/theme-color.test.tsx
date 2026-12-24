@@ -16,62 +16,28 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { act, renderHook } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { resolveThemeColor, useThemeColor } from '../theme-color'
 
-// jsdom does not resolve var() in computed styles, so stand in for the CSS
-// cascade: the dark class lives on <html> and the preset attribute on <body>,
-// as in theme.css and theme-presets.css.
-function cascadedForeground(): string {
-  if (document.body.getAttribute('data-theme-preset') === 'rose-garden') {
-    return 'rgb(80, 20, 40)'
-  }
-  return document.documentElement.classList.contains('dark')
-    ? 'rgb(245, 245, 245)'
-    : 'rgb(10, 10, 10)'
-}
-
 describe('useThemeColor', () => {
   beforeEach(() => {
     vi.spyOn(window, 'getComputedStyle').mockImplementation(
-      () => ({ color: cascadedForeground() }) as CSSStyleDeclaration
+      () => ({ color: 'rgb(255, 255, 255)' }) as CSSStyleDeclaration
     )
     // jsdom has no canvas; the computed CSS color is returned as is.
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   })
 
   afterEach(() => {
-    document.documentElement.classList.remove('dark')
-    document.body.removeAttribute('data-theme-preset')
     vi.restoreAllMocks()
   })
 
-  test('resolves the token for the current theme on mount', () => {
+  test('resolves the token on mount', () => {
     const { result } = renderHook(() => useThemeColor('--foreground'))
 
-    expect(result.current).toBe('rgb(10, 10, 10)')
-  })
-
-  test('re-resolves when the dark class is added to html', async () => {
-    const { result } = renderHook(() => useThemeColor('--foreground'))
-
-    await act(async () => {
-      document.documentElement.classList.add('dark')
-    })
-
-    expect(result.current).toBe('rgb(245, 245, 245)')
-  })
-
-  test('re-resolves when the theme preset attribute changes on body', async () => {
-    const { result } = renderHook(() => useThemeColor('--foreground'))
-
-    await act(async () => {
-      document.body.setAttribute('data-theme-preset', 'rose-garden')
-    })
-
-    expect(result.current).toBe('rgb(80, 20, 40)')
+    expect(result.current).toBe('rgb(255, 255, 255)')
   })
 })
 

@@ -82,6 +82,7 @@ func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.M
 		}
 		return false, billingErr
 	}
+	recordMidjourneyUsage(task, task.Quota)
 
 	task.TokenId = 0
 	if result.TokenApplied {
@@ -134,6 +135,7 @@ func RefundMidjourneyQuota(ctx context.Context, task *model.Midjourney, reason s
 	}
 
 	billingChannelId := task.GetBillingChannelId()
+	recordMidjourneyUsage(task, -quota)
 	model.UpdateUserUsedQuota(task.UserId, -quota)
 	model.UpdateChannelUsedQuota(billingChannelId, -quota)
 	other := model.NewLogOther()
@@ -184,6 +186,7 @@ func RechargeRefundedMidjourneyQuota(ctx context.Context, task *model.Midjourney
 		}
 	}
 	billingChannelId := task.GetBillingChannelId()
+	recordMidjourneyUsage(task, refunded)
 	model.UpdateUserUsedQuota(task.UserId, refunded)
 	model.UpdateChannelUsedQuota(billingChannelId, refunded)
 	other := model.NewLogOther()

@@ -24,6 +24,8 @@ type RankingsResponse = {
   success: boolean
   message?: string
   data: RankingsSnapshot
+  /** Whether generated sample data is part of the heat figures. */
+  includes_sample?: boolean
 }
 
 export async function getRankings(

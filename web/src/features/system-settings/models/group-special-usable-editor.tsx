@@ -241,7 +241,7 @@ function GroupSection(props: GroupSectionProps) {
             {props.items.map((rule) => (
               <div
                 key={rule._id}
-                className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border p-3 sm:grid-cols-[130px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:p-0'
+                className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border p-3 sm:grid-cols-[8.125rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:p-0'
               >
                 <Select
                   value={rule.visible ? 'visible' : 'hidden'}
@@ -251,7 +251,7 @@ function GroupSection(props: GroupSectionProps) {
                   }
                 >
                   <SelectTrigger
-                    className='w-full sm:w-[130px]'
+                    className='w-full sm:w-32.5'
                     aria-label={t('Group visibility')}
                   >
                     <SelectValue>

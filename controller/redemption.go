@@ -60,6 +60,23 @@ func GetRedemption(c *gin.Context) {
 	return
 }
 
+// validateRedemptionPlan checks what a subscription code opens. Such a code
+// adds no quota.
+func validateRedemptionPlan(redemption *model.Redemption) error {
+	if redemption.PlanId == 0 {
+		redemption.Period = ""
+		return nil
+	}
+	if _, err := model.GetSubscriptionPlanById(redemption.PlanId); err != nil {
+		return common.NewMessage("Subscription plan does not exist")
+	}
+	if !model.ValidBillingPeriod(redemption.Period) {
+		return common.NewMessage("Invalid billing period")
+	}
+	redemption.Quota = 0
+	return nil
+}
+
 func AddRedemption(c *gin.Context) {
 	if !operation_setting.IsPaymentComplianceConfirmed() {
 		common.ApiErrorT(c, "Payment, redemption, subscription, and invitation reward features are disabled. The administrator must confirm compliance terms before enabling them.")
@@ -84,8 +101,12 @@ func AddRedemption(c *gin.Context) {
 		common.ApiErrorT(c, "Maximum 100 redemption codes can be generated at once")
 		return
 	}
-	if redemption.Quota <= 0 {
+	if redemption.PlanId == 0 && redemption.Quota <= 0 {
 		common.ApiErrorT(c, "Redemption quota must be positive")
+		return
+	}
+	if err := validateRedemptionPlan(&redemption); err != nil {
+		common.ApiError(c, err)
 		return
 	}
 	if err := common.ValidateWalletQuota(redemption.Quota); err != nil {
@@ -105,6 +126,8 @@ func AddRedemption(c *gin.Context) {
 			Key:         key,
 			CreatedTime: common.GetTimestamp(),
 			Quota:       redemption.Quota,
+			PlanId:      redemption.PlanId,
+			Period:      redemption.Period,
 			ExpiredTime: redemption.ExpiredTime,
 		}
 		err = cleanRedemption.Insert()
@@ -156,8 +179,12 @@ func UpdateRedemption(c *gin.Context) {
 		return
 	}
 	if statusOnly == "" {
-		if redemption.Quota <= 0 {
+		if redemption.PlanId == 0 && redemption.Quota <= 0 {
 			common.ApiErrorT(c, "Redemption quota must be positive")
+			return
+		}
+		if err := validateRedemptionPlan(&redemption); err != nil {
+			common.ApiError(c, err)
 			return
 		}
 		if err := common.ValidateWalletQuota(redemption.Quota); err != nil {
@@ -171,6 +198,7 @@ func UpdateRedemption(c *gin.Context) {
 		// If you add more fields, please also update redemption.Update()
 		cleanRedemption.Name = redemption.Name
 		cleanRedemption.Quota = redemption.Quota
+		cleanRedemption.PlanId, cleanRedemption.Period = redemption.PlanId, redemption.Period
 		cleanRedemption.ExpiredTime = redemption.ExpiredTime
 	}
 	if statusOnly != "" {

@@ -87,7 +87,7 @@ export default function TrendChart(props: {
           <YAxis
             allowDecimals={false}
             tickFormatter={(value: number) => formatNumber(value, locale)}
-            width={45}
+            width='auto'
             tickLine={false}
             axisLine={false}
           />

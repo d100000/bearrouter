@@ -61,7 +61,7 @@ export function DatePicker({
           <Button
             variant='outline'
             data-empty={!selected}
-            className='data-[empty=true]:text-muted-foreground w-[240px] justify-start text-start font-normal'
+            className='data-[empty=true]:text-muted-foreground w-60 justify-start text-start font-normal'
           />
         }
       >

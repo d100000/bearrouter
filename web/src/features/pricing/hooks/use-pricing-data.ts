@@ -19,10 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
+import type { PlanSummary } from '@/features/plans'
 import { useStatus } from '@/hooks/use-status'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getPricing } from '../api'
+
+const EMPTY_PLANS: PlanSummary[] = []
 
 export function usePricingData(enabled = true) {
   const { status } = useStatus()
@@ -72,6 +75,8 @@ export function usePricingData(enabled = true) {
     endpointMap: data?.supported_endpoint ?? {},
     autoGroups: data?.auto_groups ?? [],
     modelOrder: data?.model_order,
+    plans: data?.subscription_plans ?? EMPTY_PLANS,
+    ownSubscription: data?.my_subscription ?? null,
     isLoading,
     error,
     refetch,

@@ -262,7 +262,7 @@ export function VendorOperationDialog(props: {
               />
             ) : (
               <StaticDataTable
-                tableClassName='min-w-[480px]'
+                tableClassName='min-w-120'
                 data={preview.data.models}
                 columns={[
                   {

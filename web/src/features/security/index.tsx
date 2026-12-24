@@ -79,7 +79,7 @@ export function Security() {
     )
   } else {
     content = (
-      <div className='grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'>
+      <div className='grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22.5rem,0.46fr)] xl:items-start'>
         <div className='min-w-0 space-y-4 sm:space-y-6'>
           <section
             aria-labelledby='security-authentication'

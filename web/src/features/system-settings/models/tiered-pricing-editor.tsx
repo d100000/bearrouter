@@ -694,7 +694,7 @@ function PresetSection({ applyPreset }: PresetSectionProps) {
             key={presetGroup.group}
             className='flex flex-wrap items-center gap-2'
           >
-            <Badge variant='secondary' className='min-w-[60px] justify-center'>
+            <Badge variant='secondary' className='min-w-15 justify-center'>
               {t(presetGroup.group)}
             </Badge>
             {presetGroup.presets.map((preset) => (

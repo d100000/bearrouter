@@ -16,16 +16,37 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { lazy } from 'react'
+
 import { parseCurrencyDisplayType } from '@/lib/currency'
 
-import { AffiliateCommissionSection } from '../general/affiliate-commission-section'
-import { CheckinSettingsSection } from '../general/checkin-settings-section'
-import { PricingSection } from '../general/pricing-section'
-import { QuotaSettingsSection } from '../general/quota-settings-section'
-import { PaymentSettingsSection } from '../integrations/payment-settings-section'
-import { RatioSettingsCard } from '../models/ratio-settings-card'
 import type { BillingSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
+
+// Loaded with the page: routes and the sidebar read this file for the section
+// names alone.
+const AffiliateCommissionSection = lazy(async () => ({
+  default: (await import('../general/affiliate-commission-section'))
+    .AffiliateCommissionSection,
+}))
+const CheckinSettingsSection = lazy(async () => ({
+  default: (await import('../general/checkin-settings-section'))
+    .CheckinSettingsSection,
+}))
+const PricingSection = lazy(async () => ({
+  default: (await import('../general/pricing-section')).PricingSection,
+}))
+const QuotaSettingsSection = lazy(async () => ({
+  default: (await import('../general/quota-settings-section'))
+    .QuotaSettingsSection,
+}))
+const PaymentSettingsSection = lazy(async () => ({
+  default: (await import('../integrations/payment-settings-section'))
+    .PaymentSettingsSection,
+}))
+const RatioSettingsCard = lazy(async () => ({
+  default: (await import('../models/ratio-settings-card')).RatioSettingsCard,
+}))
 
 const getModelDefaults = (settings: BillingSettings) => ({
   ModelPrice: settings.ModelPrice,

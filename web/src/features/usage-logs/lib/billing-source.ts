@@ -16,29 +16,42 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type {
-  PlanRecord,
-  UserSubscriptionRecord,
-} from '@/features/subscriptions/types'
+import type { LogOtherData } from '../types'
 
-interface BillingSourceVisibilityInput {
-  isAdmin: boolean
-  /** Admin view only: every system plan. */
-  plans: PlanRecord[] | undefined
-  /** Own-logs view only: active subscriptions returned by the self API. */
-  subscriptions: UserSubscriptionRecord[] | undefined
+export type LogFunding = {
+  source: 'subscription' | 'wallet'
+  /** i18n key of the source. */
+  labelKey: string
+  /** i18n key of why the balance paid; subscriptions need no reason. */
+  reasonKey?: string
+  /** Whole percent taken off by VIP. */
+  vipDiscount?: number
 }
 
-/**
- * Every consume log carries `billing_source`, so the Wallet / Subscription
- * icon on the cost column is only a disambiguator. Admins see it when the
- * system has an enabled plan; own-logs views require an active subscription.
- */
-export function shouldShowBillingSource(
-  input: BillingSourceVisibilityInput
-): boolean {
-  if (input.isAdmin) {
-    return (input.plans ?? []).some((record) => record.plan?.enabled === true)
+const REASON_KEYS: Record<string, string> = {
+  no_subscription: 'No subscription',
+  quota_exhausted: 'Subscription quota used up',
+  model_not_in_plan: 'Model not in the plan',
+  balance_only: 'Balance-only model',
+}
+
+/** What paid for a request and why. Null for logs that do not say. */
+export function getLogFunding(other: LogOtherData | null): LogFunding | null {
+  if (other?.billing_source === 'subscription') {
+    return { source: 'subscription', labelKey: 'Subscription' }
   }
-  return (input.subscriptions?.length ?? 0) > 0
+  if (other?.billing_source !== 'wallet') return null
+
+  const ratio = other.wallet_ratio
+  const hasVipDiscount =
+    other.wallet_ratio_source === 'vip' &&
+    ratio !== undefined &&
+    ratio >= 0 &&
+    ratio < 1
+  return {
+    source: 'wallet',
+    labelKey: 'Balance',
+    reasonKey: REASON_KEYS[other.billing_reason ?? ''],
+    vipDiscount: hasVipDiscount ? Math.round((1 - ratio) * 100) : undefined,
+  }
 }

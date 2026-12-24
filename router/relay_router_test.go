@@ -178,6 +178,7 @@ func setupRelayRouterTestDB(t *testing.T) {
 			require.NoError(t, model.DB.Migrator().DropTable(table))
 		}
 	}
+	require.NoError(t, model.DB.AutoMigrate(model.MembershipTables()...))
 	require.NoError(t, model.DB.AutoMigrate(&model.User{}, &model.Token{}, &model.Ability{}, &model.Channel{}, &model.Option{}, &model.SystemTask{}, &model.UpstreamSupplier{}, &model.UpstreamCredential{}, &model.UpstreamCredentialVersion{}, &model.ChannelCredentialBinding{}, &model.UpstreamCredentialFingerprintSecret{}))
 
 	require.NoError(t, model.AutoMigrateChannelLimitSchema(model.DB))

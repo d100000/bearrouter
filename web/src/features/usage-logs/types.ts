@@ -348,6 +348,10 @@ export interface LogOtherData {
   po?: string[]
   request_plugins?: RequestPluginRecordItem[]
   billing_source?: string
+  /** Why the balance paid: no_subscription, quota_exhausted, model_not_in_plan or balance_only. */
+  billing_reason?: string
+  wallet_ratio?: number
+  wallet_ratio_source?: 'user' | 'vip' | string
   group?: string
   stream_status?: {
     status?: string

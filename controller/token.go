@@ -333,6 +333,15 @@ func AddToken(c *gin.Context) {
 		common.ApiErrorT(c, "Maximum number of tokens reached ({{max}})", map[string]any{"max": maxTokens})
 		return
 	}
+	if c.GetInt("role") < common.RoleAdminUser {
+		userGroup, err := getTokenRequestUserGroup(c)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		token.Group = service.UserTokenGroup(userGroup)
+		token.CrossGroupRetry, request.AutoGroups.Groups = true, nil
+	}
 	if token.Group == "auto" {
 		if !setTokenAutoGroups(c, &token, request.AutoGroups.Groups) {
 			return
@@ -458,6 +467,10 @@ func UpdateToken(c *gin.Context) {
 		cleanToken.AllowIps = token.AllowIps
 		if request.AllowUserQuotaQuery != nil {
 			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
+		}
+		if c.GetInt("role") < common.RoleAdminUser {
+			// Users do not manage groups: the key keeps its own.
+			token.Group, token.CrossGroupRetry, request.AutoGroups.Set = cleanToken.Group, cleanToken.CrossGroupRetry, false
 		}
 		cleanToken.Group = token.Group
 		cleanToken.CrossGroupRetry = token.CrossGroupRetry

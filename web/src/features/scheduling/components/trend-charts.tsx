@@ -96,7 +96,7 @@ export default function TrendCharts(props: { points: SchedulingTrendPoint[] }) {
                     minTickGap={28}
                   />
                   <YAxis
-                    width={48}
+                    width='auto'
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(value: number) =>

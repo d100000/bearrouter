@@ -73,7 +73,7 @@ export function ConflictConfirmDialog(props: ConflictConfirmDialogProps) {
       )}
       <StaticDataTable
         className='max-h-96 overflow-y-auto'
-        tableClassName='min-w-[640px]'
+        tableClassName='min-w-160'
         data={conflicts}
         columns={[
           {

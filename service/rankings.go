@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 )
 
 const (
@@ -28,6 +29,8 @@ type RankingsResponse struct {
 	TopDroppers        []RankingMover     `json:"top_droppers"`
 	ModelsHistory      ModelHistorySeries `json:"models_history"`
 	VendorShareHistory VendorShareSeries  `json:"vendor_share_history"`
+	// IncludesSample tells visitors that sample heat is part of the figures.
+	IncludesSample bool `json:"includes_sample"`
 }
 
 type RankedModel struct {
@@ -190,6 +193,13 @@ func buildRankingsSnapshot(config rankingPeriodConfig, now time.Time) (*Rankings
 		return nil, err
 	}
 
+	sampleTotals, sampleBuckets, err := rankingHeat(startTime, endTime, config.bucketSize)
+	if err != nil {
+		return nil, err
+	}
+	currentTotals = mergeRankingTotals(currentTotals, sampleTotals)
+	currentBuckets = append(currentBuckets, sampleBuckets...)
+
 	var previousTotals []model.RankingQuotaTotal
 	if config.hasPrevious {
 		previousStart, previousEnd := previousRankingTimeRange(config, startTime)
@@ -197,6 +207,11 @@ func buildRankingsSnapshot(config rankingPeriodConfig, now time.Time) (*Rankings
 		if err != nil {
 			return nil, err
 		}
+		previousSample, _, err := rankingHeat(previousStart, previousEnd, 0)
+		if err != nil {
+			return nil, err
+		}
+		previousTotals = mergeRankingTotals(previousTotals, previousSample)
 	}
 
 	meta := buildRankingModelMeta()
@@ -217,6 +232,7 @@ func buildRankingsSnapshot(config rankingPeriodConfig, now time.Time) (*Rankings
 		TopDroppers:        droppers,
 		ModelsHistory:      modelHistory,
 		VendorShareHistory: vendorHistory,
+		IncludesSample:     len(sampleTotals) > 0 && operation_setting.GetRankingSetting().Disclose,
 	}, nil
 }
 

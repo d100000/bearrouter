@@ -16,16 +16,41 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { lazy } from 'react'
+
 import type { ContentSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
-import { AnnouncementsSection } from './announcements-section'
-import { ApiInfoSection } from './api-info-section'
-import { ChatSettingsSection } from './chat-settings-section'
-import { DashboardSection } from './dashboard-section'
-import { DrawingSettingsSection } from './drawing-settings-section'
-import { FAQSection } from './faq-section'
-import { GlobalNotificationsSection } from './global-notifications-section'
-import { UptimeKumaSection } from './uptime-kuma-section'
+
+// Loaded with the page: routes and the sidebar read this file for the section
+// names alone.
+const AnnouncementsSection = lazy(async () => ({
+  default: (await import('./announcements-section')).AnnouncementsSection,
+}))
+const ApiInfoSection = lazy(async () => ({
+  default: (await import('./api-info-section')).ApiInfoSection,
+}))
+const ChatSettingsSection = lazy(async () => ({
+  default: (await import('./chat-settings-section')).ChatSettingsSection,
+}))
+const DashboardSection = lazy(async () => ({
+  default: (await import('./dashboard-section')).DashboardSection,
+}))
+const DrawingSettingsSection = lazy(async () => ({
+  default: (await import('./drawing-settings-section')).DrawingSettingsSection,
+}))
+const FAQSection = lazy(async () => ({
+  default: (await import('./faq-section')).FAQSection,
+}))
+const GlobalNotificationsSection = lazy(async () => ({
+  default: (await import('./global-notifications-section'))
+    .GlobalNotificationsSection,
+}))
+const RankingsHeatSection = lazy(async () => ({
+  default: (await import('./rankings-heat-section')).RankingsHeatSection,
+}))
+const UptimeKumaSection = lazy(async () => ({
+  default: (await import('./uptime-kuma-section')).UptimeKumaSection,
+}))
 
 /**
  * Validate and coerce DataExportDefaultTime to a safe value
@@ -103,6 +128,11 @@ const CONTENT_SECTIONS = [
         data={settings['console_setting.uptime_kuma_groups']}
       />
     ),
+  },
+  {
+    id: 'rankings-heat',
+    titleKey: 'Rankings heat',
+    build: () => <RankingsHeatSection />,
   },
   {
     id: 'chat',

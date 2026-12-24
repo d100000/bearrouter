@@ -16,14 +16,33 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { lazy } from 'react'
+
 import type { AuthSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
-import { AccessProtectionSection } from './access-protection-section'
-import { BasicAuthSection } from './basic-auth-section'
-import { BotProtectionSection } from './bot-protection-section'
-import { CustomOAuthSection } from './custom-oauth/custom-oauth-section'
-import { OAuthSection } from './oauth-section'
-import { PasskeySection } from './passkey-section'
+
+// Loaded with the page: routes and the sidebar read this file for the section
+// names alone.
+const AccessProtectionSection = lazy(async () => ({
+  default: (await import('./access-protection-section'))
+    .AccessProtectionSection,
+}))
+const BasicAuthSection = lazy(async () => ({
+  default: (await import('./basic-auth-section')).BasicAuthSection,
+}))
+const BotProtectionSection = lazy(async () => ({
+  default: (await import('./bot-protection-section')).BotProtectionSection,
+}))
+const CustomOAuthSection = lazy(async () => ({
+  default: (await import('./custom-oauth/custom-oauth-section'))
+    .CustomOAuthSection,
+}))
+const OAuthSection = lazy(async () => ({
+  default: (await import('./oauth-section')).OAuthSection,
+}))
+const PasskeySection = lazy(async () => ({
+  default: (await import('./passkey-section')).PasskeySection,
+}))
 
 const AUTH_SECTIONS = [
   {

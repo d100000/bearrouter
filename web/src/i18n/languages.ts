@@ -100,3 +100,67 @@ export function toIntlLocale(value?: string | null): string | undefined {
     return undefined
   }
 }
+
+export const DEFAULT_INTERFACE_LANGUAGE: InterfaceLanguageCode = 'zhCN'
+
+/** Our code for a locale tag such as `zh-Hant-TW` or `fr-FR`, if we have it. */
+function matchInterfaceLanguage(
+  value: unknown
+): InterfaceLanguageCode | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined
+  const code = convertDetectedLanguage(value).trim()
+  const base = code.toLowerCase().split(/[-_]/)[0]
+  return INTERFACE_LANGUAGE_OPTIONS.find(
+    (option) => option.code === code || option.code === base
+  )?.code
+}
+
+/** The part of `/api/status` that decides which languages a site offers. */
+export type SiteLanguageSettings = {
+  enabled_languages?: unknown
+  default_language?: unknown
+}
+
+/**
+ * The languages an administrator turned on, in our display order. A status
+ * without the setting, or one naming no language we have, offers all of them.
+ */
+export function getEnabledLanguageOptions(
+  settings?: SiteLanguageSettings | null
+) {
+  const enabled = settings?.enabled_languages
+  if (!Array.isArray(enabled)) return [...INTERFACE_LANGUAGE_OPTIONS]
+  const codes = new Set(enabled.map(matchInterfaceLanguage))
+  const options = INTERFACE_LANGUAGE_OPTIONS.filter((option) =>
+    codes.has(option.code)
+  )
+  return options.length > 0 ? options : [...INTERFACE_LANGUAGE_OPTIONS]
+}
+
+/**
+ * Pick the interface language: `?lang=`, then the language saved with the
+ * account, then the visitor's earlier choice, then the browser's preferences, then the site default. Languages the site does not
+ * offer are skipped at every step.
+ */
+export function resolveInterfaceLanguage(options: {
+  search?: string
+  account?: string | null
+  stored?: string | null
+  browserLanguages?: readonly string[]
+  settings?: SiteLanguageSettings | null
+}): InterfaceLanguageCode {
+  const enabled = getEnabledLanguageOptions(options.settings)
+  const candidates = [
+    new URLSearchParams(options.search ?? '').get('lang'),
+    options.account,
+    options.stored,
+    ...(options.browserLanguages ?? []),
+    options.settings?.default_language,
+    DEFAULT_INTERFACE_LANGUAGE,
+  ]
+  for (const candidate of candidates) {
+    const code = matchInterfaceLanguage(candidate)
+    if (code && enabled.some((option) => option.code === code)) return code
+  }
+  return enabled[0].code
+}

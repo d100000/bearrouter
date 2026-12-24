@@ -575,6 +575,7 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		// Perform post-transaction tasks
 		user.FinalizeOAuthUserCreation(inviterId)
 	}
+	createDefaultToken(c, user)
 
 	return user, nil, nil
 }

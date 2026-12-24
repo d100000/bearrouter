@@ -27,22 +27,16 @@ import {
   DataTableRow,
   useDataTable,
 } from '@/components/data-table'
-import {
-  getAdminPlans,
-  getSelfSubscriptionFull,
-} from '@/features/subscriptions/api'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth-store'
 
 import {
   DEFAULT_LOGS_DATA,
   LOG_TYPE_ALL_VALUE,
   LOG_TYPE_ENUM,
 } from '../constants'
-import { shouldShowBillingSource } from '../lib/billing-source'
 import { useColumnsByCategory } from '../lib/columns'
 import { parseLogOther } from '../lib/format'
 import { fetchLogsByCategory } from '../lib/utils'
@@ -65,6 +59,10 @@ const emptyFailureRowTint = 'bg-amber-50 dark:bg-amber-950/30'
 // Warning tint for logs where a quota conversion saturated (admin-only marker).
 // Takes precedence over the per-type tint since it flags a billing anomaly.
 const quotaSaturationRowTint = 'bg-amber-50/60 dark:bg-amber-950/25'
+
+const ALL_COLUMNS = {}
+/** The address stays one click away, so the cost and details fit. */
+const OWN_LOGS_COLUMNS = { ip: false }
 
 function getColumnVisibilityStorageKey(
   logCategory: LogCategory,
@@ -100,31 +98,6 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   } = useLogsViewScope()
   const isMobile = useMediaQuery('(max-width: 640px)')
   const searchParams = route.useSearch()
-  const userId = useAuthStore((state) => state.auth.user?.id)
-  const { data: showBillingSource = false } = useQuery({
-    queryKey: ['usage-log-billing-source', isAdmin, userId],
-    enabled: logCategory === 'common' && userId != null,
-    queryFn: async () => {
-      if (isAdmin) {
-        const plansResult = await getAdminPlans()
-        return shouldShowBillingSource({
-          isAdmin,
-          plans: plansResult.success ? plansResult.data : undefined,
-          subscriptions: undefined,
-        })
-      }
-
-      const selfResult = await getSelfSubscriptionFull()
-      return shouldShowBillingSource({
-        isAdmin,
-        plans: undefined,
-        subscriptions: selfResult.success
-          ? selfResult.data?.subscriptions
-          : undefined,
-      })
-    },
-  })
-
   const {
     columnFilters,
     onColumnFiltersChange,
@@ -202,18 +175,14 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   })
 
   const logs = data?.items || []
-  const columns = useColumnsByCategory(
-    logCategory,
-    isAdmin,
-    isRoot,
-    showBillingSource
-  )
+  const columns = useColumnsByCategory(logCategory, isAdmin, isRoot)
   const isLoadingData = isLoading || (isFetching && !data)
 
   const { table } = useDataTable({
     data: logs as Record<string, unknown>[],
     columns: columns as ColumnDef<Record<string, unknown>>[],
     columnFilters,
+    initialColumnVisibility: isAdmin ? ALL_COLUMNS : OWN_LOGS_COLUMNS,
     columnVisibilityStorageKey: getColumnVisibilityStorageKey(
       logCategory,
       viewAccess
@@ -244,7 +213,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       skeletonKeyPrefix='usage-log-skeleton'
       applyHeaderSize
       tableClassName={cn(
-        '[&_[data-slot=table]]:text-[13px] [&_[data-slot=table]_td]:text-[13px] [&_[data-slot=table]_td_*]:text-[13px] [&_[data-slot=table]_th]:text-[13px] [&_[data-slot=table]_th_*]:text-[13px]'
+        '[&_[data-slot=table]]:text-xs [&_[data-slot=table]_td]:text-xs [&_[data-slot=table]_td_*]:text-xs [&_[data-slot=table]_th]:text-xs [&_[data-slot=table]_th_*]:text-xs'
       )}
       mobile={
         <UsageLogsMobileList

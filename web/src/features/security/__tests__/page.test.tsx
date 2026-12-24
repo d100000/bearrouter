@@ -187,7 +187,7 @@ describe('security page migration', () => {
     expect(verification).toHaveClass('xl:sticky', 'xl:top-0')
     expect(verification.parentElement).toHaveClass(
       'grid',
-      'xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)]'
+      'xl:grid-cols-[minmax(0,1fr)_minmax(22.5rem,0.46fr)]'
     )
     const access = screen.getByRole('region', { name: 'Sessions & Access' })
     expect(within(access).getByText('Access tokens')).toBeVisible()

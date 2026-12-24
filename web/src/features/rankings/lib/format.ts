@@ -20,8 +20,8 @@ For commercial licensing, please contact support@quantumnous.com
 // Rankings formatting helpers
 // ----------------------------------------------------------------------------
 
-/** Format a token count as `1.2B`, `42M`, `980K`, or `512`. */
-export function formatTokens(value: number): string {
+/** Format a heat figure as `1.2B`, `42M`, `980K`, or `512`. */
+export function formatHeat(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return '0'
   if (value >= 1_000_000_000_000) {
     return `${(value / 1_000_000_000_000).toFixed(2)}T`

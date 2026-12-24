@@ -17,19 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  within,
-  waitFor,
-} from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { STATUS_QUERY_KEY, type StatusData } from '@/lib/status-query'
 
+import { buildApiAddress } from '../../lib/api-address'
 import { ApiKeysPrimaryButtons } from '../api-keys-primary-buttons'
 import { ApiKeysProvider } from '../api-keys-provider'
 
@@ -111,65 +105,21 @@ it('shows every configured address and copies only the chosen visible URL', asyn
   ).toBeVisible()
 })
 
-it.each([
-  {
-    status: {
-      api_info: [],
-      server_address: 'https://gateway.example.com/proxy/',
-    },
-    label: 'Default API address',
-    url: 'https://gateway.example.com/proxy/',
-  },
-  {
-    status: { api_info: [] },
-    label: 'Current domain',
-    url: window.location.origin,
-  },
-  {
-    status: {
-      api_info_enabled: false,
-      api_info: [
-        {
-          route: 'Hidden',
-          description: 'Disabled address',
-          url: 'https://hidden.example.com',
-          color: 'blue',
-        },
-      ],
-      server_address: 'https://gateway.example.com',
-    },
-    label: 'Default API address',
-    url: 'https://gateway.example.com',
-  },
-])(
-  'shows and copies the fallback $label when no configured addresses are available',
-  async ({ status, label, url }) => {
-    const user = userEvent.setup()
-    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
-    renderAddresses(status)
+it('offers no address list when no addresses are configured', () => {
+  renderAddresses({ api_info: [], server_address: 'https://api.example.com' })
 
-    await user.tab()
-    const trigger = screen.getByRole('button', { name: 'API Addresses' })
-    expect(trigger).toHaveFocus()
-    await user.keyboard('{Enter}')
-    const dialog = await screen.findByRole('dialog', { name: 'API Addresses' })
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(1)
-    expect(within(dialog).getByText(label)).toBeVisible()
-    expect(within(dialog).getByText(url)).toBeVisible()
-    const copy = within(dialog).getByRole('button', {
-      name: `Copy API URL: ${url}`,
-    })
-    await waitFor(() => expect(copy).toHaveFocus())
-    await user.keyboard('{Enter}')
-    expect(writeText).toHaveBeenCalledWith(url)
-    await user.keyboard('{Escape}')
-    await waitFor(() =>
-      expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    )
-    expect(trigger).toHaveFocus()
-  }
-)
+  expect(
+    screen.queryByRole('button', { name: 'API Addresses' })
+  ).not.toBeInTheDocument()
+})
+
+it.each([
+  ['https://api.example.com/', 'https://api.example.com/v1'],
+  ['https://api.example.com/v1/', 'https://api.example.com/v1'],
+  [undefined, `${window.location.origin}/v1`],
+])('builds the API address of %s with one /v1', (server, address) => {
+  expect(buildApiAddress(server)).toBe(address)
+})
 
 it('keeps long addresses readable within the scrollable panel and updates when configuration changes', async () => {
   const user = userEvent.setup()

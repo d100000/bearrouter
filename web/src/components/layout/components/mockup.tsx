@@ -26,7 +26,7 @@ const mockupVariants = cva(
   {
     variants: {
       type: {
-        mobile: 'rounded-4xl max-w-[350px]',
+        mobile: 'rounded-4xl max-w-87.5',
         responsive: 'rounded-md',
       },
     },

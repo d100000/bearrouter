@@ -206,6 +206,7 @@ func TestResponsesSafeRetryBillingDatabaseMatrix(t *testing.T) {
 			}
 			db := modelManagementDB(t, dialect.name, os.Getenv(dialect.env))
 			require.NoError(t, db.AutoMigrate(&model.Token{}, &model.Log{}, &model.OverviewAttemptEvent{}))
+			require.NoError(t, db.AutoMigrate(model.MembershipTables()...))
 			logDB, _ := newAuditTestDatabase(t, dialect.name, os.Getenv(dialect.env))
 			require.NoError(t, logDB.AutoMigrate(&model.Log{}))
 			logSQL, err := logDB.DB()

@@ -26,6 +26,7 @@ import {
   DataTableView,
   useDataTable,
 } from '@/components/data-table'
+import type { OwnSubscription, PlanSummary } from '@/features/plans'
 
 import { DEFAULT_PRICING_PAGE_SIZE, DEFAULT_TOKEN_UNIT } from '../constants'
 import type { PricingModel, TokenUnit } from '../types'
@@ -39,6 +40,9 @@ export interface PricingTableProps {
   tokenUnit?: TokenUnit
   showRechargePrice?: boolean
   selectedGroup?: string
+  plans?: PlanSummary[]
+  ownSubscription?: OwnSubscription | null
+  showGroups?: boolean
   onModelClick?: (modelName: string) => void
 }
 
@@ -66,6 +70,9 @@ export function PricingTable(props: PricingTableProps) {
     usdExchangeRate,
     showRechargePrice,
     selectedGroup,
+    plans: props.plans,
+    ownSubscription: props.ownSubscription,
+    showGroups: props.showGroups,
   })
 
   const { table } = useDataTable({

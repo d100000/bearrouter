@@ -104,7 +104,9 @@ func classifyFailure(local bool, code, errorType string, status int) Outcome {
 		switch types.ErrorCode(code) {
 		case "channel_outside_schedule", "channel_limit_unavailable", types.ErrorCodeInvalidRequest, types.ErrorCodeSensitiveWordsDetected, types.ErrorCodeReadRequestBodyFailed,
 			types.ErrorCodeConvertRequestFailed, types.ErrorCodeAccessDenied, types.ErrorCodeBadRequestBody,
-			types.ErrorCodeInsufficientUserQuota, types.ErrorCodePreConsumeTokenQuotaFailed, types.ErrorCodePromptBlocked:
+			types.ErrorCodeInsufficientUserQuota, types.ErrorCodePreConsumeTokenQuotaFailed, types.ErrorCodePromptBlocked,
+			types.ErrorCodeInsufficientBalance, types.ErrorCodeBalanceDailyLimit, types.ErrorCodeModelNotInPlan, types.ErrorCodeBalanceOnlyModel,
+			types.ErrorCodeQuotaWindowExhausted, types.ErrorCodeRateLimited, types.ErrorCodeKeyModelRestricted:
 			return OutcomeIgnored
 		}
 		return OutcomeFailure

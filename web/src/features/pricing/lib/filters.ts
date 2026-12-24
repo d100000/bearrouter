@@ -17,6 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
+  getSubscriptionBadgeKind,
+  type OwnSubscription,
+} from '@/features/plans/lib/eligibility'
+
+import {
   SORT_OPTIONS,
   MODEL_ORDER_SORTS,
   FILTER_ALL,
@@ -25,6 +30,7 @@ import {
   ENDPOINT_TYPES,
   type QuotaTypeOption,
   type SortOption,
+  type SubscriptionFilter,
 } from '../constants'
 import type { ModelOrder, PricingModel } from '../types'
 import { compileBillingExpression } from './billing-expression/parser'
@@ -140,6 +146,23 @@ export function filterByEndpointType(
   return models.filter((m) =>
     m.supported_endpoint_types?.includes(endpointType)
   )
+}
+
+/** Keep the models a plan pays for, or the ones that need the balance. */
+export function filterBySubscription(
+  models: PricingModel[],
+  filter: SubscriptionFilter,
+  ownSubscription?: OwnSubscription | null
+): PricingModel[] {
+  if (filter === FILTER_ALL) return models
+  return models.filter((model) => {
+    const kind = getSubscriptionBadgeKind(
+      model.model_name,
+      model.subscription,
+      ownSubscription
+    )
+    return filter === 'eligible' ? kind !== 'balance' : kind === filter
+  })
 }
 
 type SortPriceKind = 'input' | 'output' | 'request'
@@ -270,6 +293,8 @@ export function filterAndSortModels(
     quotaType: string
     endpointType: string
     tag: string
+    subscription?: SubscriptionFilter
+    ownSubscription?: OwnSubscription | null
     sortBy: string
     modelOrder?: ModelOrder
   }
@@ -280,6 +305,11 @@ export function filterAndSortModels(
   result = filterByQuotaType(result, filters.quotaType)
   result = filterByEndpointType(result, filters.endpointType)
   result = filterByTag(result, filters.tag)
+  result = filterBySubscription(
+    result,
+    filters.subscription ?? FILTER_ALL,
+    filters.ownSubscription
+  )
   result = sortModels(result, filters.sortBy, filters.modelOrder)
 
   return result

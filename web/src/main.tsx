@@ -29,17 +29,13 @@ import { createAppQueryClient } from '@/lib/query-client'
 import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
 
 import { DirectionProvider } from './context/direction-provider'
-import { FontProvider } from './context/font-provider'
-import { ThemeProvider } from './context/theme-provider'
-import './i18n/config'
+import { applySiteLanguages, languageReady } from './i18n/config'
 // Generated Routes
 import { routeTree } from './routeTree.gen'
 
 // Styles
 import './styles/index.css'
 
-// Ensure VChart theme is initialized before any chart mounts (prevents white default theme flash)
-// VChart theme is driven by our ThemeProvider (html.light/html.dark) via per-chart `theme` prop.
 initializeFrontendCache()
 installBuildMetadata()
 
@@ -82,6 +78,7 @@ if (!rootElement) {
     const cached = readCachedStatus()
     if (cached?.system_name) apply(cached.system_name as string)
     if (cached?.logo) applyFaviconToDom(cached.logo as string)
+    if (cached) void applySiteLanguages(cached)
 
     // Background refresh through the shared cache. This primes ['status']
     // before React mounts, so the root guard and every status consumer reuse
@@ -92,6 +89,7 @@ if (!rootElement) {
       .then((s) => {
         if (s?.system_name) apply(s.system_name as string)
         if (s?.logo) applyFaviconToDom(s.logo as string)
+        if (s) void applySiteLanguages(s)
       })
       .catch(() => {
         /* empty */
@@ -102,17 +100,16 @@ if (!rootElement) {
 })()
 if (!rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement)
-  root.render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <FontProvider>
-            <DirectionProvider>
-              <RouterProvider router={router} />
-            </DirectionProvider>
-          </FontProvider>
-        </ThemeProvider>
-      </QueryClientProvider>
-    </StrictMode>
+  // Texts first: without them the page would show English for a moment.
+  void languageReady.finally(() =>
+    root.render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <DirectionProvider>
+            <RouterProvider router={router} />
+          </DirectionProvider>
+        </QueryClientProvider>
+      </StrictMode>
+    )
   )
 }

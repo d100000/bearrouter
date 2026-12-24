@@ -322,6 +322,11 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 	if apiErr = checkResponsesWSModelAccess(c, modelName); apiErr != nil {
 		return apiErr
 	}
+	release, apiErr := service.AcquireSubscriptionSlot(c, c.GetInt("id"))
+	if apiErr != nil {
+		return apiErr
+	}
+	defer release()
 	service.GetChannelConstraints(c).AddFilter(appdto.ChannelFilter{Kind: appdto.FilterRequestPath, RequestPath: c.Request.URL.Path})
 
 	canBind := true
@@ -1187,14 +1192,14 @@ func checkResponsesWSModelAccess(c *gin.Context, modelName string) *types.NewAPI
 	}
 	raw, ok := common.GetContextKey(c, appconstant.ContextKeyTokenModelLimit)
 	if !ok {
-		return types.NewErrorWithStatusCode(errors.New("token has no model access"), types.ErrorCodeAccessDenied, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		return types.NewErrorWithStatusCode(errors.New(service.KeyModelRestrictedMessage(modelName)), types.ErrorCodeKeyModelRestricted, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 	}
 	tokenModelLimit, ok := raw.(map[string]bool)
 	if !ok {
 		tokenModelLimit = map[string]bool{}
 	}
 	if !middleware.TokenModelLimitAllows(tokenModelLimit, modelName) {
-		return types.NewErrorWithStatusCode(fmt.Errorf("token is not allowed to use model %s", modelName), types.ErrorCodeAccessDenied, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		return types.NewErrorWithStatusCode(errors.New(service.KeyModelRestrictedMessage(modelName)), types.ErrorCodeKeyModelRestricted, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 	}
 	return nil
 }

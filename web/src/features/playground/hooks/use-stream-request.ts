@@ -29,7 +29,7 @@ import {
   parseStreamErrorDetails,
   parseStreamMessageUpdates,
 } from '../lib'
-import type { ChatCompletionRequest } from '../types'
+import type { ApiErrorMetadata, ChatCompletionRequest } from '../types'
 
 interface StreamEventSource {
   readyState?: number
@@ -41,10 +41,16 @@ interface StreamEventSource {
   stream: () => void
 }
 
+type StreamErrorHandler = (
+  error: string,
+  errorCode?: string,
+  errorMetadata?: ApiErrorMetadata
+) => void
+
 interface StreamRequestCallbacks {
   onUpdate: (type: 'reasoning' | 'content', chunk: string) => void
   onComplete: () => void
-  onError: (error: string, errorCode?: string) => void
+  onError: StreamErrorHandler
 }
 
 interface StreamRequestControllerRuntime {
@@ -103,10 +109,14 @@ export function createStreamRequestController(
     const isCurrent = () =>
       generation === requestGeneration && source === nextSource
 
-    const handleError = (errorMessage: string, errorCode?: string) => {
+    const handleError: StreamErrorHandler = (
+      errorMessage,
+      errorCode,
+      errorMetadata
+    ) => {
       if (!isCurrent() || completed) return
       completed = true
-      callbacks.onError(errorMessage, errorCode)
+      callbacks.onError(errorMessage, errorCode, errorMetadata)
       closeActiveSource(nextSource)
     }
 
@@ -138,8 +148,12 @@ export function createStreamRequestController(
       if (!isStreamClosedReadyState(nextSource.readyState)) {
         // eslint-disable-next-line no-console
         console.error('SSE Error:', event)
-        const { errorCode, errorMessage } = parseStreamErrorDetails(event.data)
-        handleError(errorMessage, errorCode)
+        const details = parseStreamErrorDetails(event.data)
+        handleError(
+          details.errorMessage,
+          details.errorCode,
+          details.errorMetadata
+        )
       }
     })
 
@@ -206,7 +220,7 @@ export function useStreamRequest() {
       payload: ChatCompletionRequest,
       onUpdate: (type: 'reasoning' | 'content', chunk: string) => void,
       onComplete: () => void,
-      onError: (error: string, errorCode?: string) => void
+      onError: StreamErrorHandler
     ) =>
       controllerRef.current?.send(payload, {
         onUpdate,

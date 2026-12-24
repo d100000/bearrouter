@@ -39,6 +39,8 @@ import {
 } from '@tanstack/react-table'
 import * as React from 'react'
 
+import { scaleToRootFont } from '@/lib/type-scale'
+
 type DataTableFeatureOptions<TData> = Pick<
   TableOptions<TData>,
   | 'enableRowSelection'
@@ -313,9 +315,24 @@ export function useDataTable<TData>(options: UseDataTableOptions<TData>) {
     }),
     [columnVisibilityStorageKey, initialColumnVisibility]
   )
-  const columnSizingBounds = React.useMemo(
-    () => buildColumnSizingBounds(columns),
+  // Column sizes are written for a 16px root and grow with the type.
+  const scaledColumns = React.useMemo(
+    () =>
+      columns.map((column) => ({
+        ...column,
+        size: scaleToRootFont(column.size ?? 150),
+        ...(column.minSize !== undefined && {
+          minSize: scaleToRootFont(column.minSize),
+        }),
+        ...(column.maxSize !== undefined && {
+          maxSize: scaleToRootFont(column.maxSize),
+        }),
+      })),
     [columns]
+  )
+  const columnSizingBounds = React.useMemo(
+    () => buildColumnSizingBounds(scaledColumns),
+    [scaledColumns]
   )
   const resolvedInitialColumnSizing = React.useMemo(
     () => ({
@@ -379,7 +396,7 @@ export function useDataTable<TData>(options: UseDataTableOptions<TData>) {
 
   const table = useReactTable({
     data,
-    columns,
+    columns: scaledColumns,
     rowCount: totalCount,
     pageCount: resolvedPageCount,
     state: {

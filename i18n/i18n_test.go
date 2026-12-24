@@ -41,15 +41,18 @@ func TestLanguageFromUserSetting(t *testing.T) {
 		{"ja", LangEn},
 	} {
 		c, _ := gin.CreateTestContext(httptest.NewRecorder())
-		c.Request = httptest.NewRequest("GET", "/v1/chat/completions", nil)
+		c.Request = httptest.NewRequest("GET", "/api/user/self", nil)
 		c.Set(string(constant.ContextKeyUserSetting), dto.UserSetting{Language: tc.saved})
 		assert.Equal(t, tc.want, StatedLang(c), tc.saved)
+		// The AI API answers in English whatever the user saved.
+		c.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
+		assert.Equal(t, LangEn, StatedLang(c), tc.saved)
 	}
 }
 
 // TokenAuth puts the user's settings into the request. A user who saved no
 // language must not be loaded again, which would cost a cache or database read
-// on every relay request; a request without loaded settings still loads them.
+// on every request; a request without loaded settings still loads them.
 func TestStatedLangLoadsTheUserOnlyWithoutLoadedSettings(t *testing.T) {
 	previous := userLangLoaderFunc
 	t.Cleanup(func() { userLangLoaderFunc = previous })
@@ -59,11 +62,11 @@ func TestStatedLangLoadsTheUserOnlyWithoutLoadedSettings(t *testing.T) {
 		return "zhTW"
 	})
 
-	relay, _ := gin.CreateTestContext(httptest.NewRecorder())
-	relay.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
-	relay.Set("id", 7)
-	relay.Set(string(constant.ContextKeyUserSetting), dto.UserSetting{})
-	assert.Equal(t, "", StatedLang(relay))
+	loaded, _ := gin.CreateTestContext(httptest.NewRecorder())
+	loaded.Request = httptest.NewRequest("GET", "/api/usage/token", nil)
+	loaded.Set("id", 7)
+	loaded.Set(string(constant.ContextKeyUserSetting), dto.UserSetting{})
+	assert.Equal(t, "", StatedLang(loaded))
 	assert.Zero(t, loads)
 
 	dashboard, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -84,24 +87,26 @@ func TestBackendMessageLanguage(t *testing.T) {
 	const chinese = "用户额度不足, 剩余额度: $0.10"
 	for _, tc := range []struct {
 		name            string
+		path            string
 		defaultLanguage string
 		saved           string
 		acceptLanguage  string
 		want            string
 	}{
-		{"nothing stated", "", "", "", english},
-		{"no preference header", "", "", "*", english},
-		{"nothing stated with a Chinese default", "zh-CN", "", "", chinese},
-		{"nothing stated with an English default", "en", "", "", english},
-		{"header wins over the default", "zh-CN", "", "en-US,en;q=0.9", english},
-		{"header in a language without a locale", "zh-CN", "", "fr-FR", english},
-		{"saved language wins over the header", "", "zhTW", "en-US", "使用者額度不足，剩餘額度：$0.10"},
-		{"saved language", "zh-CN", "en", "", english},
+		{"nothing stated", "/api/user/self", "", "", "", english},
+		{"no preference header", "/api/user/self", "", "", "*", english},
+		{"nothing stated with a Chinese default", "/api/user/self", "zh-CN", "", "", chinese},
+		{"nothing stated with an English default", "/api/user/self", "en", "", "", english},
+		{"header wins over the default", "/api/user/self", "zh-CN", "", "en-US,en;q=0.9", english},
+		{"header in a language without a locale", "/api/user/self", "zh-CN", "", "fr-FR", english},
+		{"saved language wins over the header", "/api/user/self", "", "zhTW", "en-US", "使用者額度不足，剩餘額度：$0.10"},
+		{"saved language", "/api/user/self", "zh-CN", "en", "", english},
+		{"AI clients always get English", "/v1/chat/completions", "zh-CN", "zhTW", "zh-CN", english},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			common.DefaultLanguage = tc.defaultLanguage
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
-			c.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
+			c.Request = httptest.NewRequest("POST", tc.path, nil)
 			if tc.acceptLanguage != "" {
 				c.Request.Header.Set("Accept-Language", tc.acceptLanguage)
 			}
@@ -133,7 +138,6 @@ func TestLocalesRenderEveryKey(t *testing.T) {
 		return true
 	})
 	slices.Sort(declared)
-
 	keysByLang := make(map[string][]string)
 	for _, lang := range SupportedLanguages() {
 		data, err := localeFS.ReadFile("locales/" + lang + ".yaml")
@@ -145,6 +149,24 @@ func TestLocalesRenderEveryKey(t *testing.T) {
 		}
 		slices.Sort(keysByLang[lang])
 	}
+	// Some keys are prefixes: the callers append what the text is about.
+	english := keysByLang[LangEn]
+	for index := 0; index < len(declared); index++ {
+		prefix := declared[index] + "_"
+		if slices.Contains(english, declared[index]) {
+			continue
+		}
+		var derived []string
+		for _, key := range english {
+			if strings.HasPrefix(key, prefix) && !slices.Contains(declared, key) {
+				derived = append(derived, key)
+			}
+		}
+		require.NotEmpty(t, derived, declared[index])
+		declared = slices.Replace(declared, index, index+1, derived...)
+		index += len(derived) - 1
+	}
+	slices.Sort(declared)
 	for _, lang := range SupportedLanguages() {
 		assert.Equal(t, declared, keysByLang[lang], lang)
 		for _, key := range keysByLang[lang] {

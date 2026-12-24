@@ -343,7 +343,7 @@ export function PriceChangesDialog(props: {
       </ul>
       <StaticDataTable
         className='hidden max-h-[60dvh] overflow-y-auto sm:block'
-        tableClassName='min-w-[640px]'
+        tableClassName='min-w-160'
         data={props.rows}
         getRowKey={(row) => row.name}
         columns={[

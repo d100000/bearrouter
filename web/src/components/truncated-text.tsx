@@ -29,7 +29,7 @@ interface TruncatedTextProps {
 export function TruncatedText({
   text,
   className,
-  maxWidth = 'max-w-[200px]',
+  maxWidth = 'max-w-50',
   side = 'top',
 }: TruncatedTextProps) {
   return (

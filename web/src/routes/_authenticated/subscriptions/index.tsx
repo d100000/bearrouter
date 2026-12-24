@@ -17,10 +17,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
+import { z } from 'zod'
 
 import { Subscriptions } from '@/features/subscriptions'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
+
+const searchSchema = z.object({
+  tab: z.enum(['plans', 'models']).optional().catch(undefined),
+  /** Opens the editor of this plan. */
+  plan: z.number().int().positive().optional().catch(undefined),
+})
 
 export const Route = createFileRoute('/_authenticated/subscriptions/')({
   beforeLoad: () => {
@@ -29,5 +36,6 @@ export const Route = createFileRoute('/_authenticated/subscriptions/')({
       throw redirect({ to: '/403' })
     }
   },
+  validateSearch: searchSchema,
   component: Subscriptions,
 })

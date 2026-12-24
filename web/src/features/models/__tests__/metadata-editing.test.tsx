@@ -211,7 +211,7 @@ describe('model pricing entry', () => {
       await user.click(screen.getByRole('tab', { name: tab }))
       expect(
         screen.getByRole('dialog', { name: model.model_name })
-      ).toHaveClass('sm:max-w-[1280px]')
+      ).toHaveClass('sm:max-w-320')
     }
     await user.click(screen.getByRole('button', { name: 'Close' }))
     await user.click(screen.getByRole('button', { name: 'Edit' }))

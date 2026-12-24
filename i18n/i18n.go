@@ -135,6 +135,11 @@ func StatedLang(c *gin.Context) string {
 	if c == nil {
 		return ""
 	}
+	// Errors of the AI API are English whatever the user's language is; only
+	// the web console and its emails follow the user.
+	if c.Request != nil && c.Request.URL != nil && !strings.HasPrefix(c.Request.URL.Path, "/api/") {
+		return LangEn
+	}
 
 	// 1. Try to get language from user settings (if already loaded by TokenAuth or other middleware)
 	userSetting, settingLoaded := common.GetContextKeyType[dto.UserSetting](c, constant.ContextKeyUserSetting)

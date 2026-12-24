@@ -47,7 +47,7 @@ type DialogProps = React.ComponentProps<typeof DialogRoot> & {
 }
 
 const dialogContentMotionClassName =
-  'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 duration-100'
+  'data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 duration-150'
 
 export function Dialog({
   title,
@@ -71,7 +71,7 @@ export function Dialog({
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent
         className={cn(
-          'flex w-full flex-col gap-4 overflow-x-hidden overflow-y-auto p-4 sm:max-w-2xl sm:p-6',
+          'flex w-full flex-col gap-6 overflow-x-hidden overflow-y-auto sm:max-w-140',
           contentClassName,
           dialogContentMotionClassName
         )}
@@ -115,7 +115,7 @@ export function Dialog({
         {footer ? (
           <DialogFooter
             className={cn(
-              'flex-shrink-0 gap-2 sm:-mx-6 sm:-mb-6 sm:justify-end sm:p-6',
+              'flex-shrink-0 gap-3 sm:justify-end',
               footerClassName
             )}
           >

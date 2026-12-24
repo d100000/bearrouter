@@ -109,7 +109,7 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
                 value={resolvedFullKey || maskedKey}
                 autoFocus
                 onFocus={(e) => e.target.select()}
-                className='bg-muted/50 w-full min-w-[280px] rounded-md border px-3 py-2 font-mono text-xs outline-none'
+                className='bg-muted/50 w-full min-w-70 rounded-md border px-3 py-2 font-mono text-xs outline-none'
               />
             )}
           </div>
@@ -202,7 +202,7 @@ function ApiKeyRestrictionCell(props: {
   }
 
   const details = (
-    <div className='max-h-[200px] space-y-1 overflow-y-auto text-xs'>
+    <div className='max-h-50 space-y-1 overflow-y-auto text-xs'>
       {props.items.map((item) => (
         <div key={item} className='font-mono break-all'>
           {item}

@@ -16,7 +16,7 @@ Self-hosted AI gateway and LLM router built on new-api · adaptive multi-channel
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**Latest update 2026-12-20** New: site-wide notifications, an arithmetic question and human-input checks at sign-up, a per-IP sign-in cooldown with an admin page, and commission on invitee spending with inviter levels and a management page. A token with several Auto groups asks them in order, ahead of session stickiness. Supplier credential operations no longer require HTTPS. With supplier channels, the scheduling center shows weights and routing probability for both levels: supplier first, then channel. The wallet shows a clear card for buying redemption codes. Merged the latest upstream new-api changes. Server traffic counts only the interfaces that hold the default route, so virtual interfaces are no longer counted twice. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**Latest update 2026-12-24** New: subscription plans with 5-hour, weekly and monthly quota windows (renewal, upgrade by paying the difference, change of period), VIP discounts, per-user model ratios, commission on subscription orders, subscription codes, subscriber management with cost analytics, and a daily inspection. Users no longer see groups and get an API key at sign-up. One dark style across the site, interactive particles on the home page, and content in several languages. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
 
 [Features](#sr-purpose) · [Quick start](#sr-start) · [Routing](#sr-routing) · [Suppliers](#sr-suppliers) · [Channel limits](#sr-channel-limits) · [Configuration](#sr-config) · [Changelog](#sr-changelog) · [FAQ](#sr-faq) · [Development](#sr-development) · [Contributing](#sr-contributing) · [Upstream and license](#sr-upstream)
 
@@ -84,11 +84,7 @@ if [ ! -e "$SMARTROUTER_ENV_FILE" ]; then
   )
 fi
 
-# Write the Git version into the frontend build information
-docker build \
-  --build-arg VITE_PROJECT_VERSION="$(git rev-parse --short=9 HEAD)" \
-  --build-arg VITE_PROJECT_VERSION_DATE="$(git show -s --format=%cI HEAD)" \
-  -t smartrouter-v2:local .
+docker build -t smartrouter-v2:local .
 
 mkdir -p "$SMARTROUTER_DATA_DIR"
 docker run --name smartrouter-v2 -d --restart unless-stopped \
@@ -263,6 +259,23 @@ Supplier permissions, limits and recovery rules are defined in the [channel supp
 ## Changelog
 
 Newest first, limited to changes you notice when using the gateway. The full record is the [commit history](https://github.com/d100000/SmartRouter-v2/commits/main/).
+
+### 2026-12-24
+
+- **Subscriptions**: plans are sold by the month, quarter or year. Their quota is an amount of money limited per 5 hours, per week and per month, with optional limits on concurrency and requests per minute. A user has one subscription at a time. A renewal is added after the current end; an upgrade pays the difference for the periods that have not ended and keeps the end date; a monthly plan can move to a longer period, and what was paid is deducted. There are no downgrades or refunds. A purchase is paid from the balance or online; when a payment arrives for something that is no longer possible or now costs less, the surplus goes to the balance. Later changes to a plan do not affect subscriptions already bought.
+- **Quota and balance**: models in the plan use the subscription quota, without the group ratio, until a window is used up; every other request uses the balance. Under Subscription → Balance usage a user can turn the balance off or set a daily limit, and a refused request says why and what to do. An admin can keep a model balance-only; the model page shows whether a model can use subscription quota and which plans include it. The Midjourney proxy endpoints always use the balance.
+- **VIP and ratios**: a new VIP membership gives discounts per model on balance usage, independent of subscriptions. An admin can also set model ratios for a single user, which come before the VIP discount.
+- **Commission**: subscription orders (new, renewal, upgrade, change of period) pay the inviter the ratio set on the plan. VIP orders pay none.
+- **Subscription codes**: a redemption code can be exchanged for a subscription period.
+- **Subscriber management**: a new admin page lists each subscriber's end date, window usage, cost and margin. Opening one shows the daily curve, usage by model and orders, and lets an admin grant, extend, reset or stop the subscription. A cost board and subscription analytics are included.
+- **Scheduled inspection**: once a day at a set time the site checks channels, errors, subscriptions and accounts and writes a report, optionally summarized by a model of your choice. Reports keep conclusions only. Failed requests are only counted with `ERROR_LOG_ENABLED=true`.
+- **Console**: users no longer see groups, and a new key only needs a name. A default key is created at sign-up. The home page, console and admin pages share one dark style.
+- **Home page**: one idea per screen, with the picture and the text changing sides. Particles form a brain that flies over and becomes a light bulb as the page scrolls, and gathers again at the end; the shape turns with the pointer, and particles spread and grow where it passes. Plans and popular models stand on plain black without particles. With reduced motion the picture stands still.
+- **Text**: brighter, bolder and larger across the site. Body text is pure white, secondary text is white too, small text went from 9–12px to 11–14px, and table lines and outlines are easier to see. From a window width of 1920px and 2400px the whole interface grows to 112.5% and 125%, which helps on high-resolution screens and remote desktops. Chart text on the dashboard is white and grows with it.
+- **Loading**: the first visit to the home page downloads about 0.9 MB of scripts instead of about 3 MB (compressed, with one language). Charts, system settings and the other languages are downloaded when they are needed, and the home page stops drawing while no particle shape is in view.
+- **Languages**: an admin chooses the available languages and the default one (Simplified Chinese), and can enter plan texts per language. Errors returned by the AI API are always in English.
+- **Rankings**: sample popularity can be generated daily for models without traffic. It only affects the ranking pages.
+- **Interface**: the version number and latest GitHub commit are gone from the bottom right of the console and from the home page footer.
 
 ### 2026-12-20
 

@@ -110,6 +110,16 @@ func GetEnabledModels() []string {
 	return models
 }
 
+// IsKnownModel reports whether any channel offers the model, even one that is
+// disabled at the moment.
+func IsKnownModel(modelName string) bool {
+	var count int64
+	if err := DB.Table("abilities").Where("model = ?", modelName).Limit(1).Count(&count).Error; err != nil {
+		return true
+	}
+	return count > 0
+}
+
 func GetAllEnableAbilities() []Ability {
 	abilities, _ := LoadEnabledAbilities()
 	return abilities

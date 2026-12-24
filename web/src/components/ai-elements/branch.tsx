@@ -180,7 +180,7 @@ export const BranchPrevious = ({
       className={cn(
         'text-muted-foreground size-7 shrink-0 transition-colors',
         'hover:bg-accent hover:text-foreground',
-        'disabled:pointer-events-none disabled:opacity-50',
+        'disabled:pointer-events-none disabled:opacity-60',
         className
       )}
       disabled={totalBranches <= 1}
@@ -211,7 +211,7 @@ export const BranchNext = ({
       className={cn(
         'text-muted-foreground size-7 shrink-0 transition-colors',
         'hover:bg-accent hover:text-foreground',
-        'disabled:pointer-events-none disabled:opacity-50',
+        'disabled:pointer-events-none disabled:opacity-60',
         className
       )}
       disabled={totalBranches <= 1}

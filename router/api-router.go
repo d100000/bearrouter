@@ -140,6 +140,7 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.DELETE("/passkey", middleware.DisableCache(), controller.PasskeyDelete)
 				selfRoute.GET("/aff", controller.GetAffCode)
 				selfRoute.GET("/aff/commission", controller.GetAffiliateCommission)
+				selfRoute.GET("/affiliate/commissions", controller.GetSubscriptionCommissions)
 				selfRoute.GET("/topup/info", controller.GetTopUpInfo)
 				selfRoute.GET("/topup/self", controller.GetUserTopUps)
 				selfRoute.POST("/topup", middleware.CriticalRateLimit(), controller.TopUp)
@@ -196,17 +197,17 @@ func SetApiRouter(router *gin.Engine) {
 		}
 
 		// Subscription billing (plans, purchase, admin management)
+		apiRouter.GET("/subscription/plans", controller.GetSubscriptionPlans)
+		apiRouter.GET("/vip", middleware.TryUserAuth(), controller.GetVip)
 		subscriptionRoute := apiRouter.Group("/subscription")
 		subscriptionRoute.Use(middleware.UserAuth())
 		{
-			subscriptionRoute.GET("/plans", controller.GetSubscriptionPlans)
-			subscriptionRoute.GET("/self", controller.GetSubscriptionSelf)
-			subscriptionRoute.PUT("/self/preference", controller.UpdateSubscriptionPreference)
-			subscriptionRoute.POST("/balance/pay", middleware.CriticalRateLimit(), controller.SubscriptionRequestBalancePay)
-			subscriptionRoute.POST("/epay/pay", middleware.CriticalRateLimit(), controller.SubscriptionRequestEpay)
-			subscriptionRoute.POST("/stripe/pay", middleware.CriticalRateLimit(), controller.SubscriptionRequestStripePay)
-			subscriptionRoute.POST("/creem/pay", middleware.CriticalRateLimit(), controller.SubscriptionRequestCreemPay)
-			subscriptionRoute.POST("/waffo-pancake/pay", middleware.CriticalRateLimit(), controller.SubscriptionRequestWaffoPancakePay)
+			subscriptionRoute.GET("/overview", controller.GetSubscriptionOverview)
+			subscriptionRoute.PUT("/balance-usage", controller.UpdateBalanceUsage)
+			subscriptionRoute.POST("/quote", controller.QuoteSubscriptionOrder)
+			subscriptionRoute.GET("/orders", controller.ListSubscriptionOrders)
+			subscriptionRoute.POST("/orders", middleware.CriticalRateLimit(), controller.CreateSubscriptionOrder)
+			subscriptionRoute.GET("/usage/days", controller.GetSubscriptionUsageDays)
 		}
 		subscriptionAdminRoute := apiRouter.Group("/subscription/admin")
 		subscriptionAdminRoute.Use(middleware.AdminAuth())
@@ -224,6 +225,46 @@ func SetApiRouter(router *gin.Engine) {
 			subscriptionAdminRoute.POST("/users/:id/subscriptions/reset", controller.AdminResetUserSubscriptionsByPlan)
 			subscriptionAdminRoute.POST("/user_subscriptions/:id/invalidate", controller.AdminInvalidateUserSubscription)
 			subscriptionAdminRoute.DELETE("/user_subscriptions/:id", controller.AdminDeleteUserSubscription)
+			subscriptionAdminRoute.GET("/users/:id/model-ratios", controller.AdminGetUserModelRatios)
+			subscriptionAdminRoute.PUT("/users/:id/model-ratios", controller.AdminUpdateUserModelRatios)
+
+			subscriptionAdminRoute.GET("/models", controller.AdminListSubscriptionModels)
+			subscriptionAdminRoute.PUT("/models", controller.AdminUpdateSubscriptionModel)
+			subscriptionAdminRoute.GET("/cost", controller.AdminGetSubscriptionCost)
+			subscriptionAdminRoute.GET("/analytics", controller.AdminGetSubscriptionAnalytics)
+			subscriptionAdminRoute.GET("/subscribers", controller.AdminListSubscribers)
+			subscriptionAdminRoute.GET("/subscribers/:user_id", controller.AdminGetSubscriber)
+			subscriptionAdminRoute.GET("/subscribers/:user_id/days", controller.AdminGetSubscriberDays)
+			subscriptionAdminRoute.POST("/subscribers/:user_id/grant", controller.AdminGrantSubscriber)
+			subscriptionAdminRoute.POST("/subscribers/:user_id/extend", controller.AdminExtendSubscriber)
+			subscriptionAdminRoute.POST("/subscribers/:user_id/reset", controller.AdminResetSubscriberWindows)
+			subscriptionAdminRoute.POST("/subscribers/:user_id/stop", controller.AdminStopSubscriber)
+		}
+
+		vipAdminRoute := apiRouter.Group("/vip/admin", middleware.AdminAuth())
+		{
+			vipAdminRoute.GET("/config", controller.AdminGetVipConfig)
+			vipAdminRoute.PUT("/config", controller.AdminUpdateVipConfig)
+			vipAdminRoute.GET("/users", controller.AdminListVipUsers)
+			vipAdminRoute.POST("/users/:user_id/grant", controller.AdminGrantVip)
+			vipAdminRoute.POST("/users/:user_id/stop", controller.AdminStopVip)
+		}
+
+		rankingAdminRoute := apiRouter.Group("/rankings/admin", middleware.AdminAuth())
+		{
+			rankingAdminRoute.GET("/config", controller.GetRankingConfig)
+			rankingAdminRoute.PUT("/config", controller.UpdateRankingConfig)
+			rankingAdminRoute.POST("/generate", controller.GenerateRankingHeat)
+		}
+
+		inspectionRoute := apiRouter.Group("/inspection", middleware.AdminAuth())
+		{
+			inspectionRoute.GET("/config", controller.GetInspectionConfig)
+			inspectionRoute.PUT("/config", controller.UpdateInspectionConfig)
+			inspectionRoute.GET("/reports", controller.ListInspectionReports)
+			inspectionRoute.GET("/reports/:id", controller.GetInspectionReport)
+			inspectionRoute.DELETE("/reports/:id", controller.DeleteInspectionReport)
+			inspectionRoute.POST("/run", controller.RunInspection)
 		}
 
 		// Subscription payment callbacks (no auth)
@@ -392,6 +433,7 @@ func SetApiRouter(router *gin.Engine) {
 			affiliateRoute.GET("/totals", controller.GetAffiliateTotals)
 			affiliateRoute.GET("/inviters", controller.ListAffiliateInviters)
 			affiliateRoute.GET("/inviters/:id/invitees", controller.ListAffiliateInvitees)
+			affiliateRoute.GET("/subscription-commissions", controller.ListSubscriptionCommissions)
 		}
 		systemTaskRoute := apiRouter.Group("/system-task")
 		systemTaskRoute.Use(middleware.RootAuth())

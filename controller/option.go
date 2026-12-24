@@ -232,6 +232,10 @@ func UpdateOption(c *gin.Context) {
 		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage(err.Error()))
 		return
 	}
+	if err := operation_setting.ValidateLanguageOption(option.Key, option.Value.(string)); err != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, err)
+		return
+	}
 	if err := operation_setting.ValidateAffiliateOption(option.Key, option.Value.(string)); err != nil {
 		common.ApiErrorStatus(c, http.StatusBadRequest, err)
 		return

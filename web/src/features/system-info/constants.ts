@@ -34,4 +34,6 @@ export const SYSTEM_TASK_TYPE_LABEL: Record<string, string> = {
   sync_models: 'Model sync',
   sync_subscription_plans: 'Subscription plan sync',
   affiliate_commission: 'Invitation commission settlement',
+  inspection: 'Site inspection',
+  subscription_maintenance: 'Subscription maintenance',
 }

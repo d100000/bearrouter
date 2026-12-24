@@ -96,7 +96,7 @@ export const QueueItemContent = ({
     className={cn(
       'line-clamp-1 grow break-words',
       completed
-        ? 'text-muted-foreground/50 line-through'
+        ? 'text-muted-foreground line-through'
         : 'text-muted-foreground',
       className
     )}
@@ -117,7 +117,7 @@ export const QueueItemDescription = ({
     className={cn(
       'ml-6 text-xs',
       completed
-        ? 'text-muted-foreground/40 line-through'
+        ? 'text-muted-foreground line-through'
         : 'text-muted-foreground',
       className
     )}
@@ -194,7 +194,7 @@ export const QueueItemFile = ({
     {...props}
   >
     <PaperclipIcon size={12} />
-    <span className='max-w-[100px] truncate'>{children}</span>
+    <span className='max-w-25 truncate'>{children}</span>
   </span>
 )
 

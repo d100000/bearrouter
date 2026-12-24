@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ERROR_MESSAGES, MESSAGE_ROLES, MESSAGE_STATUS } from '../../constants'
-import type { Message } from '../../types'
+import type { ApiErrorMetadata, Message } from '../../types'
 import { completeAssistantTiming } from './message-timing-utils'
 import { updateCurrentVersionContent } from './message-utils'
 
@@ -28,7 +28,8 @@ export function updateAssistantMessageWithError(
   messages: Message[],
   errorMessage: string,
   errorCode?: string,
-  title: string = ERROR_MESSAGES.API_REQUEST_ERROR
+  title: string = ERROR_MESSAGES.API_REQUEST_ERROR,
+  errorMetadata?: ApiErrorMetadata
 ): Message[] {
   return updateLastAssistantMessage(messages, (message) => {
     const updatedMessage = updateCurrentVersionContent(
@@ -41,6 +42,7 @@ export function updateAssistantMessageWithError(
       status: MESSAGE_STATUS.ERROR,
       isReasoningStreaming: false,
       errorCode: errorCode || null,
+      errorMetadata: errorMetadata ?? null,
     })
   })
 }

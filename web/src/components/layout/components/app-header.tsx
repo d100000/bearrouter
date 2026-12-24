@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ConfigDrawer } from '@/components/config-drawer'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -28,6 +27,7 @@ import { useTopNavLinks } from '@/hooks/use-top-nav-links'
 import { defaultTopNavLinks } from '../config/top-nav.config'
 import type { TopNavLink } from '../types'
 import { Header } from './header'
+import { NavBreadcrumb } from './nav-breadcrumb'
 import { SystemBrand } from './system-brand'
 import { TopNav } from './top-nav'
 
@@ -61,7 +61,7 @@ type AppHeaderProps = {
   navLinks?: TopNavLink[]
   /**
    * Whether to show top navigation bar
-   * @default true
+   * @default false
    */
   showTopNav?: boolean
   /**
@@ -83,11 +83,6 @@ type AppHeaderProps = {
    */
   showNotifications?: boolean
   /**
-   * Whether to show config drawer
-   * @default true
-   */
-  showConfigDrawer?: boolean
-  /**
    * Whether to show profile dropdown
    * @default true
    */
@@ -96,12 +91,11 @@ type AppHeaderProps = {
 
 export function AppHeader({
   navLinks = defaultTopNavLinks,
-  showTopNav = true,
+  showTopNav = false,
   leftContent,
   showSearch = true,
   rightContent,
   showNotifications = true,
-  showConfigDrawer = true,
   showProfileDropdown = true,
 }: AppHeaderProps) {
   // Prioritize dynamically generated links from backend
@@ -116,6 +110,7 @@ export function AppHeader({
       <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1'>
         <SystemBrand variant='inline' />
         <SystemUpdateAction presentation='version' />
+        <NavBreadcrumb />
       </div>
 
       {leftContent ? (
@@ -129,9 +124,7 @@ export function AppHeader({
               <TopNav links={links} />
             </div>
           )}
-          {showSearch && (
-            <Search className='w-8 flex-none [&>span]:hidden sm:[&>span]:inline' />
-          )}
+          {showSearch && <Search />}
           {showNotifications && (
             <NotificationPopover
               open={notifications.popoverOpen}
@@ -144,8 +137,7 @@ export function AppHeader({
               loading={notifications.loading}
             />
           )}
-          <LanguageSwitcher />
-          {showConfigDrawer && <ConfigDrawer />}
+          <LanguageSwitcher compact />
           {showProfileDropdown && <ProfileDropdown />}
         </div>
       )}

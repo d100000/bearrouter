@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { Construction } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
@@ -35,11 +34,8 @@ function EmptyAboutState() {
   return (
     <div className='flex min-h-[60vh] items-center justify-center p-8'>
       <div className='max-w-2xl space-y-6 text-center'>
-        <div className='flex justify-center'>
-          <Construction className='text-muted-foreground h-24 w-24' />
-        </div>
         <div className='space-y-2'>
-          <h2 className='text-2xl font-bold'>{t('No About Content Set')}</h2>
+          <h1 className='type-heading-sm'>{t('No About Content Set')}</h1>
           <p className='text-muted-foreground'>
             {t(
               'The administrator has not configured any about content yet. You can set it in the settings page, supporting HTML or URL.'
@@ -53,7 +49,7 @@ function EmptyAboutState() {
               href='https://github.com/QuantumNous/new-api'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-primary hover:underline'
+              className='text-warning underline-offset-4 hover:underline'
             >
               {t('https://github.com/QuantumNous/new-api')}
             </a>
@@ -63,7 +59,7 @@ function EmptyAboutState() {
               href='https://github.com/QuantumNous/new-api'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-primary hover:underline'
+              className='text-warning underline-offset-4 hover:underline'
             >
               {t('NewAPI')}
             </a>{' '}
@@ -72,7 +68,7 @@ function EmptyAboutState() {
               href='https://github.com/QuantumNous'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-primary hover:underline'
+              className='text-warning underline-offset-4 hover:underline'
             >
               {t('QuantumNous')}
             </a>{' '}
@@ -81,7 +77,7 @@ function EmptyAboutState() {
               href='https://github.com/songquanpeng/one-api'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-primary hover:underline'
+              className='text-warning underline-offset-4 hover:underline'
             >
               {t('One API')}
             </a>{' '}
@@ -90,7 +86,7 @@ function EmptyAboutState() {
               href='https://github.com/songquanpeng'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-primary hover:underline'
+              className='text-warning underline-offset-4 hover:underline'
             >
               {t('JustSong')}
             </a>
@@ -101,7 +97,7 @@ function EmptyAboutState() {
               href='https://github.com/QuantumNous/new-api/blob/main/LICENSE'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-primary hover:underline'
+              className='text-warning underline-offset-4 hover:underline'
             >
               {t('AGPL v3.0 License')}
             </a>
@@ -128,7 +124,7 @@ export function About() {
   if (isLoading) {
     return (
       <PublicLayout>
-        <div className='mx-auto flex max-w-4xl flex-col gap-4 py-12'>
+        <div className='mx-auto flex max-w-180 flex-col gap-4 py-15'>
           <Skeleton className='h-8 w-[45%]' />
           <Skeleton className='h-4 w-full' />
           <Skeleton className='h-4 w-[90%]' />
@@ -151,7 +147,7 @@ export function About() {
       <PublicLayout showMainContainer={false}>
         <iframe
           src={rawContent}
-          className='h-[calc(100vh-3.5rem)] w-full border-0'
+          className='mt-(--public-header-height) h-[calc(100svh-var(--public-header-height))] w-full border-0'
           title={t('About')}
           sandbox='allow-forms allow-popups allow-popups-to-escape-sandbox allow-scripts'
         />
@@ -166,7 +162,7 @@ export function About() {
           mode='html'
           htmlVariant='isolated'
           content={rawContent}
-          className='prose-neutral dark:prose-invert max-w-none'
+          className='max-w-none'
         />
       </PublicLayout>
     )
@@ -174,11 +170,11 @@ export function About() {
 
   return (
     <PublicLayout>
-      <div className='mx-auto max-w-6xl px-4 py-8'>
+      <div className='mx-auto max-w-180 py-15'>
         <RichContent
           mode='markdown'
           content={rawContent}
-          className='prose-neutral dark:prose-invert max-w-none'
+          className='max-w-none text-lg'
         />
       </div>
     </PublicLayout>

@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { LocalizedContent } from '@/features/plans'
+import type { SubscriptionOrderType } from '@/features/subscribers/types'
 import type { User } from '@/features/users/types'
 import { api } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -93,6 +95,38 @@ export async function listAffiliateInvitees(inviterId: number, page: number) {
     `/api/affiliate/inviters/${inviterId}/invitees`,
     { params: { p: page, page_size: AFFILIATE_PAGE_SIZE } }
   )
+  const data = requireServerSuccess(response.data).data
+  return { items: data.items ?? [], total: data.total }
+}
+
+/** Commission of one paid subscription order. */
+export type SubscriptionCommission = {
+  id: number
+  inviter_id: number
+  inviter_name: string
+  invitee_id: number
+  invitee_name: string
+  plan_title: string
+  plan_i18n?: LocalizedContent | null
+  order_type: SubscriptionOrderType
+  /** What the invitee paid, in US dollars. */
+  amount: number
+  /** Percent of the payment. */
+  ratio: number
+  commission_quota: number
+  trade_no: string
+  created_at: number
+}
+
+export async function listSubscriptionCommissions(
+  keyword: string,
+  page: number
+) {
+  const response = await api.get<
+    ServerResponse<ServerPage<SubscriptionCommission>>
+  >('/api/affiliate/subscription-commissions', {
+    params: { keyword, p: page, page_size: AFFILIATE_PAGE_SIZE },
+  })
   const data = requireServerSuccess(response.data).data
   return { items: data.items ?? [], total: data.total }
 }

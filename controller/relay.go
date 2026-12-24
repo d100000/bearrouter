@@ -1013,6 +1013,12 @@ func executeTaskSubmissionWith(
 		PerCallBilling:  common.StringsContains(constant.TaskPricePatches, relayInfo.OriginModelName) || relayInfo.PriceData.UsePrice,
 		TieredSnapshot:  relayInfo.TieredBillingSnapshot,
 	}
+	if funding := relayInfo.Funding; funding != nil {
+		task.PrivateData.BillingContext.PlanId = funding.PlanId
+		if funding.Source == service.BillingSourceWallet {
+			task.PrivateData.BillingContext.WalletRatio = funding.WalletRatio
+		}
+	}
 	task.Quota = result.Quota
 	task.Data = result.TaskData
 	if len(result.PluginState) > 0 {

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { ERROR_MESSAGES } from '../../constants'
-import type { ChatCompletionChunk } from '../../types'
+import type { ApiErrorMetadata, ChatCompletionChunk } from '../../types'
 
 const STREAM_DONE_MESSAGE = '[DONE]'
 const STREAM_CLOSED_READY_STATE = 2
@@ -33,12 +33,14 @@ type StreamErrorPayload = {
   error?: {
     code?: string
     message?: string
+    metadata?: ApiErrorMetadata
   }
 }
 
 export type StreamErrorDetails = {
   errorCode?: string
   errorMessage: string
+  errorMetadata?: ApiErrorMetadata
 }
 
 export function parseStreamErrorDetails(data?: string): StreamErrorDetails {
@@ -58,6 +60,7 @@ export function parseStreamErrorDetails(data?: string): StreamErrorDetails {
     return {
       errorCode: parsed.error.code || undefined,
       errorMessage: parsed.error.message || fallbackMessage,
+      errorMetadata: parsed.error.metadata,
     }
   } catch {
     return { errorMessage: fallbackMessage }

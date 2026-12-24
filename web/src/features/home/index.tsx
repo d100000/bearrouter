@@ -16,25 +16,35 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { Footer } from '@/components/layout/components/footer'
 import { RichContent } from '@/components/rich-content'
 import { useTheme } from '@/context/theme-provider'
+import { SORT_OPTIONS } from '@/features/pricing/constants'
+import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
+import { sortModels } from '@/features/pricing/lib/filters'
+import { useStatus } from '@/hooks/use-status'
 import { isLikelyHtml } from '@/lib/content-format'
+import { getModuleAccessFromStatus } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { CTA, Features, Hero, HowItWorks, Stats } from './components'
+import {
+  Closing,
+  Hero,
+  HomePlans,
+  ParticleScene,
+  PopularModels,
+  SetupSteps,
+} from './components'
 import { useHomePageContent } from './hooks'
 
 export function Home() {
   const { i18n, t } = useTranslation()
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const { resolvedTheme } = useTheme()
-  const { auth } = useAuthStore()
-  const isAuthenticated = !!auth.user
   const { content, isLoaded, isUrl } = useHomePageContent()
 
   const syncIframePreferences = useCallback(() => {
@@ -122,12 +132,52 @@ export function Home() {
 
   return (
     <PublicLayout showMainContainer={false}>
-      <Hero isAuthenticated={isAuthenticated} />
-      <Stats />
-      <Features />
-      <HowItWorks />
-      <CTA isAuthenticated={isAuthenticated} />
-      <Footer />
+      {/* Its own stacking context: the particles lie under all of it. */}
+      <div className='relative isolate'>
+        <LandingPage />
+        <Footer />
+      </div>
     </PublicLayout>
+  )
+}
+
+const POPULAR_MODEL_COUNT = 6
+
+/** What this is, how to start, what it costs, which models it has. */
+function LandingPage() {
+  const { status } = useStatus()
+  const brainRef = useRef<HTMLDivElement>(null)
+  const bulbRef = useRef<HTMLDivElement>(null)
+  const closingRef = useRef<HTMLDivElement>(null)
+  const signedIn = useAuthStore((state) => Boolean(state.auth.user))
+  const access = getModuleAccessFromStatus(status, 'pricing')
+  const { models, modelOrder, ownSubscription } = usePricingData(
+    access.enabled && (signedIn || !access.requireAuth)
+  )
+  const popularModels = useMemo(
+    () =>
+      sortModels(models, SORT_OPTIONS.RECOMMENDED, modelOrder).slice(
+        0,
+        POPULAR_MODEL_COUNT
+      ),
+    [modelOrder, models]
+  )
+
+  return (
+    <main className='flex flex-col gap-24 lg:gap-36'>
+      <ParticleScene
+        brainRef={brainRef}
+        bulbRef={bulbRef}
+        closingRef={closingRef}
+      />
+      <Hero formationRef={brainRef} />
+      <SetupSteps
+        exampleModel={popularModels[0]?.model_name}
+        formationRef={bulbRef}
+      />
+      <HomePlans />
+      <PopularModels models={popularModels} ownSubscription={ownSubscription} />
+      <Closing formationRef={closingRef} />
+    </main>
   )
 }

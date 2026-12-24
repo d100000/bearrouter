@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { z } from 'zod'
 
+import type { PlanPeriod } from '@/features/plans'
+
 // ============================================================================
 // Redemption Schema & Types
 // ============================================================================
@@ -33,6 +35,9 @@ export const redemptionSchema = z.object({
   redeemed_time: z.number(),
   expired_time: z.number(), // 0 for never expires
   used_user_id: z.number(),
+  /** 0 for a balance code; otherwise the plan the code opens. */
+  plan_id: z.number().optional(),
+  period: z.enum(['month', 'quarter', 'year', '']).optional(),
 })
 
 export type Redemption = z.infer<typeof redemptionSchema>
@@ -75,6 +80,9 @@ export interface RedemptionFormData {
   name: string
   quota: number
   expired_time: number
+  /** 0 for a balance code. */
+  plan_id: number
+  period: PlanPeriod | ''
   count?: number // Only for create
   status?: number // Only for status update
 }

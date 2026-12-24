@@ -28,4 +28,5 @@ export {
   ModelDetailsContent,
   ModelDetailsDrawer,
 } from './model-details'
+export { SubscriptionFilterTabs } from './subscription-filter'
 export { PricingTable } from './pricing-table'

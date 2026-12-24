@@ -16,6 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type {
+  ModelSubscription,
+  OwnSubscription,
+  PlanSummary,
+} from '@/features/plans'
+
 // ----------------------------------------------------------------------------
 // Pricing Types
 // ----------------------------------------------------------------------------
@@ -56,6 +62,10 @@ export type BillingPluginVariant = {
 }
 
 export type PricingModel = {
+  /** Which plans cover the model; left out by servers without plans. */
+  subscription?: ModelSubscription
+  /** VIP price as a share of the balance price; left out without a discount. */
+  vip_ratio?: number
   billing_plugin_variants?: BillingPluginVariant[]
   // Requests outside the plugin variants still pay the model-level price.
   ordinary_pricing?: boolean
@@ -136,6 +146,8 @@ export type PricingData = {
   supported_endpoint: Record<string, string>
   auto_groups: string[]
   model_order?: ModelOrder
+  subscription_plans?: PlanSummary[] | null
+  my_subscription?: OwnSubscription | null
 }
 
 export type TokenUnit = 'M' | 'K'

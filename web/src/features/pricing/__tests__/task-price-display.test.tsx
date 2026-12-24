@@ -125,6 +125,7 @@ it('shows nested task conditions and prices in detail and group tables without a
         usableGroup={{ default: { desc: '', ratio: 2 } }}
         endpointMap={{}}
         autoGroups={[]}
+        showGroups
         priceRate={1}
         usdExchangeRate={1}
         tokenUnit='M'
@@ -207,6 +208,7 @@ it.each([false, true])(
           usableGroup={{ default: { desc: '', ratio: 2 } }}
           endpointMap={{}}
           autoGroups={[]}
+          showGroups
           priceRate={1}
           usdExchangeRate={1}
           tokenUnit='M'
@@ -320,6 +322,7 @@ it('shows one standard task price and a localized group price without duplicate 
         usableGroup={{ default: { desc: '', ratio: 2 } }}
         endpointMap={{}}
         autoGroups={[]}
+        showGroups
         priceRate={1}
         usdExchangeRate={7}
         tokenUnit='M'
@@ -579,6 +582,7 @@ it('switches provider group prices, localized conditions and examples, and shows
         usableGroup={{ default: { desc: '', ratio: 2 } }}
         endpointMap={{}}
         autoGroups={[]}
+        showGroups
         priceRate={1}
         usdExchangeRate={1}
         tokenUnit='M'
@@ -635,6 +639,7 @@ function renderModelDetails(target: PricingModel) {
         usableGroup={{ default: { desc: '', ratio: 2 } }}
         endpointMap={{}}
         autoGroups={[]}
+        showGroups
         priceRate={1}
         usdExchangeRate={1}
         tokenUnit='M'

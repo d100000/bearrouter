@@ -32,6 +32,7 @@ import type {
   FlowSummary,
   ProcessedFlowData,
 } from '@/features/dashboard/types'
+import { scaleToRootFont } from '@/lib/type-scale'
 
 import { getDashboardChartColors } from './charts'
 
@@ -101,7 +102,7 @@ const DEFAULT_FLOW_SANKEY_LABELS: FlowSankeyLabels = {
 const DEFAULT_FLOW_CHART_COLOR = '#1664FF'
 
 // Fallback when the caller does not pass the theme's text color.
-const DEFAULT_FLOW_LABEL_COLOR = '#475569'
+const DEFAULT_FLOW_LABEL_COLOR = '#ffffff'
 const DEFAULT_FLOW_ACTIVE_STROKE = 'rgba(15, 23, 42, 0.7)'
 
 const FLOW_NODE_KINDS: readonly FlowNodeKind[] = [
@@ -1220,7 +1221,7 @@ export function buildFlowSankeySpec(
       interactive: false,
       style: {
         fill: labelColor,
-        fontSize: 11,
+        fontSize: scaleToRootFont(14),
         fontWeight: 600,
       },
     },

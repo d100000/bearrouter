@@ -16,13 +16,29 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { IoNetDeploymentSettingsSection } from '../integrations/ionet-deployment-settings-section'
+import { lazy } from 'react'
+
 import type { ModelSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
-import { ClaudeSettingsCard } from './claude-settings-card'
-import { GeminiSettingsCard } from './gemini-settings-card'
-import { GlobalSettingsCard } from './global-settings-card'
-import { GrokSettingsCard } from './grok-settings-card'
+
+// Loaded with the page: routes and the sidebar read this file for the section
+// names alone.
+const IoNetDeploymentSettingsSection = lazy(async () => ({
+  default: (await import('../integrations/ionet-deployment-settings-section'))
+    .IoNetDeploymentSettingsSection,
+}))
+const ClaudeSettingsCard = lazy(async () => ({
+  default: (await import('./claude-settings-card')).ClaudeSettingsCard,
+}))
+const GeminiSettingsCard = lazy(async () => ({
+  default: (await import('./gemini-settings-card')).GeminiSettingsCard,
+}))
+const GlobalSettingsCard = lazy(async () => ({
+  default: (await import('./global-settings-card')).GlobalSettingsCard,
+}))
+const GrokSettingsCard = lazy(async () => ({
+  default: (await import('./grok-settings-card')).GrokSettingsCard,
+}))
 
 function formatJsonForEditor(value: string, fallback: string) {
   const raw = (value ?? '').toString().trim()

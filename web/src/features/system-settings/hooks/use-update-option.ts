@@ -32,6 +32,8 @@ const STATUS_RELATED_KEYS = new Set([
   'HeaderNavModules',
   'SidebarModulesAdmin',
   'Notice',
+  'language_setting.enabled',
+  'language_setting.default',
   'console_setting.global_notifications',
   'console_setting.global_notifications_enabled',
   'LogConsumeEnabled',

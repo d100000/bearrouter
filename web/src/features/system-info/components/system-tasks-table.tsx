@@ -87,25 +87,17 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
   const { t, i18n } = useTranslation()
 
   return (
-    <StaticDataTable tableClassName='min-w-[900px]'>
+    <StaticDataTable tableClassName='min-w-225'>
       <TableHeader>
         <TableRow className='bg-muted/40 hover:bg-muted/40'>
-          <TableHead className='h-9 w-[260px] px-4 text-xs'>
-            {t('Type')}
-          </TableHead>
-          <TableHead className='h-9 w-[130px] text-xs'>{t('Status')}</TableHead>
-          <TableHead className='h-9 w-[180px] text-xs'>
-            {t('Progress')}
-          </TableHead>
-          <TableHead className='h-9 min-w-[260px] text-xs'>
+          <TableHead className='h-9 w-65 px-4 text-xs'>{t('Type')}</TableHead>
+          <TableHead className='h-9 w-32.5 text-xs'>{t('Status')}</TableHead>
+          <TableHead className='h-9 w-45 text-xs'>{t('Progress')}</TableHead>
+          <TableHead className='h-9 min-w-65 text-xs'>
             {t('Executor')}
           </TableHead>
-          <TableHead className='h-9 w-[190px] text-xs'>
-            {t('Updated')}
-          </TableHead>
-          <TableHead className='h-9 w-[220px] pr-4 text-xs'>
-            {t('Detail')}
-          </TableHead>
+          <TableHead className='h-9 w-47.5 text-xs'>{t('Updated')}</TableHead>
+          <TableHead className='h-9 w-55 pr-4 text-xs'>{t('Detail')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -118,7 +110,7 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
                   <div className='font-medium'>
                     {t(SYSTEM_TASK_TYPE_LABEL[task.type] ?? task.type)}
                   </div>
-                  <div className='text-muted-foreground font-mono text-[11px]'>
+                  <div className='text-muted-foreground font-mono text-xs'>
                     {TYPE_DISPLAY_ID[task.type] ?? task.type}
                   </div>
                 </div>
@@ -149,7 +141,7 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
                   </span>
                 </div>
               </TableCell>
-              <TableCell className='text-muted-foreground max-w-[280px] truncate py-3 align-middle font-mono text-xs'>
+              <TableCell className='text-muted-foreground max-w-70 truncate py-3 align-middle font-mono text-xs'>
                 {task.locked_by || '-'}
               </TableCell>
               <TableCell
@@ -163,7 +155,7 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
                 )}
               </TableCell>
               <TableCell
-                className='text-destructive max-w-[220px] truncate py-3 pr-4 align-middle text-xs'
+                className='text-destructive max-w-55 truncate py-3 pr-4 align-middle text-xs'
                 title={task.error || undefined}
               >
                 {task.error || '-'}

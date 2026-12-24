@@ -20,9 +20,8 @@ import { useEffect, useState } from 'react'
 
 /**
  * Resolve a theme color token (e.g. `--foreground`) to an `rgba()` string a
- * canvas chart can draw with. The token is read from `<body>` so theme preset
- * overrides apply, and normalized through a canvas because tokens are written
- * as `oklch()` / `color-mix()`, which chart libraries do not parse.
+ * canvas chart can draw with. It is normalized through a canvas because tokens
+ * may be written as `color-mix()`, which chart libraries do not parse.
  */
 export function resolveThemeColor(cssVariable: string): string | undefined {
   if (typeof document === 'undefined') return undefined
@@ -43,28 +42,12 @@ export function resolveThemeColor(cssVariable: string): string | undefined {
   return `rgba(${red}, ${green}, ${blue}, ${(alpha / 255).toFixed(2)})`
 }
 
-/**
- * Track a theme color token. The light/dark class on `<html>` and the theme
- * preset attribute on `<body>` are applied by provider effects that run after
- * this hook's, so the color is re-resolved when either attribute changes.
- */
+/** A theme color token, resolved once the styles apply. */
 export function useThemeColor(cssVariable: string): string | undefined {
   const [color, setColor] = useState<string | undefined>()
 
   useEffect(() => {
-    const update = () => setColor(resolveThemeColor(cssVariable))
-    update()
-
-    const observer = new MutationObserver(update)
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    })
-    observer.observe(document.body, {
-      attributes: true,
-      attributeFilter: ['data-theme-preset'],
-    })
-    return () => observer.disconnect()
+    setColor(resolveThemeColor(cssVariable))
   }, [cssVariable])
 
   return color

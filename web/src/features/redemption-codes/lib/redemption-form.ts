@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import type { TFunction } from 'i18next'
 import { z } from 'zod'
 
+import type { PlanPeriod } from '@/features/plans'
 import { parseQuotaFromDollars, quotaUnitsToEditableAmount } from '@/lib/format'
 
 import {
@@ -33,22 +34,33 @@ import type { RedemptionFormData, Redemption } from '../types'
 
 export function getRedemptionFormSchema(t: TFunction) {
   const msg = getRedemptionFormErrorMessages(t)
-  return z.object({
-    name: z
-      .string()
-      .min(REDEMPTION_VALIDATION.NAME_MIN_LENGTH, msg.NAME_LENGTH_INVALID)
-      .max(REDEMPTION_VALIDATION.NAME_MAX_LENGTH, msg.NAME_LENGTH_INVALID),
-    quota_dollars: z.number().min(0, t('Quota must be a positive number')),
-    expired_time: z.date().nullable(),
-    count: z
-      .number()
-      .min(REDEMPTION_VALIDATION.COUNT_MIN, msg.COUNT_INVALID)
-      .max(REDEMPTION_VALIDATION.COUNT_MAX, msg.COUNT_INVALID)
-      .optional(),
-  })
+  return z
+    .object({
+      type: z.enum(['balance', 'subscription']),
+      plan_id: z.number(),
+      period: z.enum(['month', 'quarter', 'year']),
+      name: z
+        .string()
+        .min(REDEMPTION_VALIDATION.NAME_MIN_LENGTH, msg.NAME_LENGTH_INVALID)
+        .max(REDEMPTION_VALIDATION.NAME_MAX_LENGTH, msg.NAME_LENGTH_INVALID),
+      quota_dollars: z.number().min(0, t('Quota must be a positive number')),
+      expired_time: z.date().nullable(),
+      count: z
+        .number()
+        .min(REDEMPTION_VALIDATION.COUNT_MIN, msg.COUNT_INVALID)
+        .max(REDEMPTION_VALIDATION.COUNT_MAX, msg.COUNT_INVALID)
+        .optional(),
+    })
+    .refine((values) => values.type === 'balance' || values.plan_id > 0, {
+      path: ['plan_id'],
+      message: t('Select a plan'),
+    })
 }
 
 export type RedemptionFormValues = {
+  type: 'balance' | 'subscription'
+  plan_id: number
+  period: PlanPeriod
   name: string
   quota_dollars: number
   expired_time: Date | null
@@ -60,6 +72,9 @@ export type RedemptionFormValues = {
 // ============================================================================
 
 export const REDEMPTION_FORM_DEFAULT_VALUES: RedemptionFormValues = {
+  type: 'balance',
+  plan_id: 0,
+  period: 'month',
   name: '',
   quota_dollars: 10,
   expired_time: null,
@@ -76,9 +91,12 @@ export const REDEMPTION_FORM_DEFAULT_VALUES: RedemptionFormValues = {
 export function transformFormDataToPayload(
   data: RedemptionFormValues
 ): RedemptionFormData {
+  const isSubscription = data.type === 'subscription'
   return {
     name: data.name,
-    quota: parseQuotaFromDollars(data.quota_dollars),
+    quota: isSubscription ? 0 : parseQuotaFromDollars(data.quota_dollars),
+    plan_id: isSubscription ? data.plan_id : 0,
+    period: isSubscription ? data.period : '',
     expired_time: data.expired_time
       ? Math.floor(data.expired_time.getTime() / 1000)
       : 0,
@@ -93,6 +111,9 @@ export function transformRedemptionToFormDefaults(
   redemption: Redemption
 ): RedemptionFormValues {
   return {
+    type: redemption.plan_id ? 'subscription' : 'balance',
+    plan_id: redemption.plan_id ?? 0,
+    period: redemption.period || 'month',
     name: redemption.name,
     quota_dollars: quotaUnitsToEditableAmount(redemption.quota),
     expired_time:

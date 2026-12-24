@@ -189,7 +189,7 @@ function PermissionResourceRow(props: PermissionResourceRowProps) {
               {resource.actions.map((option) => (
                 <div key={option.action}>
                   <dt className='font-medium'>{t(option.label_key)}</dt>
-                  <dd className='opacity-80'>{t(option.description_key)}</dd>
+                  <dd>{t(option.description_key)}</dd>
                 </div>
               ))}
             </dl>

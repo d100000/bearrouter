@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useSearch } from '@tanstack/react-router'
 import { useMemo, useCallback, useState } from 'react'
 
+import type { OwnSubscription } from '@/features/plans'
 import { useDebounce } from '@/hooks/use-debounce'
 
 import {
@@ -28,6 +29,7 @@ import {
   ENDPOINT_TYPES,
   DEFAULT_TOKEN_UNIT,
   VIEW_MODES,
+  type SubscriptionFilter,
   type ViewMode,
 } from '../constants'
 import { filterAndSortModels, extractAllTags } from '../lib/filters'
@@ -41,6 +43,7 @@ type FilterState = {
   quotaType?: string
   endpointType?: string
   tag?: string
+  subscription?: SubscriptionFilter
   tokenUnit?: TokenUnit
   view?: ViewMode
   rechargePrice?: boolean
@@ -53,7 +56,16 @@ function normalizeViewMode(value: unknown): ViewMode {
   return VIEW_MODES.CARD
 }
 
-export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
+export function useFilters(
+  models: PricingModel[],
+  options: {
+    modelOrder?: ModelOrder
+    ownSubscription?: OwnSubscription | null
+    /** Whether the viewer sees groups, and so may filter by one. */
+    groupsVisible?: boolean
+  } = {}
+) {
+  const { modelOrder, ownSubscription, groupsVisible = true } = options
   const search = useSearch({ from: '/pricing/' })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
@@ -63,6 +75,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     quotaType: search.quotaType,
     endpointType: search.endpointType,
     tag: search.tag,
+    subscription: search.subscription,
     tokenUnit: search.tokenUnit,
     view: search.view,
     rechargePrice: search.rechargePrice,
@@ -72,10 +85,16 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
   const debouncedSearchInput = useDebounce(searchInput, 200)
   const sortBy = filterState.sort || SORT_OPTIONS.RECOMMENDED
   const vendorFilter = filterState.vendor || FILTER_ALL
-  const groupFilter = filterState.group || FILTER_ALL
+  const groupFilter = (groupsVisible && filterState.group) || FILTER_ALL
   const quotaTypeFilter = filterState.quotaType || QUOTA_TYPES.ALL
   const endpointTypeFilter = filterState.endpointType || ENDPOINT_TYPES.ALL
   const tagFilter = filterState.tag || FILTER_ALL
+  const requestedSubscription = filterState.subscription ?? FILTER_ALL
+  // A link shared by a subscriber means nothing to a visitor without a plan.
+  const needsOwnPlan =
+    requestedSubscription === 'mine' || requestedSubscription === 'upgrade'
+  const subscriptionFilter =
+    needsOwnPlan && !ownSubscription ? 'eligible' : requestedSubscription
   const tokenUnit: TokenUnit =
     filterState.tokenUnit === 'K' ? 'K' : DEFAULT_TOKEN_UNIT
   const viewMode = normalizeViewMode(filterState.view)
@@ -126,6 +145,11 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     (v: string) => updateFilters({ tag: v === FILTER_ALL ? undefined : v }),
     [updateFilters]
   )
+  const setSubscriptionFilter = useCallback(
+    (v: SubscriptionFilter) =>
+      updateFilters({ subscription: v === FILTER_ALL ? undefined : v }),
+    [updateFilters]
+  )
   const setTokenUnit = useCallback(
     (v: TokenUnit) =>
       updateFilters({ tokenUnit: v === DEFAULT_TOKEN_UNIT ? undefined : v }),
@@ -156,6 +180,8 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
       quotaType: quotaTypeFilter,
       endpointType: endpointTypeFilter,
       tag: tagFilter,
+      subscription: subscriptionFilter,
+      ownSubscription,
       sortBy,
       modelOrder,
     })
@@ -168,6 +194,8 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     quotaTypeFilter,
     endpointTypeFilter,
     tagFilter,
+    subscriptionFilter,
+    ownSubscription,
     sortBy,
   ])
 
@@ -198,6 +226,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
       quotaType: undefined,
       endpointType: undefined,
       tag: undefined,
+      subscription: undefined,
     })
   }, [updateFilters])
 
@@ -213,6 +242,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     quotaTypeFilter,
     endpointTypeFilter,
     tagFilter,
+    subscriptionFilter,
     tokenUnit,
     viewMode,
     showRechargePrice,
@@ -223,6 +253,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     setQuotaTypeFilter,
     setEndpointTypeFilter,
     setTagFilter,
+    setSubscriptionFilter,
     setTokenUnit,
     setViewMode,
     setShowRechargePrice,

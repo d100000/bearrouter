@@ -75,6 +75,7 @@ import { cn } from '@/lib/utils'
 
 import { AuditDetailFields } from '../../audit/components/audit-detail-fields'
 import type { UsageLog } from '../../data/schema'
+import { getLogFunding } from '../../lib/billing-source'
 import {
   parseLogOther,
   getParamOverrideActionLabel,
@@ -246,7 +247,7 @@ function BillingBreakdown(props: {
   const userGR = other.user_group_ratio
   const isUserGR = userGR != null && Number.isFinite(userGR) && userGR !== -1
   const effectiveGR = isUserGR ? userGR : other.group_ratio
-  if (effectiveGR != null && Number.isFinite(effectiveGR)) {
+  if (isAdmin && effectiveGR != null && Number.isFinite(effectiveGR)) {
     rows.push({
       label: isUserGR ? t('User Exclusive Ratio') : t('Group Ratio'),
       value: `${formatRatio(effectiveGR)}x`,
@@ -547,6 +548,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
   const isTopup = props.log.type === 1
   const isManage = props.log.type === 3
   const isSubscription = other?.billing_source === 'subscription'
+  const funding = isConsume ? getLogFunding(other) : null
   const isTieredBilling =
     isConsume &&
     !isViolation &&
@@ -760,7 +762,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
             />
           )}
 
-          {(props.log.group || other?.group) && (
+          {props.isAdmin && (props.log.group || other?.group) && (
             <DetailRow
               label={t('Group')}
               value={props.log.group || other?.group || ''}
@@ -1385,15 +1387,45 @@ export function DetailsDialog(props: DetailsDialogProps) {
             )}
             {Array.isArray(other.stream_status.errors) &&
               other.stream_status.errors.length > 0 && (
-                <pre className='bg-background/60 mt-1 max-h-32 overflow-y-auto rounded border p-2 font-mono text-[11px] leading-relaxed wrap-break-word whitespace-pre-wrap'>
+                <pre className='bg-background/60 mt-1 max-h-32 overflow-y-auto rounded border p-2 font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap'>
                   {other.stream_status.errors.join('\n')}
                 </pre>
               )}
           </DetailSection>
         )}
 
+        {funding && (
+          <DetailSection label={t('Payment')}>
+            <DetailRow label={t('Charged to')} value={t(funding.labelKey)} />
+            {funding.reasonKey && (
+              <DetailRow label={t('Reason')} value={t(funding.reasonKey)} />
+            )}
+            {funding.vipDiscount !== undefined && (
+              <DetailRow
+                label={t('VIP discount')}
+                value={t('{{percent}}% off', { percent: funding.vipDiscount })}
+              />
+            )}
+            {isSubscription &&
+              !props.isAdmin &&
+              other?.subscription_plan_title && (
+                <DetailRow
+                  label={t('Plan')}
+                  value={other.subscription_plan_title}
+                />
+              )}
+            {props.isAdmin && other?.wallet_ratio_source === 'user' && (
+              <DetailRow
+                label={t('Personal ratio')}
+                value={`${formatRatio(other.wallet_ratio)}x`}
+                mono
+              />
+            )}
+          </DetailSection>
+        )}
+
         {/* Subscription billing details */}
-        {isSubscription && other && (
+        {props.isAdmin && isSubscription && other && (
           <DetailSection label={t('Subscription Billing')}>
             {other.subscription_plan_id && (
               <DetailRow
@@ -1474,7 +1506,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
                     className='shrink-0 font-medium'
                     copyable={false}
                   />
-                  <span className='min-w-0 font-mono text-[11px] leading-relaxed break-all sm:wrap-break-word'>
+                  <span className='min-w-0 font-mono text-xs leading-relaxed break-all sm:wrap-break-word'>
                     {parsed.content}
                   </span>
                 </div>

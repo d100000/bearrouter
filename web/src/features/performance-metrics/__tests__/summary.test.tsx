@@ -43,7 +43,11 @@ const chart = vi.hoisted(() =>
 )
 vi.mock('@visactor/react-vchart', () => ({ VChart: chart }))
 vi.mock('@visactor/vchart', () => ({
-  ThemeManager: { setCurrentTheme: vi.fn() },
+  ThemeManager: {
+    getTheme: () => ({}),
+    registerTheme: vi.fn(),
+    setCurrentTheme: vi.fn(),
+  },
 }))
 
 let client: QueryClient
@@ -97,7 +101,7 @@ const groups = [
   },
 ]
 
-function renderModelDetails() {
+function renderModelDetails(showGroups = false) {
   client.setQueryData(['perf-metrics', 'test-model'], {
     success: true,
     data: {
@@ -128,6 +132,7 @@ function renderModelDetails() {
           completion_ratio: 1,
           enable_groups: ['a', 'b'],
         }}
+        showGroups={showGroups}
       />
     </QueryClientProvider>
   )
@@ -181,9 +186,14 @@ describe('server performance summaries', () => {
   })
 
   it('shows each group success rate in its own sparkline label', () => {
-    renderModelDetails()
+    renderModelDetails(true)
     expect(screen.getByText('100.00%')).toBeVisible()
     expect(screen.getByText('0.00%')).toBeVisible()
+  })
+
+  it('hides the groups from people who do not manage them', () => {
+    renderModelDetails()
+    expect(screen.queryByText('Per-group performance')).not.toBeInTheDocument()
   })
 
   it('displays the supplied group summary instead of averaging hourly percentages', () => {

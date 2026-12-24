@@ -145,7 +145,7 @@ function formatBytes(bytes?: number): string {
 }
 
 function ringColorClass(percent: number | null) {
-  if (percent === null) return 'text-muted-foreground/40'
+  if (percent === null) return 'text-muted-foreground'
   if (percent >= 90) return 'text-red-500'
   if (percent >= 70) return 'text-amber-500'
   return 'text-emerald-500'
@@ -215,7 +215,7 @@ function ResourceCell(props: ResourceCellProps) {
   const content = (
     <div className='flex items-center gap-2'>
       <RingProgress percent={percent} />
-      <span className='font-mono text-[11px] tabular-nums'>
+      <span className='font-mono text-xs tabular-nums'>
         {formatPercent(props.value)}
       </span>
     </div>
@@ -305,10 +305,10 @@ function SyncCell(props: SyncCellProps) {
                     </span>
                   </div>
                   {entry?.error && (
-                    <div className='break-words opacity-70'>{entry.error}</div>
+                    <div className='break-words'>{entry.error}</div>
                   )}
                   {Object.entries(entry?.errors ?? {}).map(([key, message]) => (
-                    <div key={key} className='break-words opacity-70'>
+                    <div key={key} className='break-words'>
                       {key}: {message}
                     </div>
                   ))}
@@ -335,39 +335,27 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
 
   return (
     <div className='overflow-x-auto rounded-md border'>
-      <Table className='min-w-[1340px]'>
+      <Table className='min-w-335'>
         <TableHeader>
           <TableRow className='bg-muted/40 hover:bg-muted/40'>
-            <TableHead className='h-9 min-w-[240px] px-4 text-xs'>
+            <TableHead className='h-9 min-w-60 px-4 text-xs'>
               {t('Instances')}
             </TableHead>
-            <TableHead className='h-9 w-[110px] text-xs'>
-              {t('Status')}
-            </TableHead>
-            <TableHead className='h-9 w-[100px] text-xs'>{t('Role')}</TableHead>
-            <TableHead className='h-9 w-[110px] text-xs'>
+            <TableHead className='h-9 w-27.5 text-xs'>{t('Status')}</TableHead>
+            <TableHead className='h-9 w-25 text-xs'>{t('Role')}</TableHead>
+            <TableHead className='h-9 w-27.5 text-xs'>
               {t('Sync status')}
             </TableHead>
-            <TableHead className='h-9 w-[96px] text-xs'>{t('CPU')}</TableHead>
-            <TableHead className='h-9 w-[96px] text-xs'>
-              {t('Memory')}
-            </TableHead>
-            <TableHead className='h-9 w-[96px] text-xs'>
-              {t('Storage')}
-            </TableHead>
-            <TableHead className='h-9 w-[100px] text-xs'>
-              {t('Version')}
-            </TableHead>
-            <TableHead className='h-9 w-[140px] text-xs'>
-              {t('Runtime')}
-            </TableHead>
-            <TableHead className='h-9 w-[170px] text-xs'>
-              {t('Started')}
-            </TableHead>
-            <TableHead className='h-9 w-[170px] text-xs'>
+            <TableHead className='h-9 w-24 text-xs'>{t('CPU')}</TableHead>
+            <TableHead className='h-9 w-24 text-xs'>{t('Memory')}</TableHead>
+            <TableHead className='h-9 w-24 text-xs'>{t('Storage')}</TableHead>
+            <TableHead className='h-9 w-25 text-xs'>{t('Version')}</TableHead>
+            <TableHead className='h-9 w-35 text-xs'>{t('Runtime')}</TableHead>
+            <TableHead className='h-9 w-42.5 text-xs'>{t('Started')}</TableHead>
+            <TableHead className='h-9 w-42.5 text-xs'>
               {t('Last Seen')}
             </TableHead>
-            <TableHead className='h-9 w-[90px] pr-4 text-right text-xs'>
+            <TableHead className='h-9 w-22.5 pr-4 text-right text-xs'>
               {t('Actions')}
             </TableHead>
           </TableRow>
@@ -429,7 +417,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                                   <div className='mb-1 font-medium'>
                                     {t('Example')}
                                   </div>
-                                  <code className='bg-muted block rounded-md px-2 py-1.5 font-mono text-[11px] break-all'>
+                                  <code className='bg-muted block rounded-md px-2 py-1.5 font-mono text-xs break-all'>
                                     NODE_NAME=new-api-master-1
                                   </code>
                                 </div>
@@ -443,7 +431,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                           </Popover>
                         )}
                       </div>
-                      <div className='text-muted-foreground truncate font-mono text-[11px]'>
+                      <div className='text-muted-foreground truncate font-mono text-xs'>
                         {instance.info?.host?.hostname || '-'}
                       </div>
                     </div>
@@ -699,7 +687,7 @@ export function SystemInstancesPanel() {
         onRetry={() => {
           void instancesQuery.refetch()
         }}
-        className='min-h-[220px]'
+        className='min-h-55'
       />
     )
   } else if (instances.length === 0) {

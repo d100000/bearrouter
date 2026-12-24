@@ -19,21 +19,15 @@ For commercial licensing, please contact support@quantumnous.com
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/public-sans';
-/* Editorial serif (Lora) backing the `serif` font axis and the Anthropic
- * preset's default typography. See `--font-serif` in theme.css for the
- * full Latin + CJK fallback stack and `theme-presets.css` for the cascade
- * that activates it. Loaded globally so font-switching is instantaneous
- * with no FOUT once the variable is fetched. */
-@import '@fontsource-variable/lora';
+@import '@fontsource-variable/inter';
 
 @import './theme.css';
-@import './theme-presets.css';
 
 @layer base {
   :root {
     /* Mobile browser toolbars change dvh; 50% positioning and vh still use
        the layout viewport and can place dialog actions behind those bars. */
+    --dialog-padding: 1.5rem;
     --dialog-inset-top: max(1rem, env(safe-area-inset-top, 0px));
     --dialog-inset-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
     --dialog-available-height: calc(
@@ -42,6 +36,12 @@ For commercial licensing, please contact support@quantumnous.com
     --dialog-viewport-center: calc(
       (100dvh + var(--dialog-inset-top) - var(--dialog-inset-bottom)) / 2
     );
+  }
+
+  @media (min-width: 640px) {
+    :root {
+      --dialog-padding: 2.25rem;
+    }
   }
 }
 
@@ -67,9 +67,9 @@ For commercial licensing, please contact support@quantumnous.com
   }
 
   .json-code-editor-textarea::placeholder {
-    color: var(--muted-foreground);
+    color: var(--placeholder);
     opacity: 1;
-    -webkit-text-fill-color: var(--muted-foreground);
+    -webkit-text-fill-color: var(--placeholder);
   }
 
   .json-code-editor-textarea,
@@ -77,6 +77,10 @@ For commercial licensing, please contact support@quantumnous.com
   .json-code-editor-lines {
     overflow-wrap: normal !important;
     white-space: pre !important;
+  }
+
+  .json-code-editor-lines {
+    opacity: 0.8 !important;
   }
 
   .json-code-editor-highlight .yace-tok--str {
@@ -88,7 +92,7 @@ For commercial licensing, please contact support@quantumnous.com
   }
 
   .json-code-editor-highlight .yace-tok--kw {
-    color: var(--chart-1);
+    color: var(--text-color-primary);
   }
 
   .json-code-editor-highlight .yace-tok--punc {
@@ -110,16 +114,27 @@ For commercial licensing, please contact support@quantumnous.com
     @apply overflow-x-hidden font-sans;
   }
   body {
-    @apply bg-background text-foreground has-[div[data-variant='inset']]:bg-sidebar min-h-svh w-full;
-    /* Font is driven by the theme's font axis via `--font-body`
-     * (defined in theme.css, swapped by `[data-theme-font='...']` blocks
-     * in theme-presets.css). Defaults to the browser's sans-serif. */
+    @apply bg-background text-foreground min-h-svh w-full;
     font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+    /* No `antialiased`: on macOS it thins light text on black. */
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
   }
 
   /* Keep sticky headers stable while primitives lock body scrolling. */
   body[data-scroll-locked] {
     overflow: unset !important;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   /* Cursor pointer for buttons */
@@ -138,41 +153,40 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
-/* Vercel Geist-style skeleton shimmer */
+/* Titles share one weight everywhere: size carries the hierarchy, not weight.
+ * Left outside the layers on purpose, so it also wins over `font-semibold` on
+ * a heading in a page that predates this style. */
+:is(h1, h2, h3, h4):not([class*='type-']),
+:is(
+  [data-slot='card-title'],
+  [data-slot='dialog-title'],
+  [data-slot='alert-dialog-title'],
+  [data-slot='sheet-title'],
+  [data-slot='drawer-title']
+) {
+  font-weight: 600;
+}
+
+/* Placeholders breathe between 40% and 100% opacity. */
 .skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-base) 0%,
-    var(--skeleton-base) 33%,
-    var(--skeleton-highlight) 50%,
-    var(--skeleton-base) 67%,
-    var(--skeleton-base) 100%
-  );
-  background-size: 300% 100%;
-  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+  background: var(--skeleton-base);
+  animation: skeleton-breathe 1.8s ease-in-out infinite;
 }
 
-@keyframes skeleton-shimmer {
-  0% {
-    background-position: 100% 50%;
-  }
+@keyframes skeleton-breathe {
+  0%,
   100% {
-    background-position: -100% 50%;
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
   }
 }
 
-/* Override auto-skeleton-react inline styles with Vercel shimmer */
+/* Override auto-skeleton-react inline styles */
 .auto-skeleton-fade [class^='skeleton-'] {
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-base) 0%,
-    var(--skeleton-base) 33%,
-    var(--skeleton-highlight) 50%,
-    var(--skeleton-base) 67%,
-    var(--skeleton-base) 100%
-  ) !important;
-  background-size: 300% 100% !important;
-  animation: skeleton-shimmer 1.8s ease-in-out infinite !important;
+  background: var(--skeleton-base) !important;
+  animation: skeleton-breathe 1.8s ease-in-out infinite !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -285,171 +299,7 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
-/* Launch UI Animations and Effects - Matching Template Exactly */
-@layer utilities {
-  /* Gradient utilities */
-  .bg-radial {
-    background-image: radial-gradient(var(--tw-gradient-stops));
-  }
-
-  /* Glass morphism effects - matching Launch UI template */
-  .glass-1 {
-    @apply border-border from-card/80 to-card/40 dark:border-border/10 dark:border-b-border/5 dark:border-t-border/20 dark:from-card/5 dark:to-card/0 border bg-linear-to-b;
-  }
-
-  .glass-2 {
-    @apply border-border from-card/100 to-card/80 dark:border-border/10 dark:border-b-border/5 dark:border-t-border/20 dark:from-card/10 dark:to-card/5 border bg-linear-to-b;
-  }
-
-  .glass-3 {
-    @apply border-border from-card/30 to-card/20 dark:border-border/10 dark:border-t-border/20 dark:border-b-border/5 dark:from-primary/5 dark:to-primary/2 border bg-linear-to-b;
-  }
-
-  .glass-4 {
-    @apply border-border border-b-input/90 from-card/60 to-card/20 dark:border-border/10 dark:border-t-border/30 dark:from-primary/10 dark:to-primary/5 border bg-linear-to-b dark:border-b-0;
-  }
-
-  .glass-5 {
-    @apply border-border border-b-input from-card/100 to-card/20 dark:border-border/10 dark:border-t-border/30 dark:from-primary/15 dark:to-primary/5 border bg-linear-to-b dark:border-b-0;
-  }
-
-  /* Fade effects - matching Launch UI template */
-  .fade-x {
-    mask-image: linear-gradient(
-      to right,
-      transparent 0%,
-      black 25%,
-      black 75%,
-      transparent 100%
-    );
-  }
-
-  .fade-y {
-    mask-image: linear-gradient(
-      to top,
-      transparent 0%,
-      black 25%,
-      black 75%,
-      transparent 100%
-    );
-  }
-
-  .fade-top {
-    mask-image: linear-gradient(to bottom, transparent 0%, black 35%);
-  }
-
-  .fade-bottom {
-    mask-image: linear-gradient(to top, transparent 0%, black 35%);
-  }
-
-  .fade-top-lg {
-    mask-image: linear-gradient(to bottom, transparent 15%, black 100%);
-  }
-
-  .fade-bottom-lg {
-    mask-image: linear-gradient(to top, transparent 15%, black 100%);
-  }
-
-  .fade-left {
-    mask-image: linear-gradient(to right, transparent 0%, black 35%);
-  }
-
-  .fade-right {
-    mask-image: linear-gradient(to left, transparent 0%, black 35%);
-  }
-
-  .fade-left-lg {
-    mask-image: linear-gradient(to right, transparent 15%, black 100%);
-  }
-
-  .fade-right-lg {
-    mask-image: linear-gradient(to left, transparent 15%, black 100%);
-  }
-
-  /* Animations */
-  .animate-appear {
-    animation: appear 0.6s forwards ease-out;
-  }
-
-  .animate-appear-zoom {
-    animation: appear-zoom 0.6s forwards ease-out;
-  }
-
-  .animation-delay-100 {
-    animation-delay: 100ms;
-  }
-
-  .animation-delay-300 {
-    animation-delay: 300ms;
-  }
-
-  .animation-delay-700 {
-    animation-delay: 700ms;
-  }
-
-  .animation-delay-1000 {
-    animation-delay: 1000ms;
-  }
-
-  @keyframes appear {
-    0% {
-      opacity: 0;
-      transform: translateY(1rem);
-      filter: blur(0.5rem);
-    }
-    50% {
-      filter: blur(0);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0);
-      filter: blur(0);
-    }
-  }
-
-  @keyframes appear-zoom {
-    0% {
-      opacity: 0;
-      transform: scale(0.5);
-    }
-    100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  /* Vertical scroll animation for icon lists */
-  @keyframes scroll-up {
-    0% {
-      transform: translateY(0);
-    }
-    100% {
-      transform: translateY(-50%);
-    }
-  }
-
-  .animate-scroll-up {
-    animation: scroll-up 20s linear infinite;
-    will-change: transform;
-  }
-
-  .animate-scroll-down {
-    animation: scroll-up 20s linear infinite reverse;
-    will-change: transform;
-  }
-
-  /* Pause animation on hover */
-  .scroll-container:hover .animate-scroll-up,
-  .scroll-container:hover .animate-scroll-down {
-    animation-play-state: paused;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .animate-appear,
-  .animate-appear-zoom,
-  .animate-scroll-up,
-  .animate-scroll-down,
   [data-slot='table'] tbody tr {
     animation: none !important;
     opacity: 1;
@@ -557,30 +407,8 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
-/* Micro-interactions — Vercel-style subtle hover/active feedback */
+/* Micro-interactions */
 @media (prefers-reduced-motion: no-preference) {
-  [data-slot='card']:not([data-card-hover='false']) {
-    transition:
-      transform 150ms ease,
-      box-shadow 150ms ease;
-  }
-
-  @media (min-width: 641px) {
-    [data-slot='card']:not([data-card-hover='false']):hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgb(0 0 0 / 0.06);
-    }
-
-    .dark [data-slot='card']:not([data-card-hover='false']):hover {
-      box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
-    }
-  }
-
-  button:not(:disabled):active,
-  [role='button']:not(:disabled):active {
-    transform: scale(0.98);
-  }
-
   [data-slot='table'] tr {
     transition: background-color 120ms ease;
   }
@@ -644,50 +472,6 @@ For commercial licensing, please contact support@quantumnous.com
   contain-intrinsic-size: 0 80px;
 }
 
-/* ── Hero terminal demo animations ── */
-@keyframes terminal-demo-blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0;
-  }
-}
-.terminal-demo-blink {
-  animation: terminal-demo-blink 1s step-end infinite;
-}
-
-@keyframes terminal-demo-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.terminal-demo-spin {
-  animation: terminal-demo-spin 0.8s linear infinite;
-}
-
-@keyframes terminal-demo-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-.terminal-demo-pulse {
-  animation: terminal-demo-pulse 1.5s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .terminal-demo-blink,
-  .terminal-demo-spin,
-  .terminal-demo-pulse {
-    animation: none !important;
-  }
-}
-
 /* ── Auto group flowing border ── */
 @property --auto-group-flow-angle {
   syntax: '<angle>';
@@ -743,5 +527,17 @@ For commercial licensing, please contact support@quantumnous.com
 @media (prefers-reduced-motion: reduce) {
   .auto-group-flow-border {
     display: none;
+  }
+}
+
+/* People who ask for less motion get none: states change at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

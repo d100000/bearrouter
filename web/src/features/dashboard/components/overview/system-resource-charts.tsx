@@ -143,7 +143,7 @@ export default function SystemResourceCharts(props: {
                   tickCount={5}
                 />
                 <YAxis
-                  width={chart.rate ? 76 : 40}
+                  width='auto'
                   domain={chart.rate ? [0, 'auto'] : [0, 100]}
                   tickFormatter={(value: number) =>
                     chart.rate

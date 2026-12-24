@@ -156,7 +156,7 @@ describe('channel recent statistics', () => {
       'w-50',
       'shrink-0',
       'whitespace-nowrap',
-      'grid-cols-[46px_minmax(0,1fr)]',
+      'grid-cols-[2.875rem_minmax(0,1fr)]',
       'grid-rows-[calc(var(--spacing)*5)_calc(var(--spacing)*4)]',
       'gap-y-1'
     )

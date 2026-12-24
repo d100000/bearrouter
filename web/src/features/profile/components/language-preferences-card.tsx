@@ -23,8 +23,9 @@ import { toast } from 'sonner'
 
 import { Combobox } from '@/components/ui/combobox'
 import { TitledCard } from '@/components/ui/titled-card'
+import { useStatus } from '@/hooks/use-status'
 import {
-  INTERFACE_LANGUAGE_OPTIONS,
+  getEnabledLanguageOptions,
   normalizeInterfaceLanguage,
 } from '@/i18n/languages'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -43,6 +44,7 @@ type LanguagePreferencesCardProps = {
 export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
   const { t, i18n } = useTranslation()
   const { auth } = useAuthStore()
+  const { status } = useStatus()
   const [saving, setSaving] = useState(false)
 
   const savedLanguage = useMemo(() => {
@@ -116,7 +118,7 @@ export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
         </div>
         <div className='flex items-center gap-2 sm:min-w-48'>
           <Combobox
-            options={INTERFACE_LANGUAGE_OPTIONS.map((language) => ({
+            options={getEnabledLanguageOptions(status).map((language) => ({
               value: language.code,
               label: language.label,
             }))}

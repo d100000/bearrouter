@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useMemo } from 'react'
 
 import type { SystemStatus } from '@/features/auth/types'
+import { useIsAdmin } from '@/hooks/use-admin'
 import { useStatus } from '@/hooks/use-status'
 
 import {
@@ -64,18 +65,21 @@ function extractChats(status: SystemStatus | null): RawChatConfig {
   return (raw as RawChatConfig) ?? getStoredStatusChats()
 }
 
+/** External chat clients are an administrator tool: other users get none. */
 export function useChatPresets(): {
   chatPresets: ChatPreset[]
   serverAddress: string
 } {
   const { status } = useStatus()
+  const isAdmin = useIsAdmin()
 
   const serverAddress = useMemo(() => extractServerAddress(status), [status])
 
   const chatPresets = useMemo(() => {
+    if (!isAdmin) return []
     const raw = extractChats(status)
     return parseChatConfig(raw)
-  }, [status])
+  }, [status, isAdmin])
 
   return {
     chatPresets,

@@ -65,7 +65,7 @@ export function OverviewTable(props: {
       <div className='overflow-x-auto'>
         <StaticDataTable
           className='rounded-none border-0'
-          tableClassName='min-w-[880px]'
+          tableClassName='min-w-220'
           tableProps={{ 'aria-label': props.title }}
           headerRowClassName={staticDataTableClassNames.mutedHeaderRow}
           data={props.rows}

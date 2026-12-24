@@ -252,6 +252,24 @@ func appendStreamStatus(relayInfo *relaycommon.RelayInfo, other *model.LogOther)
 	other.SetPublic("stream_status", streamInfo)
 }
 
+// appendFundingInfo records why the balance paid and at which personal ratio,
+// and for administrators what the request cost upstream.
+func appendFundingInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) {
+	if funding := relayInfo.Funding; funding != nil && funding.Source == BillingSourceWallet {
+		if funding.Reason != "" {
+			other.SetPublic("billing_reason", funding.Reason)
+		}
+		if funding.WalletRatioSource != "" {
+			other.SetPublic("wallet_ratio", funding.WalletRatio)
+			other.SetPublic("wallet_ratio_source", funding.WalletRatioSource)
+		}
+	}
+	billing, attempt := relayInfo.AnalyticsBilling, relayInfo.OverviewAttempt
+	if billing != nil && billing.BaseQuota != nil && attempt != nil && attempt.CostRatio != nil {
+		other.SetAdmin("cost_quota", *billing.BaseQuota**attempt.CostRatio)
+	}
+}
+
 func appendBillingInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) {
 	if relayInfo == nil || other == nil {
 		return
@@ -260,6 +278,7 @@ func appendBillingInfo(relayInfo *relaycommon.RelayInfo, other *model.LogOther) 
 	if relayInfo.BillingSource != "" {
 		other.SetPublic("billing_source", relayInfo.BillingSource)
 	}
+	appendFundingInfo(relayInfo, other)
 	if relayInfo.UserSetting.BillingPreference != "" {
 		other.SetPublic("billing_preference", relayInfo.UserSetting.BillingPreference)
 	}

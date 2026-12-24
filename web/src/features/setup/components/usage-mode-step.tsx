@@ -30,7 +30,6 @@ import {
 } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { cn } from '@/lib/utils'
 
 import type { SetupFormValues, SetupUsageMode } from '../types'
 
@@ -92,9 +91,7 @@ export function UsageModeStep({ form }: UsageModeStepProps) {
                     <Label
                       key={value}
                       htmlFor={`usage-mode-${value}`}
-                      className={cn(
-                        'hover:border-primary/40 focus-within:border-primary/50 has-data-[checked]:border-primary has-data-[checked]:ring-primary/20 group bg-card border-muted flex cursor-pointer flex-col gap-3 rounded-xl border p-4 font-normal transition-all has-data-[checked]:ring-2'
-                      )}
+                      className='hover:border-line-strong has-data-[checked]:border-primary group flex cursor-pointer flex-col gap-3 rounded-lg border p-4 font-normal transition-colors'
                     >
                       <div className='flex items-center gap-3'>
                         <RadioGroupItem
@@ -105,7 +102,7 @@ export function UsageModeStep({ form }: UsageModeStepProps) {
                         <div>
                           <Label
                             htmlFor={`usage-mode-${value}`}
-                            className='text-base leading-none font-semibold'
+                            className='text-base leading-none font-normal'
                           >
                             {t(titleKey)}
                           </Label>
@@ -113,7 +110,7 @@ export function UsageModeStep({ form }: UsageModeStepProps) {
                             {t(descriptionKey)}
                           </p>
                         </div>
-                        <Icon className='text-muted-foreground/70 group-hover:text-primary group-focus-within:text-primary group-has-data-[checked]:text-primary ml-auto size-5 shrink-0 transition' />
+                        <Icon className='text-muted-foreground group-has-data-[checked]:text-primary ml-auto size-5 shrink-0 transition-colors' />
                       </div>
                     </Label>
                   )

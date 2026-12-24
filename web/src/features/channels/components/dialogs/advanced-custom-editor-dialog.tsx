@@ -129,7 +129,7 @@ type AdvancedCustomEditorDialogProps = {
 
 type AdvancedCustomEditorTab = 'forwarding' | 'models' | 'balance' | 'json'
 
-const longSelectContentClass = 'w-[360px] max-w-[calc(100vw-2rem)]'
+const longSelectContentClass = 'w-90 max-w-[calc(100vw-2rem)]'
 const longSelectItemClass =
   'items-start py-2 [&_[data-slot=select-item-text]]:min-w-0 [&_[data-slot=select-item-text]]:shrink [&_[data-slot=select-item-text]]:whitespace-normal'
 const routeEditorGridClassName =
@@ -944,7 +944,7 @@ export function AdvancedCustomEditorDialog({
             placeholder={stringifyAdvancedCustomConfig(
               getAdvancedCustomTemplateConfig(templateKey)
             )}
-            heightClassName='h-[420px] min-h-[420px] max-h-[420px]'
+            heightClassName='h-105 min-h-105 max-h-105'
             aria-invalid={Boolean(jsonError)}
             ariaLabel={t('Advanced text editing')}
           />
@@ -1205,7 +1205,7 @@ function RouteGroupEditor({
               }))}
               value={incomingPath}
               onValueChange={onIncomingPathChange}
-              className='h-9 max-w-full lg:max-w-[420px]'
+              className='h-9 max-w-full lg:max-w-105'
             />
           </div>
         </div>
@@ -1501,7 +1501,7 @@ function RouteEditor({
                         variant={ruleKind === 'regex' ? 'outline' : 'secondary'}
                         className='max-w-full gap-1.5 font-mono'
                       >
-                        <span className='font-sans text-[10px] font-semibold tracking-normal uppercase'>
+                        <span className='font-sans text-xs font-semibold tracking-normal uppercase'>
                           {t(ruleKind === 'regex' ? 'Regex' : 'Exact')}
                         </span>
                         <span className='truncate'>{displayModel}</span>

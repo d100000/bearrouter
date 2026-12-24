@@ -143,11 +143,11 @@ export function useDrawingLogsColumns(
         const mjId = row.getValue('mj_id') as string
 
         if (!mjId) {
-          return <span className='text-muted-foreground/60 text-xs'>-</span>
+          return <span className='text-muted-foreground text-xs'>-</span>
         }
 
         return (
-          <div className='flex max-w-[160px] flex-col gap-0.5'>
+          <div className='flex max-w-40 flex-col gap-0.5'>
             <StatusBadge
               label={mjId}
               copyText={mjId}
@@ -200,7 +200,7 @@ export function useDrawingLogsColumns(
           const [dialogOpen, setDialogOpen] = useState(false)
 
           if (!imageUrl) {
-            return <span className='text-muted-foreground/60 text-xs'>-</span>
+            return <span className='text-muted-foreground text-xs'>-</span>
           }
 
           return (
@@ -234,14 +234,14 @@ export function useDrawingLogsColumns(
           const [dialogOpen, setDialogOpen] = useState(false)
 
           if (!prompt) {
-            return <span className='text-muted-foreground/60 text-xs'>-</span>
+            return <span className='text-muted-foreground text-xs'>-</span>
           }
 
           return (
             <>
               <button
                 type='button'
-                className='group flex max-w-[220px] items-center text-left text-xs'
+                className='group flex max-w-55 items-center text-left text-xs'
                 onClick={() => setDialogOpen(true)}
                 title={t('Click to view full prompt')}
               >

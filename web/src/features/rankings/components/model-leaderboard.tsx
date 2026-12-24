@@ -20,120 +20,58 @@ import { useTranslation } from 'react-i18next'
 
 import { getLobeIcon } from '@/lib/lobe-icon'
 
-import { formatTokens } from '../lib/format'
+import { formatHeat } from '../lib/format'
 import type { ModelRanking } from '../types'
 import { ModelLink, VendorLink } from './entity-links'
 import { GrowthText } from './growth-text'
 
-type ModelLeaderboardProps = {
-  rows: ModelRanking[]
-  /** Density variant. `compact` is used inside per-category sections; the
-   * default fits the larger overall "Top Models" section. */
-  variant?: 'default' | 'compact'
-  /** Optional cap (rows beyond this are dropped). */
-  limit?: number
-}
-
-/**
- * Two-column model leaderboard list: "rank · model
- * (with vendor below) · tokens (with growth below)" rendering. Splits
- * `rows` evenly between the two columns so the visual rhythm matches a
- * single ranked list rather than two independent lists.
- *
- * Both the model name and vendor name are clickable: model jumps to
- * `/pricing/{modelName}` and vendor jumps to `/pricing?vendor={vendor}`.
- */
-export function ModelLeaderboard(props: ModelLeaderboardProps) {
-  const limited = props.limit ? props.rows.slice(0, props.limit) : props.rows
-  const half = Math.ceil(limited.length / 2)
-  const left = limited.slice(0, half)
-  const right = limited.slice(half)
-  const variant = props.variant ?? 'default'
-
-  if (limited.length === 0) {
-    return null
-  }
-
-  return (
-    <div className='grid grid-cols-1 gap-x-8 md:grid-cols-2'>
-      <ModelList rows={left} variant={variant} />
-      {right.length > 0 && <ModelList rows={right} variant={variant} />}
-    </div>
-  )
-}
-
-function ModelList(props: {
-  rows: ModelRanking[]
-  variant: 'default' | 'compact'
-}) {
+/** Ranked models: a large grey rank, the name, and a thin line for its heat. */
+export function ModelLeaderboard(props: { rows: ModelRanking[] }) {
   const { t } = useTranslation()
-  const compact = props.variant === 'compact'
+  const maxHeat = Math.max(1, ...props.rows.map((row) => row.total_tokens))
+
   return (
-    <ul>
+    <ol className='border-t'>
       {props.rows.map((row) => (
         <li
           key={row.model_name}
-          className={
-            compact
-              ? 'flex items-center gap-3 py-2'
-              : 'flex items-center gap-3 py-2.5'
-          }
+          className='grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-4 border-b py-4 md:grid-cols-[6rem_minmax(0,1fr)_auto] md:gap-x-6'
         >
-          <span className='text-muted-foreground/80 w-6 shrink-0 text-right font-mono text-xs tabular-nums'>
-            {row.rank}.
+          <span className='type-heading text-muted-foreground tabular-nums'>
+            {row.rank}
           </span>
-          <span className='shrink-0'>
-            {getLobeIcon(row.vendor_icon, compact ? 20 : 22)}
-          </span>
-          <div className='min-w-0 flex-1'>
-            <ModelLink
-              modelName={row.model_name}
-              className={
-                compact
-                  ? 'text-foreground block truncate font-mono text-xs font-medium'
-                  : 'text-foreground block truncate font-mono text-sm font-medium'
-              }
-            >
-              {row.model_name}
-            </ModelLink>
-            <p
-              className={
-                compact
-                  ? 'text-muted-foreground/80 truncate text-[11px] italic'
-                  : 'text-muted-foreground/80 truncate text-xs italic'
-              }
-            >
-              by{' '}
-              <VendorLink vendor={row.vendor}>
-                {row.vendor.toLowerCase()}
-              </VendorLink>
-            </p>
-          </div>
-          <div className='shrink-0 text-right'>
-            <div
-              className={
-                compact
-                  ? 'text-foreground font-mono text-xs font-semibold tabular-nums'
-                  : 'text-foreground font-mono text-sm font-semibold tabular-nums'
-              }
-            >
-              {formatTokens(row.total_tokens)}
-              {!compact && (
-                <>
-                  {' '}
-                  <span className='text-muted-foreground/80 font-normal'>
-                    {t('tokens')}
-                  </span>
-                </>
-              )}
+          <div className='flex min-w-0 flex-col gap-2'>
+            <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5'>
+              <div className='flex min-w-0 items-center gap-3'>
+                <span aria-hidden='true' className='shrink-0'>
+                  {getLobeIcon(row.vendor_icon, 20)}
+                </span>
+                <ModelLink
+                  modelName={row.model_name}
+                  className='type-heading-2xs min-w-0 [overflow-wrap:anywhere]'
+                />
+              </div>
+              <VendorLink
+                vendor={row.vendor}
+                className='text-muted-foreground text-sm'
+              />
             </div>
-            <GrowthText
-              value={row.growth_pct}
-              className={compact ? 'text-[10px]' : 'text-[11px]'}
-            />
+            <div aria-hidden='true' className='h-px w-full'>
+              <div
+                className='bg-primary h-0.5 rounded-full'
+                style={{ width: `${(row.total_tokens / maxHeat) * 100}%` }}
+              />
+            </div>
+          </div>
+          <div className='text-end'>
+            <p className='text-lg tabular-nums'>
+              <span className='sr-only'>{t('Heat')} </span>
+              {formatHeat(row.total_tokens)}
+            </p>
+            <GrowthText value={row.growth_pct} className='text-xs' />
           </div>
         </li>
       ))}
-    </ul>
+    </ol>
   )
 }

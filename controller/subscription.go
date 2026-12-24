@@ -1,134 +1,244 @@
 package controller
 
 import (
+	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
-
-// ---- Shared types ----
 
 type SubscriptionPlanDTO struct {
 	Plan model.SubscriptionPlan `json:"plan"`
-}
-
-type BillingPreferenceRequest struct {
-	BillingPreference string `json:"billing_preference"`
-}
-
-type SubscriptionBalancePayRequest struct {
-	PlanId int `json:"plan_id"`
+	// Models are the models the plan covers today.
+	Models     []string `json:"models"`
+	ModelCount int      `json:"model_count"`
+	// ActiveCount is the number of subscriptions in force, for administrators.
+	ActiveCount *int64 `json:"active_count,omitempty"`
 }
 
 // ---- User APIs ----
 
+// GetSubscriptionPlans is public: visitors compare the plans before signing up.
 func GetSubscriptionPlans(c *gin.Context) {
 	if !operation_setting.IsPaymentComplianceConfirmed() {
 		common.ApiSuccess(c, []SubscriptionPlanDTO{})
 		return
 	}
-
-	var plans []model.SubscriptionPlan
-	if err := model.DB.Where("enabled = ?", true).Order("sort_order desc, id desc").Find(&plans).Error; err != nil {
+	plans, err := model.ListSubscriptionPlans(true)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	eligible, err := model.SubscriptionEligibleModels(model.DB)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	result := make([]SubscriptionPlanDTO, 0, len(plans))
-	for _, p := range plans {
-		p.NormalizeDefaults()
-		result = append(result, SubscriptionPlanDTO{
-			Plan: p,
-		})
+	for _, plan := range plans {
+		models := plan.ResolvedModels(eligible)
+		// Payment product IDs and groups are no business of a visitor. The
+		// commission stays: the referral page tells every user what they earn.
+		plan.StripePriceId, plan.CreemProductId, plan.WaffoPancakeProductId = "", "", ""
+		plan.UpgradeGroup, plan.DowngradeGroup = "", ""
+		result = append(result, SubscriptionPlanDTO{Plan: plan, Models: models, ModelCount: len(models)})
 	}
 	common.ApiSuccess(c, result)
 }
 
-func GetSubscriptionSelf(c *gin.Context) {
+func planBrief(plan *model.SubscriptionPlan, terms model.SubscriptionTerms) gin.H {
+	return gin.H{"id": plan.Id, "title": plan.Title, "i18n": plan.I18n, "level_rank": terms.LevelRank}
+}
+
+func daysLeft(endTime, now int64) int64 {
+	const daySeconds = 24 * 60 * 60
+	return max((endTime-now+daySeconds-1)/daySeconds, 0)
+}
+
+// GetSubscriptionOverview returns everything the console shows about what the
+// user can use now.
+func GetSubscriptionOverview(c *gin.Context) {
 	userId := c.GetInt("id")
-	settingMap, _ := model.GetUserSetting(userId, false)
-	pref := common.NormalizeBillingPreference(settingMap.BillingPreference)
-
-	// Get all subscriptions (including expired)
-	allSubscriptions, err := model.GetAllUserSubscriptions(userId)
+	user, err := model.GetUserById(userId, false)
 	if err != nil {
-		allSubscriptions = []model.SubscriptionSummary{}
+		common.ApiError(c, err)
+		return
 	}
-
-	// Get active subscriptions for backward compatibility
-	activeSubscriptions, err := model.GetAllActiveUserSubscriptions(userId)
+	now := common.GetTimestamp()
+	sub, err := model.GetActiveUserSubscription(userId)
 	if err != nil {
-		activeSubscriptions = []model.SubscriptionSummary{}
+		common.ApiError(c, err)
+		return
 	}
-
+	var current gin.H
+	if sub != nil {
+		if current, err = currentSubscription(sub, now); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
+	vip, err := model.GetUserVip(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	usedToday, err := model.WalletQuotaUsedToday(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	tokens, err := model.CountUserTokens(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	setting := user.GetSetting()
 	common.ApiSuccess(c, gin.H{
-		"billing_preference": pref,
-		"subscriptions":      activeSubscriptions, // all active subscriptions
-		"all_subscriptions":  allSubscriptions,    // all subscriptions including expired
+		"subscription": current,
+		"balance":      user.Quota,
+		"balance_usage": gin.H{
+			"enabled": service.BalanceUsageEnabled(setting), "daily_limit": setting.BalanceDailyLimit, "used_today": usedToday,
+		},
+		"vip": gin.H{
+			"available": operation_setting.GetVipSetting().Enabled, "active": vip.Active(now),
+			"start_time": vip.StartTime, "end_time": vip.EndTime, "period": vip.Period,
+		},
+		"onboarding": gin.H{"has_key": tokens > 0, "has_subscription": sub != nil, "has_request": user.RequestCount > 0},
 	})
 }
 
-func UpdateSubscriptionPreference(c *gin.Context) {
-	userId := c.GetInt("id")
-	var req BillingPreferenceRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+func currentSubscription(sub *model.UserSubscription, now int64) (gin.H, error) {
+	plans, err := model.ListSubscriptionPlans(false)
+	if err != nil {
+		return nil, err
+	}
+	index := slices.IndexFunc(plans, func(plan model.SubscriptionPlan) bool { return plan.Id == sub.PlanId })
+	plan := model.SubscriptionPlan{Id: sub.PlanId, Title: sub.Terms.Title}
+	if index >= 0 {
+		plan = plans[index]
+	}
+	period := sub.Period
+	if period == "" {
+		period = plan.DefaultPeriod()
+	}
+	_, renewable := plan.PriceOf(period)
+	convert := []string{}
+	for _, longer := range model.BillingPeriods[slices.Index(model.BillingPeriods, period)+1:] {
+		if _, ok := plan.PriceOf(longer); ok && plan.Enabled {
+			convert = append(convert, longer)
+		}
+	}
+	models := sub.Terms.Models
+	if sub.Terms.Version == 0 || sub.Terms.AllModels {
+		models = coveredModels(sub.Terms)
+	}
+	return gin.H{
+		"id": sub.Id, "plan": planBrief(&plan, sub.Terms), "period": period,
+		"start_time": sub.StartTime, "end_time": sub.EndTime, "days_left": daysLeft(sub.EndTime, now),
+		"paid_total": sub.PaidTotal, "max_concurrency": sub.Terms.MaxConcurrency, "rpm": sub.Terms.Rpm,
+		"all_models": sub.Terms.AllModels || sub.Terms.Version == 0, "models": models,
+		"windows": sub.Windows(now), "renew_count": sub.RenewCount, "upgrade_count": sub.UpgradeCount,
+		"can_renew": plan.Enabled && renewable,
+		"can_upgrade": slices.ContainsFunc(plans, func(higher model.SubscriptionPlan) bool {
+			_, sold := higher.PriceOf(period)
+			return higher.Enabled && sold && higher.Id != sub.PlanId && higher.LevelRank > sub.Terms.LevelRank
+		}),
+		"convert_periods": convert,
+	}, nil
+}
+
+// coveredModels lists the enabled models a subscription pays for today.
+func coveredModels(terms model.SubscriptionTerms) []string {
+	models := []string{}
+	for _, name := range model.GetEnabledModels() {
+		if terms.AllowsModel(name, model.IsBalanceOnlyModel(name)) {
+			models = append(models, name)
+		}
+	}
+	return models
+}
+
+type balanceUsageRequest struct {
+	Enabled    *bool `json:"enabled"`
+	DailyLimit int   `json:"daily_limit"`
+}
+
+// UpdateBalanceUsage turns pay-as-you-go use of the balance on or off.
+func UpdateBalanceUsage(c *gin.Context) {
+	var req balanceUsageRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.Enabled == nil || req.DailyLimit < 0 || int64(req.DailyLimit) > common.MaxWalletQuota {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	pref := common.NormalizeBillingPreference(req.BillingPreference)
-
-	user, err := model.GetUserById(userId, true)
+	user, err := model.GetUserById(c.GetInt("id"), true)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	current := user.GetSetting()
-	current.BillingPreference = pref
-	if err := model.UpdateUserSetting(user.Id, current); err != nil {
+	setting := user.GetSetting()
+	service.SetBalanceUsage(&setting, *req.Enabled, req.DailyLimit)
+	if err := model.UpdateUserSetting(user.Id, setting); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, gin.H{"billing_preference": pref})
+	common.ApiSuccess(c, gin.H{"enabled": *req.Enabled, "daily_limit": req.DailyLimit})
 }
 
-func SubscriptionRequestBalancePay(c *gin.Context) {
-	if !requirePaymentCompliance(c) {
+func ListSubscriptionOrders(c *gin.Context) {
+	pageInfo := common.GetPageQuery(c)
+	orders, total, err := model.ListSubscriptionOrders(c.GetInt("id"), pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	if err != nil {
+		common.ApiError(c, err)
 		return
 	}
+	pageInfo.SetTotal(int(total))
+	pageInfo.SetItems(orders)
+	common.ApiSuccess(c, pageInfo)
+}
 
-	userId := c.GetInt("id")
-	var req SubscriptionBalancePayRequest
-	if err := c.ShouldBindJSON(&req); err != nil || req.PlanId <= 0 {
+// GetSubscriptionUsageDays returns the user's daily usage, today included.
+func GetSubscriptionUsageDays(c *gin.Context) {
+	days, err := strconv.Atoi(c.DefaultQuery("days", "30"))
+	if err != nil || days < 1 || days > 366 {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-
-	if err := model.PurchaseSubscriptionWithBalance(userId, req.PlanId); err != nil {
+	now := common.GetTimestamp()
+	rows, err := model.GetUsageDays(c.GetInt("id"), model.UsageDayStart(now, days-1), now)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, nil)
+	common.ApiSuccess(c, rows)
 }
 
 // ---- Admin APIs ----
 
 func AdminListSubscriptionPlans(c *gin.Context) {
-	var plans []model.SubscriptionPlan
-	if err := model.DB.Order("sort_order desc, id desc").Find(&plans).Error; err != nil {
+	plans, err := model.ListSubscriptionPlans(false)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	counts, err := model.CountActiveSubscriptionsByPlan()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	eligible, err := model.SubscriptionEligibleModels(model.DB)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	result := make([]SubscriptionPlanDTO, 0, len(plans))
-	for _, p := range plans {
-		p.NormalizeDefaults()
-		result = append(result, SubscriptionPlanDTO{
-			Plan: p,
-		})
+	for _, plan := range plans {
+		models := plan.ResolvedModels(eligible)
+		result = append(result, SubscriptionPlanDTO{Plan: plan, Models: models, ModelCount: len(models), ActiveCount: common.GetPointer(counts[plan.Id])})
 	}
 	common.ApiSuccess(c, result)
 }
@@ -137,186 +247,63 @@ type AdminUpsertSubscriptionPlanRequest struct {
 	Plan model.SubscriptionPlan `json:"plan"`
 }
 
+// bindSubscriptionPlan reads and checks a plan from the request. It has
+// replied when it returns false.
+func bindSubscriptionPlan(c *gin.Context) (*model.SubscriptionPlan, bool) {
+	var req AdminUpsertSubscriptionPlanRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return nil, false
+	}
+	plan := &req.Plan
+	if err := plan.Validate(); err != nil {
+		common.ApiError(c, err)
+		return nil, false
+	}
+	for _, group := range []struct{ name, message string }{
+		{plan.UpgradeGroup, "Upgrade group does not exist"}, {plan.DowngradeGroup, "Downgrade group does not exist"},
+	} {
+		if _, ok := ratio_setting.GetGroupRatioCopy()[group.name]; group.name != "" && !ok {
+			common.ApiErrorT(c, group.message)
+			return nil, false
+		}
+	}
+	return plan, true
+}
+
 func AdminCreateSubscriptionPlan(c *gin.Context) {
 	if !requirePaymentCompliance(c) {
 		return
 	}
-
-	var req AdminUpsertSubscriptionPlanRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiErrorT(c, "Invalid parameters")
+	plan, ok := bindSubscriptionPlan(c)
+	if !ok {
 		return
 	}
-	req.Plan.Id = 0
-	if strings.TrimSpace(req.Plan.Title) == "" {
-		common.ApiErrorT(c, "Subscription plan title cannot be empty")
-		return
-	}
-	if req.Plan.PriceAmount < 0 {
-		common.ApiErrorT(c, "Price cannot be negative")
-		return
-	}
-	if req.Plan.PriceAmount > 9999 {
-		common.ApiErrorT(c, "Price cannot exceed 9999")
-		return
-	}
-	if req.Plan.Currency == "" {
-		req.Plan.Currency = "USD"
-	}
-	req.Plan.Currency = "USD"
-	if req.Plan.AllowBalancePay == nil {
-		req.Plan.AllowBalancePay = common.GetPointer(true)
-	}
-	if req.Plan.AllowWalletOverflow == nil {
-		req.Plan.AllowWalletOverflow = common.GetPointer(true)
-	}
-	if req.Plan.DurationUnit == "" {
-		req.Plan.DurationUnit = model.SubscriptionDurationMonth
-	}
-	if req.Plan.DurationValue <= 0 && req.Plan.DurationUnit != model.SubscriptionDurationCustom {
-		req.Plan.DurationValue = 1
-	}
-	if req.Plan.MaxPurchasePerUser < 0 {
-		common.ApiErrorT(c, "Purchase limit cannot be negative")
-		return
-	}
-	if req.Plan.TotalAmount < 0 {
-		common.ApiErrorT(c, "Total quota cannot be negative")
-		return
-	}
-	req.Plan.UpgradeGroup = strings.TrimSpace(req.Plan.UpgradeGroup)
-	if req.Plan.UpgradeGroup != "" {
-		if _, ok := ratio_setting.GetGroupRatioCopy()[req.Plan.UpgradeGroup]; !ok {
-			common.ApiErrorT(c, "Upgrade group does not exist")
-			return
-		}
-	}
-	req.Plan.DowngradeGroup = strings.TrimSpace(req.Plan.DowngradeGroup)
-	if req.Plan.DowngradeGroup != "" {
-		if _, ok := ratio_setting.GetGroupRatioCopy()[req.Plan.DowngradeGroup]; !ok {
-			common.ApiErrorT(c, "Downgrade group does not exist")
-			return
-		}
-	}
-	req.Plan.QuotaResetPeriod = model.NormalizeResetPeriod(req.Plan.QuotaResetPeriod)
-	if req.Plan.QuotaResetPeriod == model.SubscriptionResetCustom && req.Plan.QuotaResetCustomSeconds <= 0 {
-		common.ApiErrorT(c, "Custom reset cycle must be greater than 0 seconds")
-		return
-	}
-	err := model.DB.Create(&req.Plan).Error
-	if err != nil {
+	if err := model.CreateSubscriptionPlan(plan); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	model.InvalidateSubscriptionPlanCache(req.Plan.Id)
-	common.ApiSuccess(c, req.Plan)
+	common.ApiSuccess(c, plan)
 }
 
 func AdminUpdateSubscriptionPlan(c *gin.Context) {
 	if !requirePaymentCompliance(c) {
 		return
 	}
-
 	id, _ := strconv.Atoi(c.Param("id"))
 	if id <= 0 {
 		common.ApiErrorT(c, "Invalid ID")
 		return
 	}
-	var req AdminUpsertSubscriptionPlanRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiErrorT(c, "Invalid parameters")
+	plan, ok := bindSubscriptionPlan(c)
+	if !ok {
 		return
 	}
-	if strings.TrimSpace(req.Plan.Title) == "" {
-		common.ApiErrorT(c, "Subscription plan title cannot be empty")
-		return
-	}
-	if req.Plan.PriceAmount < 0 {
-		common.ApiErrorT(c, "Price cannot be negative")
-		return
-	}
-	if req.Plan.PriceAmount > 9999 {
-		common.ApiErrorT(c, "Price cannot exceed 9999")
-		return
-	}
-	req.Plan.Id = id
-	if req.Plan.Currency == "" {
-		req.Plan.Currency = "USD"
-	}
-	req.Plan.Currency = "USD"
-	if req.Plan.DurationUnit == "" {
-		req.Plan.DurationUnit = model.SubscriptionDurationMonth
-	}
-	if req.Plan.DurationValue <= 0 && req.Plan.DurationUnit != model.SubscriptionDurationCustom {
-		req.Plan.DurationValue = 1
-	}
-	if req.Plan.MaxPurchasePerUser < 0 {
-		common.ApiErrorT(c, "Purchase limit cannot be negative")
-		return
-	}
-	if req.Plan.TotalAmount < 0 {
-		common.ApiErrorT(c, "Total quota cannot be negative")
-		return
-	}
-	req.Plan.UpgradeGroup = strings.TrimSpace(req.Plan.UpgradeGroup)
-	if req.Plan.UpgradeGroup != "" {
-		if _, ok := ratio_setting.GetGroupRatioCopy()[req.Plan.UpgradeGroup]; !ok {
-			common.ApiErrorT(c, "Upgrade group does not exist")
-			return
-		}
-	}
-	req.Plan.DowngradeGroup = strings.TrimSpace(req.Plan.DowngradeGroup)
-	if req.Plan.DowngradeGroup != "" {
-		if _, ok := ratio_setting.GetGroupRatioCopy()[req.Plan.DowngradeGroup]; !ok {
-			common.ApiErrorT(c, "Downgrade group does not exist")
-			return
-		}
-	}
-	req.Plan.QuotaResetPeriod = model.NormalizeResetPeriod(req.Plan.QuotaResetPeriod)
-	if req.Plan.QuotaResetPeriod == model.SubscriptionResetCustom && req.Plan.QuotaResetCustomSeconds <= 0 {
-		common.ApiErrorT(c, "Custom reset cycle must be greater than 0 seconds")
-		return
-	}
-
-	err := model.DB.Transaction(func(tx *gorm.DB) error {
-		// update plan (allow zero values updates with map)
-		updateMap := map[string]any{
-			"title":                      req.Plan.Title,
-			"subtitle":                   req.Plan.Subtitle,
-			"price_amount":               req.Plan.PriceAmount,
-			"currency":                   req.Plan.Currency,
-			"duration_unit":              req.Plan.DurationUnit,
-			"duration_value":             req.Plan.DurationValue,
-			"custom_seconds":             req.Plan.CustomSeconds,
-			"enabled":                    req.Plan.Enabled,
-			"sort_order":                 req.Plan.SortOrder,
-			"stripe_price_id":            req.Plan.StripePriceId,
-			"creem_product_id":           req.Plan.CreemProductId,
-			"waffo_pancake_product_id":   req.Plan.WaffoPancakeProductId,
-			"max_purchase_per_user":      req.Plan.MaxPurchasePerUser,
-			"total_amount":               req.Plan.TotalAmount,
-			"upgrade_group":              req.Plan.UpgradeGroup,
-			"downgrade_group":            req.Plan.DowngradeGroup,
-			"quota_reset_period":         req.Plan.QuotaResetPeriod,
-			"quota_reset_custom_seconds": req.Plan.QuotaResetCustomSeconds,
-			"updated_at":                 common.GetTimestamp(),
-		}
-		if req.Plan.AllowBalancePay != nil {
-			updateMap["allow_balance_pay"] = *req.Plan.AllowBalancePay
-		}
-		if req.Plan.AllowWalletOverflow != nil {
-			updateMap["allow_wallet_overflow"] = *req.Plan.AllowWalletOverflow
-		}
-		if err := tx.Model(&model.SubscriptionPlan{}).Where("id = ?", id).Updates(updateMap).Error; err != nil {
-			return err
-		}
-		return nil
-	})
-	if err != nil {
+	plan.Id = id
+	if err := model.UpdateSubscriptionPlan(plan); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	model.InvalidateSubscriptionPlanCache(id)
 	common.ApiSuccess(c, nil)
 }
 
@@ -362,12 +349,22 @@ func AdminBindSubscription(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	msg, err := model.AdminBindSubscription(req.UserId, req.PlanId, "")
+	grantDefaultPeriod(c, req.UserId, req.PlanId)
+}
+
+// grantDefaultPeriod opens or extends a user's subscription by the shortest
+// period of the plan.
+func grantDefaultPeriod(c *gin.Context, userId, planId int) {
+	plan, err := model.GetSubscriptionPlanById(planId)
 	if err != nil {
+		common.ApiErrorT(c, "Subscription plan does not exist")
+		return
+	}
+	if _, err := model.GrantSubscription(userId, planId, plan.DefaultPeriod(), model.OrderTypeGrant); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	subscriptionChangeSuccess(c, msg)
+	common.ApiSuccess(c, nil)
 }
 
 // subscriptionChangeSuccess replies to an admin subscription change. notice
@@ -443,12 +440,7 @@ func AdminCreateUserSubscription(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	msg, err := model.AdminBindSubscription(userId, req.PlanId, "")
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	subscriptionChangeSuccess(c, msg)
+	grantDefaultPeriod(c, userId, req.PlanId)
 }
 
 func AdminResetUserSubscriptionsByPlan(c *gin.Context) {

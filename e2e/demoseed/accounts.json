@@ -1,0 +1,7 @@
+[
+  { "username": "admin", "password": "Demo-admin-2026", "role": 100, "display_name": "站长", "note": "管理后台" },
+  { "username": "demo", "password": "Demo-user-2026", "role": 1, "display_name": "林知夏", "note": "专业版订阅用户，有用量、订单、邀请返佣" },
+  { "username": "newbie", "password": "Demo-new-2026", "role": 1, "display_name": "新用户", "note": "刚注册：只有默认 Key 和 $40 余额，没有订阅，看新手引导和首次购买" },
+  { "username": "vipuser", "password": "Demo-vip-2026", "role": 1, "display_name": "周南", "note": "不订阅，VIP 会员，按量付费" },
+  { "username": "expiring", "password": "Demo-expire-2026", "role": 1, "display_name": "沈砚", "note": "入门版即将到期，窗口接近用满" }
+]

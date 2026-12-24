@@ -105,7 +105,7 @@ export function useModelsColumns(
           const vendor = vendorMap.get(model.vendor_id ?? 0)
           const iconKey = model.icon || vendor?.icon || model.model_name[0]
           return (
-            <div className='flex max-w-[320px] min-w-0 items-start gap-2.5 py-1'>
+            <div className='flex max-w-80 min-w-0 items-start gap-2.5 py-1'>
               <span className='mt-1 flex size-6 shrink-0 items-center justify-center'>
                 {getLobeIcon(iconKey, 24)}
               </span>
@@ -262,15 +262,13 @@ export function useModelsColumns(
       {
         accessorKey: 'sync_official',
         header: () => (
-          <TruncatedCell className='max-w-[120px]'>
-            {t('Sync policy')}
-          </TruncatedCell>
+          <TruncatedCell className='max-w-30'>{t('Sync policy')}</TruncatedCell>
         ),
         size: 145,
         enableSorting: false,
         meta: { mobileHidden: true, label: t('Sync policy') },
         cell: ({ row }) => (
-          <TruncatedCell className='text-muted-foreground max-w-[120px] text-sm'>
+          <TruncatedCell className='text-muted-foreground max-w-30 text-sm'>
             {row.original.id > 0 &&
               (row.original.sync_official
                 ? t('Allow updates')

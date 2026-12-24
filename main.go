@@ -301,6 +301,9 @@ func main() {
 	if common.DataExportEnabled {
 		model.SaveQuotaDataCache()
 	}
+	if err := model.FlushUsage(); err != nil {
+		common.SysError(common.LogText("failed to save daily usage: %s", err.Error()))
+	}
 	common.SysLog(common.LogText("server exited"))
 }
 
@@ -381,6 +384,7 @@ func InitResources() error {
 		return err
 	}
 	model.StartOverviewProjector()
+	model.StartUsageRollup()
 	service.StartChannelLimitLeaseWorker()
 	service.StartTaskChannelLimitWorker()
 	controller.StartSupplierValidationWorker()

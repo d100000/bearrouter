@@ -28,15 +28,17 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { formatQuota, formatTimestampToDate } from '@/lib/format'
+import { formatTimestampToDate } from '@/lib/format'
 
 import { REDEMPTION_FILTER_EXPIRED, REDEMPTION_STATUSES } from '../constants'
+import { useRedemptionValue } from '../hooks/use-redemption-value'
 import { isRedemptionExpired, isTimestampExpired } from '../lib'
 import type { Redemption } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
 
 export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
   const { t } = useTranslation()
+  const getValue = useRedemptionValue()
   return [
     {
       id: 'select',
@@ -66,9 +68,7 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
       header: t('ID'),
       meta: { mobileHidden: true },
       cell: ({ row }) => {
-        return (
-          <TableId value={row.getValue('id') as number} className='w-[60px]' />
-        )
+        return <TableId value={row.getValue('id') as number} className='w-15' />
       },
       size: 80,
     },
@@ -156,19 +156,16 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
     },
     {
       accessorKey: 'quota',
-      header: t('Quota'),
-      cell: ({ row }) => {
-        const quota = row.getValue('quota') as number
-        return (
-          <StatusBadge
-            label={formatQuota(quota)}
-            variant='neutral'
-            copyable={false}
-            className='-ml-1.5'
-          />
-        )
-      },
-      size: 120,
+      header: t('Balance or plan'),
+      cell: ({ row }) => (
+        <StatusBadge
+          label={getValue(row.original)}
+          variant='neutral'
+          copyable={false}
+          className='-ml-1.5'
+        />
+      ),
+      size: 170,
     },
     {
       accessorKey: 'created_time',
@@ -176,7 +173,7 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
       meta: { mobileHidden: true },
       cell: ({ row }) => {
         return (
-          <div className='min-w-[160px] font-mono text-sm'>
+          <div className='min-w-40 font-mono text-sm'>
             {formatTimestampToDate(row.getValue('created_time'))}
           </div>
         )
@@ -202,7 +199,7 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
         const isExpired = isTimestampExpired(expiredTime)
         return (
           <div
-            className={`min-w-[160px] font-mono text-sm ${isExpired ? 'text-destructive' : ''}`}
+            className={`min-w-40 font-mono text-sm ${isExpired ? 'text-destructive' : ''}`}
           >
             {formatTimestampToDate(expiredTime)}
           </div>

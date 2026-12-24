@@ -85,7 +85,7 @@ export function LogsFilterInput(props: ComponentProps<typeof Input>) {
     <Input
       {...props}
       autoComplete='off'
-      className={cn('h-8 min-w-0 text-sm leading-5', props.className)}
+      className={cn('h-10 min-w-0 text-sm leading-5', props.className)}
     />
   )
 }
@@ -126,7 +126,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
     >
       {advancedOpen ? t('Collapse') : t('Expand')}
       {activeAdvancedCount > 0 && (
-        <Badge className='ml-0.5 size-5 justify-center p-0 text-[10px]'>
+        <Badge className='ml-0.5 size-5 justify-center p-0 text-xs'>
           {activeAdvancedCount}
         </Badge>
       )}
@@ -165,7 +165,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                     <Badge
                       className={cn(
                         !props.compactMobile &&
-                          'ml-0.5 size-5 justify-center p-0 text-[10px]'
+                          'ml-0.5 size-5 justify-center p-0 text-xs'
                       )}
                     >
                       {activeMobileFilterCount}

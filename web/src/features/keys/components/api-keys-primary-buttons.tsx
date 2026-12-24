@@ -20,7 +20,6 @@ import { ChevronDown, Globe, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
-import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import {
   Item,
@@ -37,47 +36,30 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
-import { useStatus } from '@/hooks/use-status'
 
 import { useApiKeys } from './api-keys-provider'
 
 export function ApiKeysPrimaryButtons() {
   const { t } = useTranslation()
   const { setOpen } = useApiKeys()
-  const { status, loading } = useStatus()
   const { items } = useApiInfo()
-  const serverAddress =
-    (typeof status?.server_address === 'string' &&
-      status.server_address.trim()) ||
-    ''
-  const addresses = items.length
-    ? items
-    : [
-        {
-          url: serverAddress || window.location.origin,
-          route: serverAddress ? t('Default API address') : t('Current domain'),
-          description: '',
-        },
-      ]
 
   return (
     <div className='flex flex-wrap gap-2'>
-      <Popover>
-        <PopoverTrigger render={<Button variant='outline' size='sm' />}>
-          <Globe aria-hidden='true' />
-          {t('API Addresses')}
-          <ChevronDown aria-hidden='true' />
-        </PopoverTrigger>
-        <PopoverContent
-          align='end'
-          className='max-h-[min(28rem,var(--available-height))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto'
-        >
-          <PopoverTitle>{t('API Addresses')}</PopoverTitle>
-          {loading ? (
-            <LoadingState inline size='sm' message={t('Loading...')} />
-          ) : (
+      {items.length > 0 && (
+        <Popover>
+          <PopoverTrigger render={<Button variant='outline' />}>
+            <Globe aria-hidden='true' />
+            {t('API Addresses')}
+            <ChevronDown aria-hidden='true' />
+          </PopoverTrigger>
+          <PopoverContent
+            align='end'
+            className='max-h-[min(28rem,var(--available-height))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto'
+          >
+            <PopoverTitle>{t('API Addresses')}</PopoverTitle>
             <ItemGroup>
-              {addresses.map((address) => (
+              {items.map((address) => (
                 <Item
                   key={address.url}
                   role='listitem'
@@ -109,11 +91,11 @@ export function ApiKeysPrimaryButtons() {
                 </Item>
               ))}
             </ItemGroup>
-          )}
-        </PopoverContent>
-      </Popover>
-      <Button size='sm' onClick={() => setOpen('create')}>
-        <Plus className='h-4 w-4' />
+          </PopoverContent>
+        </Popover>
+      )}
+      <Button onClick={() => setOpen('create')}>
+        <Plus aria-hidden='true' />
         {t('Create API Key')}
       </Button>
     </div>

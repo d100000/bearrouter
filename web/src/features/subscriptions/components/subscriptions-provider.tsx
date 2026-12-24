@@ -16,24 +16,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import React, { useState } from 'react'
 
-import {
-  getOptionValue,
-  useSystemOptions,
-} from '@/features/system-settings/hooks/use-system-options'
+import { publicPlansQueryOptions } from '@/features/plans/api'
+import { getTopupInfo } from '@/features/wallet/api'
 import useDialogState from '@/hooks/use-dialog'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
-import type { PlanRecord, SubscriptionsDialogType } from '../types'
-
-const CURRENT_COMPLIANCE_TERMS_VERSION = 'v1'
+import {
+  ADMIN_PLANS_QUERY_KEY,
+  SUBSCRIPTION_MODELS_QUERY_KEY,
+} from '../hooks/use-admin-plans'
+import type { AdminPlanRecord, SubscriptionsDialogType } from '../types'
 
 type SubscriptionsContextType = {
   open: SubscriptionsDialogType | null
   setOpen: (str: SubscriptionsDialogType | null) => void
-  currentRow: PlanRecord | null
-  setCurrentRow: React.Dispatch<React.SetStateAction<PlanRecord | null>>
-  refreshTrigger: number
+  currentRow: AdminPlanRecord | null
+  setCurrentRow: React.Dispatch<React.SetStateAction<AdminPlanRecord | null>>
   triggerRefresh: () => void
   complianceConfirmed: boolean
 }
@@ -47,19 +48,27 @@ export function SubscriptionsProvider({
   children: React.ReactNode
 }) {
   const [open, setOpen] = useDialogState<SubscriptionsDialogType>(null)
-  const [currentRow, setCurrentRow] = useState<PlanRecord | null>(null)
-  const [refreshTrigger, setRefreshTrigger] = useState(0)
-  const { data } = useSystemOptions()
-  const complianceOptions = getOptionValue(data?.data, {
-    'payment_setting.compliance_confirmed': false,
-    'payment_setting.compliance_terms_version': '',
+  const [currentRow, setCurrentRow] = useState<AdminPlanRecord | null>(null)
+  const queryClient = useQueryClient()
+  // The site options are for the root user only; plans are for every admin.
+  const { data } = useQuery({
+    queryKey: ['topup-info'],
+    queryFn: async () => requireServerSuccess(await getTopupInfo()),
   })
-  const complianceConfirmed =
-    complianceOptions['payment_setting.compliance_confirmed'] &&
-    complianceOptions['payment_setting.compliance_terms_version'] ===
-      CURRENT_COMPLIANCE_TERMS_VERSION
+  const complianceConfirmed = data?.data?.payment_compliance_confirmed === true
 
-  const triggerRefresh = () => setRefreshTrigger((prev) => prev + 1)
+  // A plan decides which models it offers, so the model tab changes with it,
+  // and so do the public pages an administrator checks next.
+  const triggerRefresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ADMIN_PLANS_QUERY_KEY })
+    void queryClient.invalidateQueries({
+      queryKey: SUBSCRIPTION_MODELS_QUERY_KEY,
+    })
+    void queryClient.invalidateQueries({
+      queryKey: publicPlansQueryOptions.queryKey,
+    })
+    void queryClient.invalidateQueries({ queryKey: ['pricing'] })
+  }
 
   return (
     <SubscriptionsContext
@@ -68,7 +77,6 @@ export function SubscriptionsProvider({
         setOpen,
         currentRow,
         setCurrentRow,
-        refreshTrigger,
         triggerRefresh,
         complianceConfirmed,
       }}

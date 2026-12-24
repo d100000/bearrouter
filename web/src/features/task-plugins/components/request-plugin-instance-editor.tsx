@@ -433,7 +433,9 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
     >
       <div
         className={
-          plugin ? 'grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]' : 'space-y-7'
+          plugin
+            ? 'grid gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem]'
+            : 'space-y-7'
         }
       >
         <form

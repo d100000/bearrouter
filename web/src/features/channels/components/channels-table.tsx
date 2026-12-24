@@ -603,7 +603,7 @@ export function ChannelsTable() {
                   onChange={onModelFilterInputChange}
                   onCompositionStart={onModelFilterCompositionStart}
                   onCompositionEnd={onModelFilterCompositionEnd}
-                  className='w-full sm:w-[150px] lg:w-[180px]'
+                  className='w-full sm:w-37.5 lg:w-45'
                 />
               ),
               filters: [

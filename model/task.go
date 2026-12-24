@@ -220,6 +220,8 @@ type TaskPluginAuthorSnapshot struct {
 type TaskBillingContext struct {
 	ModelPrice      float64                      `json:"model_price,omitempty"`       // 模型单价
 	GroupRatio      float64                      `json:"group_ratio,omitempty"`       // 分组倍率
+	WalletRatio     float64                      `json:"wallet_ratio,omitempty"`      // 余额扣费系数（用户倍率或 VIP 折扣），订阅计费时为 0
+	PlanId          int                          `json:"plan_id,omitempty"`           // 提交时的订阅套餐
 	ModelRatio      float64                      `json:"model_ratio,omitempty"`       // 模型倍率
 	OtherRatios     map[string]float64           `json:"other_ratios,omitempty"`      // 附加倍率（时长、分辨率等）
 	OriginModelName string                       `json:"origin_model_name,omitempty"` // 模型名称，必须为OriginModelName

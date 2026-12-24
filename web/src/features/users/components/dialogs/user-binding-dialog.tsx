@@ -428,7 +428,7 @@ export function UserBindingDialog(props: Props) {
                               />
                             )}
                           </div>
-                          <p className='text-muted-foreground max-w-[140px] truncate text-xs'>
+                          <p className='text-muted-foreground max-w-35 truncate text-xs'>
                             {binding.isBound ? binding.value : t('Not bound')}
                           </p>
                         </div>

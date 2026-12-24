@@ -18,10 +18,16 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, test } from 'vitest'
 
-import { resources } from '../config'
+import en from '../locales/en.json'
+import fr from '../locales/fr.json'
+import ja from '../locales/ja.json'
+import ru from '../locales/ru.json'
+import vi from '../locales/vi.json'
+import zhTW from '../locales/zh-TW.json'
+import zh from '../locales/zh.json'
 
 describe('common usage log table headers', () => {
-  test.each(Object.entries(resources))(
+  test.each(Object.entries({ en, fr, ja, ru, vi, zh, zhTW }))(
     '%s gives the Time and Timing columns different headers',
     (_, locale) => {
       expect(locale.translation.Timing).not.toBe(locale.translation.Time)

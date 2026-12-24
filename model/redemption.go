@@ -23,6 +23,24 @@ type Redemption struct {
 	UsedUserId   int            `json:"used_user_id"`
 	DeletedAt    gorm.DeletedAt `gorm:"index"`
 	ExpiredTime  int64          `json:"expired_time" gorm:"bigint"` // 过期时间，0 表示不过期
+	// PlanId makes the code open Period of a subscription instead of adding quota.
+	PlanId int    `json:"plan_id" gorm:"type:int;not null;default:0"`
+	Period string `json:"period" gorm:"type:varchar(16);not null;default:''"`
+}
+
+// validate checks what the code gives before it is saved.
+func (redemption *Redemption) validate() error {
+	if redemption.PlanId > 0 {
+		if !ValidBillingPeriod(redemption.Period) {
+			return common.NewMessage("Invalid billing period")
+		}
+		redemption.Quota = 0
+		return nil
+	}
+	if redemption.Quota <= 0 {
+		return errors.New("redemption quota must be positive")
+	}
+	return common.ValidateWalletQuota(redemption.Quota)
 }
 
 func GetAllRedemptions(startIdx int, num int) (redemptions []*Redemption, total int64, err error) {
@@ -133,12 +151,14 @@ func GetRedemptionById(id int) (*Redemption, error) {
 	return &redemption, err
 }
 
-func Redeem(key string, userId int) (quota int, err error) {
+// Redeem uses a code. A code for a subscription returns the subscription it
+// opened or extended and no quota.
+func Redeem(key string, userId int) (quota int, sub *UserSubscription, err error) {
 	if key == "" {
-		return 0, errors.New("redemption code not provided")
+		return 0, nil, errors.New("redemption code not provided")
 	}
 	if userId == 0 {
-		return 0, errors.New("invalid user id")
+		return 0, nil, errors.New("invalid user id")
 	}
 	redemption := &Redemption{}
 
@@ -174,27 +194,40 @@ func Redeem(key string, userId int) (quota int, err error) {
 		if result.RowsAffected == 0 {
 			return errors.New("redemption code already used")
 		}
+		if redemption.PlanId > 0 {
+			return grantSubscriptionTx(tx, userId, redemption.PlanId, redemption.Period, OrderTypeRedeem)
+		}
 		return creditTopUpQuota(tx, userId, redemption.Quota, nil)
 	})
 	if err != nil {
 		common.SysError(common.LogText("redemption failed: %s", err.Error()))
-		return 0, ErrRedeemFailed
+		// Why a valid subscription code cannot be used yet helps its owner.
+		var refusal *common.Message
+		if redemption.PlanId > 0 && errors.As(err, &refusal) {
+			return 0, nil, refusal
+		}
+		return 0, nil, ErrRedeemFailed
+	}
+	if redemption.PlanId > 0 {
+		refreshSubscriptionUserGroupCache(userId, common.LogText("redemption"))
+		RecordLog(userId, LogTypeTopup, common.NewMessage("Opened a subscription with a redemption code, code ID {{id}}", map[string]any{"id": redemption.Id}))
+		sub, err = GetActiveUserSubscription(userId)
+		return 0, sub, err
 	}
 	syncCreditUserQuotaCache(userId, redemption.Quota, common.LogText("redemption"))
 	RecordLog(userId, LogTypeTopup, common.NewMessage("Topped up {{quota}} with a redemption code, code ID {{id}}", map[string]any{"quota": logger.FormatQuota(redemption.Quota), "id": redemption.Id}))
-	return redemption.Quota, nil
+	return redemption.Quota, nil, nil
 }
 
 func (redemption *Redemption) Insert() error {
-	if redemption.Quota <= 0 {
-		return errors.New("redemption quota must be positive")
-	}
-	if err := common.ValidateWalletQuota(redemption.Quota); err != nil {
+	if err := redemption.validate(); err != nil {
 		return err
 	}
-	var err error
-	err = DB.Create(redemption).Error
-	return err
+	if err := DB.Create(redemption).Error; err != nil || redemption.PlanId == 0 {
+		return err
+	}
+	// The column default would otherwise give a subscription code a quota.
+	return DB.Model(redemption).Update("quota", 0).Error
 }
 
 func (redemption *Redemption) SelectUpdate() error {
@@ -204,14 +237,11 @@ func (redemption *Redemption) SelectUpdate() error {
 
 // Update Make sure your token's fields is completed, because this will update non-zero values
 func (redemption *Redemption) Update() error {
-	if redemption.Quota <= 0 {
-		return errors.New("redemption quota must be positive")
-	}
-	if err := common.ValidateWalletQuota(redemption.Quota); err != nil {
+	if err := redemption.validate(); err != nil {
 		return err
 	}
 	var err error
-	err = DB.Model(redemption).Select("name", "status", "quota", "redeemed_time", "expired_time").Updates(redemption).Error
+	err = DB.Model(redemption).Select("name", "status", "quota", "redeemed_time", "expired_time", "plan_id", "period").Updates(redemption).Error
 	return err
 }
 

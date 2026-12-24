@@ -64,10 +64,12 @@ func TestMain(m *testing.M) {
 		&model.Channel{},
 		&model.Midjourney{},
 		&model.TopUp{},
-		&model.UserSubscription{},
 		&model.SystemTask{},
 		&model.SystemTaskLock{},
 	); err != nil {
+		panic("failed to migrate: " + err.Error())
+	}
+	if err := db.AutoMigrate(model.MembershipTables()...); err != nil {
 		panic("failed to migrate: " + err.Error())
 	}
 

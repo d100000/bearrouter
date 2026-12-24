@@ -30,18 +30,19 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/sonner'
 import { api } from '@/lib/api'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { formatCooldown, readAuthCooldownSeconds } from '../lib/auth-cooldown'
 import { createSignupBehaviorRecorder } from '../lib/signup-behavior'
 import { UserAuthForm } from '../sign-in/components/user-auth-form'
 import { SignUp } from '../sign-up'
 
-async function renderAuthPage(page: () => React.ReactNode) {
+async function renderAuthPage(page: () => React.ReactNode, entry = '/') {
   const client = new QueryClient()
   client.setQueryData(STATUS_QUERY_KEY, { email_verification: false })
   const router = createRouter({
     routeTree: createRootRoute({ component: page }),
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    history: createMemoryHistory({ initialEntries: [entry] }),
   })
   render(
     <QueryClientProvider client={client}>
@@ -50,6 +51,7 @@ async function renderAuthPage(page: () => React.ReactNode) {
     </QueryClientProvider>
   )
   await screen.findByRole('button', { name: /Create account|Sign in/ })
+  return router
 }
 
 function mockChallenges() {
@@ -81,6 +83,7 @@ async function fillAccount(user: ReturnType<typeof userEvent.setup>) {
 }
 
 afterEach(() => {
+  useAuthStore.getState().auth.reset()
   vi.restoreAllMocks()
 })
 
@@ -354,20 +357,65 @@ it('hides the previous question when a new one cannot be loaded', async () => {
   ).toBeVisible()
 }, 15000)
 
-it('registers as before when the server asks no question', async () => {
+it('signs a new account in and opens the page it came for', async () => {
   const user = userEvent.setup()
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: { enabled: false } },
   })
-  const post = vi
-    .spyOn(api, 'post')
-    .mockResolvedValue({ data: { success: true } })
-  await renderAuthPage(SignUp)
+  const post = vi.spyOn(api, 'post').mockImplementation(async (url) => ({
+    data: url.startsWith('/api/user/login')
+      ? {
+          success: true,
+          data: {
+            access_token: 'signed-in',
+            token_type: 'Bearer',
+            access_expires_at: 9999999999,
+            user: { id: 7, username: 'newuser', role: 1 },
+            session: {
+              sid: 'new-session',
+              current: true,
+              login_method: 'password',
+              ip: '',
+              user_agent: '',
+              created_at: 1,
+              last_active_at: 1,
+              expires_at: 9999999999,
+            },
+          },
+        }
+      : { success: true },
+  }))
+  const router = await renderAuthPage(
+    SignUp,
+    '/?redirect=%2Fsubscription%3Fplan%3D2%26period%3Dyear'
+  )
   await fillAccount(user)
   expect(screen.queryByText(/Verification: what is/)).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Create account' }))
-  await waitFor(() => expect(post).toHaveBeenCalledOnce())
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  expect(post.mock.calls[0][0]).toBe('/api/user/register')
   expect(post.mock.calls[0][1]).not.toHaveProperty('challenge_token')
+  expect(post.mock.calls[1][1]).toMatchObject({ username: 'newuser' })
+  await waitFor(() =>
+    expect(router.state.location.href).toBe('/subscription?plan=2&period=year')
+  )
+})
+
+it('asks a new account to sign in when the automatic sign-in is refused', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { enabled: false } },
+  })
+  vi.spyOn(api, 'post').mockImplementation(async (url) => ({
+    data: { success: !url.startsWith('/api/user/login') },
+  }))
+  const router = await renderAuthPage(SignUp)
+  await fillAccount(user)
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+  expect(
+    await screen.findByText('Account created! Please sign in')
+  ).toBeVisible()
+  await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'))
 })
 
 it('shows the sign-in countdown and blocks the button after the tenth failure', async () => {

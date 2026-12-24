@@ -113,8 +113,8 @@ export function JsonCodeEditor({
       plugins: editorPlugins,
       styles: {
         color: 'inherit',
-        fontSize: '0.75rem',
-        lineHeight: '1.25rem',
+        fontSize: '0.875rem',
+        lineHeight: '1.375rem',
         minHeight: '100%',
         overflow: 'hidden',
         padding: '0.5rem 0.75rem 0.5rem 0.5rem',
@@ -276,15 +276,13 @@ export function JsonCodeEditor({
         <div className='text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs font-medium'>
           <Braces className='h-3.5 w-3.5' aria-hidden='true' />
           <span>{t('JSON')}</span>
-          <span className='text-muted-foreground/70 font-mono'>
-            {cursorText}
-          </span>
+          <span className='text-muted-foreground font-mono'>{cursorText}</span>
         </div>
         <div className='flex items-center gap-2'>
           <span
             className={cn(
               'flex items-center gap-1 text-xs',
-              jsonStatus.isValid ? 'text-emerald-600' : 'text-destructive'
+              jsonStatus.isValid ? 'text-success' : 'text-destructive'
             )}
           >
             {jsonStatus.isValid ? (
@@ -327,7 +325,7 @@ export function JsonCodeEditor({
       >
         <div
           ref={mountRef}
-          className='json-code-editor-yace text-foreground h-full font-mono text-xs leading-5'
+          className='json-code-editor-yace text-foreground h-full font-mono text-xs leading-5.5'
         />
       </div>
     </div>

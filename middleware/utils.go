@@ -34,6 +34,19 @@ func abortWithOpenAiMessage(c *gin.Context, statusCode int, message string, code
 	logger.LogError(c.Request.Context(), common.LogText("user %d | %s", userId, message))
 }
 
+// abortWithAPIError aborts with an error of this gateway and its metadata.
+func abortWithAPIError(c *gin.Context, apiErr *types.NewAPIError) {
+	if len(apiErr.Metadata) == 0 {
+		abortWithOpenAiMessage(c, apiErr.StatusCode, apiErr.Error(), apiErr.GetErrorCode())
+		return
+	}
+	body := apiErr.ToOpenAIError()
+	body.Message = common.MessageWithRequestId(body.Message, c.GetString(common.RequestIdKey))
+	c.JSON(apiErr.StatusCode, gin.H{"error": body})
+	c.Abort()
+	logger.LogError(c.Request.Context(), common.LogText("user %d | %s", c.GetInt("id"), apiErr.Error()))
+}
+
 // abortTokenAuthMessage aborts a TokenAuth 401/403 failure first, then lets a
 // uniquely owned native task route with meta.earlyNativeError customize only
 // the JSON response body while keeping the host's HTTP status.

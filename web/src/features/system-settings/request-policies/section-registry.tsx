@@ -16,11 +16,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { lazy } from 'react'
+
 import { createSectionRegistry } from '../utils/section-registry'
-import { ChannelFundingSection } from './channel-funding-section'
-import { ChannelHealthSection } from './channel-health-section'
 import type { RequestPolicySettings } from './defaults'
-import { RoutingPolicySection } from './routing-section'
+
+// Loaded with the page: routes and the sidebar read this file for the section
+// names alone.
+const ChannelFundingSection = lazy(async () => ({
+  default: (await import('./channel-funding-section')).ChannelFundingSection,
+}))
+const ChannelHealthSection = lazy(async () => ({
+  default: (await import('./channel-health-section')).ChannelHealthSection,
+}))
+const RoutingPolicySection = lazy(async () => ({
+  default: (await import('./routing-section')).RoutingPolicySection,
+}))
 
 const POLICY_SECTIONS = [
   {

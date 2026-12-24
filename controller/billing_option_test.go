@@ -114,6 +114,7 @@ func TestUpdateOptionRejectsUsageExpressionWithoutTaskPlugin(t *testing.T) {
 func TestUpdateOptionAliasBillingExprUsesPluginSchema(t *testing.T) {
 	database := modelManagementDB(t, "sqlite", "")
 	require.NoError(t, database.AutoMigrate(&model.Log{}))
+	require.NoError(t, database.AutoMigrate(model.MembershipTables()...))
 	const pluginKey = "billing-alias-probe"
 	source := `
 export const meta = {
@@ -205,6 +206,7 @@ func TestPreConsumePolicyDatabaseMatrix(t *testing.T) {
 			}
 			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
 			require.NoError(t, db.AutoMigrate(&model.Token{}))
+			require.NoError(t, db.AutoMigrate(model.MembershipTables()...))
 			for key, value := range map[string]string{
 				"quota_setting.trust_quota_usd":        "10.5",
 				"quota_setting.pre_consume_multiplier": "1.5",

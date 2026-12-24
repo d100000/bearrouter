@@ -35,7 +35,13 @@ import {
   isAssistantMessageFinal,
   isAssistantMessagePending,
 } from '../lib'
-import type { Message, PlaygroundConfig, ParameterEnabled } from '../types'
+import { getBillingError } from '../lib/message/billing-error'
+import type {
+  ApiErrorMetadata,
+  Message,
+  ParameterEnabled,
+  PlaygroundConfig,
+} from '../types'
 import { useStreamRequest } from './use-stream-request'
 
 interface UseChatHandlerOptions {
@@ -221,12 +227,26 @@ export function useChatHandler({
 
   // Handle stream error
   const handleStreamError = useCallback(
-    (generation: number, error: string, errorCode?: string) => {
+    (
+      generation: number,
+      error: string,
+      errorCode?: string,
+      errorMetadata?: ApiErrorMetadata
+    ) => {
       if (generation !== requestGenerationRef.current) return
       flushStreamUpdates(generation)
       setIsRequesting(false)
       const displayError = getDisplayError(error)
-      handleServerError(new Error(displayError))
+      // Refusals about plans and balance are explained in the conversation.
+      const metadata = { model: config.model, ...errorMetadata }
+      const isExplained = getBillingError({
+        code: errorCode,
+        metadata,
+        model: config.model,
+        hasSubscription: false,
+        t,
+      })
+      if (!isExplained) handleServerError(new Error(displayError))
       const errorTitle = t(ERROR_MESSAGES.API_REQUEST_ERROR)
       onMessageUpdate((prev) => {
         if (generation !== requestGenerationRef.current) return prev
@@ -234,11 +254,12 @@ export function useChatHandler({
           prev,
           displayError,
           errorCode,
-          errorTitle
+          errorTitle,
+          errorCode ? metadata : undefined
         )
       })
     },
-    [flushStreamUpdates, getDisplayError, onMessageUpdate, t]
+    [config.model, flushStreamUpdates, getDisplayError, onMessageUpdate, t]
   )
 
   // Send streaming chat request
@@ -259,7 +280,8 @@ export function useChatHandler({
         payload,
         (type, chunk) => handleStreamUpdate(generation, type, chunk),
         () => handleStreamComplete(generation),
-        (error, errorCode) => handleStreamError(generation, error, errorCode)
+        (error, errorCode, errorMetadata) =>
+          handleStreamError(generation, error, errorCode, errorMetadata)
       )
     },
     [
@@ -327,8 +349,9 @@ export function useChatHandler({
           return
         }
 
-        const { errorCode, errorMessage } = parseRequestErrorDetails(error)
-        handleStreamError(generation, errorMessage, errorCode)
+        const { errorCode, errorMessage, errorMetadata } =
+          parseRequestErrorDetails(error)
+        handleStreamError(generation, errorMessage, errorCode, errorMetadata)
       } finally {
         if (requestGenerationRef.current === generation) {
           abortControllerRef.current = null

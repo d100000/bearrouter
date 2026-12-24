@@ -129,7 +129,7 @@ export function CompactDateTimeRangePicker({
             variant='outline'
             aria-label={label}
             className={cn(
-              'w-full justify-start gap-2 px-2.5 text-sm leading-5 font-normal tabular-nums',
+              'w-full justify-start gap-2 px-2.5 text-xs leading-5 min-[1700px]:text-sm font-normal tabular-nums',
               !start && !end && 'text-muted-foreground',
               className
             )}
@@ -144,7 +144,7 @@ export function CompactDateTimeRangePicker({
       </PopoverTrigger>
       <PopoverContent
         align='start'
-        className='w-[min(520px,calc(100vw-2rem))] p-3'
+        className='w-[min(32.5rem,calc(100vw-2rem))] p-3'
       >
         <div className='space-y-3'>
           <div className='grid gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-end'>

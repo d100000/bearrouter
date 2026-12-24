@@ -26,11 +26,11 @@ import {
 } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { GlobalNotifications } from '@/components/global-notifications'
 import { NavigationProgress } from '@/components/navigation-progress'
 import { Toaster } from '@/components/ui/sonner'
-import { ThemeCustomizationProvider } from '@/context/theme-customization-provider'
 import { saveAffiliateCode } from '@/features/auth/lib/storage'
 import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
@@ -48,9 +48,19 @@ import { useAuthStore } from '@/stores/auth-store'
 function RootComponent() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   // Load system configuration (logo, system name, etc.) from backend
   useSystemConfig({ autoLoad: true })
+
+  const description = t(
+    'One subscription for the leading AI models, through one API.'
+  )
+  useEffect(() => {
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute('content', description)
+  }, [description])
 
   useEffect(() => {
     const aff = new URLSearchParams(window.location.search).get('aff')?.trim()
@@ -94,18 +104,18 @@ function RootComponent() {
   )
 
   return (
-    <ThemeCustomizationProvider>
+    <>
       <NavigationProgress />
       <Outlet />
       <GlobalNotifications />
-      <Toaster closeButton duration={5000} position='top-center' richColors />
+      <Toaster closeButton duration={4000} position='top-right' />
       {import.meta.env.MODE === 'development' && (
         <>
           <ReactQueryDevtools buttonPosition='bottom-left' />
           <TanStackRouterDevtools position='bottom-right' />
         </>
       )}
-    </ThemeCustomizationProvider>
+    </>
   )
 }
 

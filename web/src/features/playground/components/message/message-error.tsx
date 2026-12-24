@@ -49,6 +49,7 @@ import {
   MODEL_PRICING_SETTINGS_PATH,
 } from '../../lib'
 import type { Message } from '../../types'
+import { BillingErrorNotice } from './billing-error-notice'
 
 interface MessageErrorProps {
   message: Message
@@ -101,7 +102,7 @@ export function MessageError({
     )
   }
 
-  return (
+  const genericError = (
     <Alert variant='destructive' className={className}>
       <AlertCircle />
       <AlertTitle>{t('Error')}</AlertTitle>
@@ -114,5 +115,13 @@ export function MessageError({
         {actions}
       </AlertDescription>
     </Alert>
+  )
+  return (
+    <BillingErrorNotice
+      message={message}
+      className={className}
+      actions={actions}
+      fallback={genericError}
+    />
   )
 }

@@ -40,6 +40,7 @@ import { PanelWrapper } from '@/features/dashboard/components/ui/panel-wrapper'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
+import { scaleToRootFont } from '@/lib/type-scale'
 
 import { getOverviewObjectLabel } from '../lib/object-label'
 import type { OverviewSnapshot } from '../types'
@@ -143,7 +144,7 @@ export default function OverviewCharts(props: { snapshot: OverviewSnapshot }) {
               minTickGap={28}
             />
             <YAxis
-              width={70}
+              width='auto'
               tickLine={false}
               axisLine={false}
               tickFormatter={amount}
@@ -212,7 +213,7 @@ export default function OverviewCharts(props: { snapshot: OverviewSnapshot }) {
                 minTickGap={28}
               />
               <YAxis
-                width={48}
+                width='auto'
                 tickLine={false}
                 axisLine={false}
                 domain={[0, 100]}
@@ -354,7 +355,7 @@ function DistributionCharts(props: { snapshot: OverviewSnapshot }) {
               minTickGap={28}
             />
             <YAxis
-              width={70}
+              width='auto'
               tickLine={false}
               axisLine={false}
               tickFormatter={(value: number) =>
@@ -439,7 +440,7 @@ function DistributionCharts(props: { snapshot: OverviewSnapshot }) {
             <YAxis
               type='category'
               dataKey='name'
-              width={140}
+              width={scaleToRootFont(160)}
               tickLine={false}
               axisLine={false}
             />

@@ -70,6 +70,16 @@ func GetUserAutoGroup(userGroup string) []string {
 	return autoGroups
 }
 
+// UserTokenGroup is the group of the keys users create themselves. Users do
+// not choose groups: a key follows the site's Auto groups when users may use
+// them, or else the user's own group.
+func UserTokenGroup(userGroup string) string {
+	if GroupInUserUsableGroups(userGroup, "auto") && len(GetUserAutoGroup(userGroup)) > 0 {
+		return "auto"
+	}
+	return ""
+}
+
 // FilterUserTokenAutoGroups applies current permissions before the current
 // per-token limit. It intentionally does not fall back to the global Auto list.
 func FilterUserTokenAutoGroups(userGroup string, groups []string) []string {

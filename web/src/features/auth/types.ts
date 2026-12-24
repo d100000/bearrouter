@@ -106,6 +106,8 @@ export interface ApiResponse<T = unknown> {
 // ============================================================================
 
 export interface SystemStatus {
+  enabled_languages?: string[]
+  default_language?: string
   success?: boolean
   message?: string
   data?: {
