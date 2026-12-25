@@ -132,11 +132,8 @@ export function Home() {
 
   return (
     <PublicLayout showMainContainer={false}>
-      {/* Its own stacking context: the particles lie under all of it. */}
-      <div className='relative isolate'>
-        <LandingPage />
-        <Footer />
-      </div>
+      <LandingPage />
+      <Footer />
     </PublicLayout>
   )
 }

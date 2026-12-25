@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useTranslation } from 'react-i18next'
 
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { HolidayPile } from '@/features/holiday'
 
 import type { RankingPeriod } from '../types'
 
@@ -42,7 +43,10 @@ export function RankingsHero(props: RankingsHeroProps) {
   return (
     <section className='flex flex-col gap-9'>
       <div className='flex flex-col gap-3'>
-        <h1 className='type-heading-sm'>{t('Model heat')}</h1>
+        <h1 className='type-heading-sm relative'>
+          <HolidayPile kind='text' />
+          {t('Model heat')}
+        </h1>
         <p className='type-body max-w-160'>
           {t(
             'Which models are popular right now. Heat is a relative score for comparing models, not a count of real usage.'

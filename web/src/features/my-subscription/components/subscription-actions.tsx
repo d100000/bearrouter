@@ -26,6 +26,8 @@ import type { MySubscription } from '../types'
 export function SubscriptionActions(props: {
   subscription: MySubscription
   checkout: SubscriptionCheckout
+  /** The page itself offers the upgrade, so no second button is needed. */
+  isUpgradeShown: boolean
 }) {
   const { t } = useTranslation()
   const { subscription, checkout } = props
@@ -46,7 +48,7 @@ export function SubscriptionActions(props: {
           {t('Renew')}
         </Button>
       )}
-      {subscription.can_upgrade && (
+      {subscription.can_upgrade && !props.isUpgradeShown && (
         <Button onClick={() => checkout.openUpgrade()}>{t('Upgrade')}</Button>
       )}
     </>

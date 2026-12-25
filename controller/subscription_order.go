@@ -45,38 +45,51 @@ type subscriptionOrderRequest struct {
 type paymentMethodOption struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
+	// Charge is what the gateway collects, in Currency. Left out when the
+	// gateway decides on it.
+	Charge   float64 `json:"charge,omitempty"`
+	Currency string  `json:"currency,omitempty"`
+}
+
+// epayCharge converts a USD amount: the gateway charges in CNY, at the
+// exchange rate top-ups use.
+func epayCharge(amount decimal.Decimal) decimal.Decimal {
+	return amount.Mul(decimal.NewFromFloat(operation_setting.Price)).Round(2)
 }
 
 // subscriptionPaymentMethods lists the ways the quote can be paid now.
 func subscriptionPaymentMethods(quote *model.SubscriptionQuote) []paymentMethodOption {
 	methods := []paymentMethodOption{}
 	if quote.Plan == nil || quote.Plan.AllowBalancePay == nil || *quote.Plan.AllowBalancePay {
-		methods = append(methods, paymentMethodOption{model.PaymentMethodBalance, "Balance"})
+		methods = append(methods, paymentMethodOption{Type: model.PaymentMethodBalance, Name: "Balance"})
 	}
 	if quote.Amount < minOnlinePayment {
 		return methods
 	}
 	if isEpayTopUpEnabled() {
+		charge := epayCharge(decimal.NewFromFloat(quote.Amount).Round(2)).InexactFloat64()
 		for _, method := range operation_setting.PayMethods {
 			switch method["type"] {
 			case "", model.PaymentMethodStripe, model.PaymentMethodCreem, model.PaymentMethodWaffo, model.PaymentMethodWaffoPancake:
 			default:
-				methods = append(methods, paymentMethodOption{epayMethodPrefix + method["type"], method["name"]})
+				methods = append(methods, paymentMethodOption{
+					Type: epayMethodPrefix + method["type"], Name: method["name"], Charge: charge, Currency: "CNY",
+				})
 			}
 		}
 	}
 	if isStripeTopUpEnabled() {
-		methods = append(methods, paymentMethodOption{model.PaymentMethodStripe, "Stripe"})
+		methods = append(methods, paymentMethodOption{Type: model.PaymentMethodStripe, Name: "Stripe"})
 	}
 	if isWaffoPancakeTopUpEnabled() {
-		methods = append(methods, paymentMethodOption{model.PaymentMethodWaffoPancake, "Waffo Pancake"})
+		methods = append(methods, paymentMethodOption{Type: model.PaymentMethodWaffoPancake, Name: "Waffo Pancake"})
 	}
 	// A Creem product has a fixed price: it can only sell the period it was
 	// created for, not a price difference.
 	if isPaymentComplianceConfirmed() && setting.CreemApiKey != "" && (setting.CreemWebhookSecret != "" || setting.CreemTestMode) &&
 		quote.Plan != nil && quote.Plan.CreemProductId != "" && quote.Period == quote.Plan.DefaultPeriod() &&
 		(quote.Action == model.OrderTypeNew || quote.Action == model.OrderTypeRenew) {
-		methods = append(methods, paymentMethodOption{model.PaymentMethodCreem, "Creem"})
+		methods = append(methods, paymentMethodOption{Type: model.PaymentMethodCreem, Name: "Creem"})
 	}
 	return methods
 }
@@ -205,9 +218,7 @@ func startEpaySubscription(user *model.User, quote *model.SubscriptionQuote, met
 	if err != nil {
 		return nil, common.NewMessage("Callback URL configuration error")
 	}
-	// Plans are priced in USD and the gateway charges in the local currency,
-	// at the exchange rate top-ups use.
-	money := amount.Mul(decimal.NewFromFloat(operation_setting.Price)).Round(2)
+	money := epayCharge(amount)
 	if money.LessThan(decimal.NewFromFloat(minOnlinePayment)) {
 		return nil, common.NewMessage("Payment amount is too low")
 	}

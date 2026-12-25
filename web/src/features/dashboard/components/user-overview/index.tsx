@@ -36,7 +36,6 @@ import { ActiveOverview } from './active-overview'
 import { OnboardingSteps } from './onboarding-steps'
 
 const FIRST_REQUEST_POLL_MS = 10_000
-const NO_CHECKOUT_LINK = {}
 
 /** The console home of a normal user, by how far they have come. */
 export function UserOverview() {
@@ -51,11 +50,7 @@ export function UserOverview() {
         : false,
   })
   const overview = query.data
-  const checkout = useSubscriptionCheckout({
-    overview,
-    search: NO_CHECKOUT_LINK,
-    onSearchHandled: () => undefined,
-  })
+  const checkout = useSubscriptionCheckout({ overview })
   const state = overview && getOverviewState(overview, flags)
 
   return (

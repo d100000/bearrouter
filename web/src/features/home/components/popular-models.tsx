@@ -20,6 +20,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
+import { HolidayPile } from '@/features/holiday'
 import {
   getSubscriptionBadgeKind,
   SubscriptionBadge,
@@ -40,7 +41,18 @@ export function PopularModels(props: {
     <section className='mx-auto w-full max-w-7xl px-4 md:px-9'>
       <AnimateInView threshold={0.05} className='flex flex-col gap-9'>
         <div className='flex flex-wrap items-end justify-between gap-x-9 gap-y-3'>
-          <h2 className='type-heading-lg'>{t('Popular models')}</h2>
+          <div className='flex flex-col items-start'>
+            <p className='type-eyebrow text-warning'>{t('Stronger models')}</p>
+            <h2 className='type-heading-lg relative mt-6'>
+              <HolidayPile kind='text' />
+              {t('Popular models')}
+            </h2>
+            <p className='type-body mt-6 max-w-160'>
+              {t(
+                'To switch models, change one name in your request. Your key and address stay the same.'
+              )}
+            </p>
+          </div>
           <Link
             to='/pricing'
             className='type-eyebrow text-warning py-3 underline-offset-4 hover:underline'

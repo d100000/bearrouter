@@ -47,6 +47,10 @@ const SidebarModulesSection = lazy(async () => ({
 const LanguagesSection = lazy(async () => ({
   default: (await import('./languages-section')).LanguagesSection,
 }))
+const HolidaySection = lazy(async () => ({
+  default: (await import('@/features/holiday/admin/holiday-section'))
+    .HolidaySection,
+}))
 
 const SITE_SECTIONS = [
   {
@@ -84,6 +88,11 @@ const SITE_SECTIONS = [
         }}
       />
     ),
+  },
+  {
+    id: 'styles',
+    titleKey: 'Style settings',
+    build: () => <HolidaySection />,
   },
   {
     id: 'notice',

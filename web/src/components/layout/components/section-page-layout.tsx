@@ -24,6 +24,8 @@ import {
   type ReactNode,
 } from 'react'
 
+import { HolidayPile } from '@/features/holiday'
+
 import { Main } from './main'
 import { PageFooterProvider } from './page-footer'
 
@@ -93,9 +95,13 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
                   : 'min-w-0 flex-1'
               }
             >
-              <h2 className='truncate text-(length:--page-title-size) leading-tight tracking-[-0.02em]'>
-                {title}
-              </h2>
+              {/* The heading cuts long titles off, so the pile is beside it. */}
+              <div className='relative w-fit max-w-full'>
+                <HolidayPile kind='text' />
+                <h2 className='truncate text-(length:--page-title-size) leading-tight tracking-[-0.02em]'>
+                  {title}
+                </h2>
+              </div>
             </div>
             {actions != null && (
               <div className='flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-x-4'>

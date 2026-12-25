@@ -1,0 +1,85 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+
+import { useStatus } from '@/hooks/use-status'
+import { useHolidayStore } from '@/stores/holiday-store'
+
+import { HolidayContext } from '../context'
+import { getNextChange, getThemeAt, readHolidayStatus } from '../lib/schedule'
+import { HolidayTargets } from '../lib/targets'
+import type { HolidayArea, HolidayStatus, HolidayThemeId } from '../types'
+
+/** The pictures of the old theme fade out before the new ones appear. */
+const FADE_MS = 380
+/** Timers cannot wait for months; a page looks again at least this often. */
+const MAX_WAIT_MS = 60 * 60 * 1000
+
+/** The theme that is due, also when its time comes while the page is open. */
+function useDueTheme(status: HolidayStatus | null): HolidayThemeId | null {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const next = status && getNextChange(status, now)
+    if (!next) return
+    const wait = Math.min(Math.max(0, next - Date.now()), MAX_WAIT_MS)
+    const timer = window.setTimeout(() => setNow(Date.now()), wait)
+    return () => window.clearTimeout(timer)
+  }, [status, now])
+  return status && getThemeAt(status, now)
+}
+
+/** Holds on to a theme that is no longer due until it has faded out. */
+function useFadingTheme(due: HolidayThemeId | null) {
+  const [theme, setTheme] = useState(due)
+  useEffect(() => {
+    if (theme === due) return
+    const timer = window.setTimeout(() => setTheme(due), theme ? FADE_MS : 0)
+    return () => window.clearTimeout(timer)
+  }, [theme, due])
+  return { theme, leaving: theme !== null && theme !== due }
+}
+
+/** Gives a page the holiday theme of its area, if one is due there. */
+export function HolidayProvider(props: {
+  area: HolidayArea
+  children: ReactNode
+}) {
+  const { status } = useStatus()
+  const hidden = useHolidayStore((state) => state.hidden)
+  const [targets] = useState(() => new HolidayTargets())
+  const holiday = useMemo(
+    () => readHolidayStatus(status?.holiday),
+    [status?.holiday]
+  )
+  const due = useDueTheme(holiday)
+  const shown = !hidden && holiday?.areas.includes(props.area) ? due : null
+  const { theme, leaving } = useFadingTheme(shown)
+
+  const scene = useMemo(
+    () => ({
+      theme,
+      leaving,
+      amount: holiday?.amount ?? 'normal',
+      parts: holiday?.parts ?? [],
+      targets,
+    }),
+    [theme, leaving, holiday, targets]
+  )
+  return <HolidayContext value={scene}>{props.children}</HolidayContext>
+}

@@ -104,6 +104,9 @@ var auditRouteActions = map[string]string{
 	"POST /api/inspection/run":           "inspection.run",
 	"DELETE /api/inspection/reports/:id": "inspection.report_delete",
 
+	// 节日主题
+	"PUT /api/holiday/admin/config": "holiday.config_update",
+
 	// 日志
 	"POST /api/system-task/log-cleanup": "log.cleanup_start",
 }

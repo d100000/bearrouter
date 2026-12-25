@@ -320,6 +320,22 @@ func newEpayRSAKeyPairForTest(t *testing.T) (string, string) {
 	return base64.StdEncoding.EncodeToString(privateDER), base64.StdEncoding.EncodeToString(publicDER)
 }
 
+// The buyer confirms the amount on this list, so it has to be the converted
+// amount the gateway is asked to collect.
+func TestSubscriptionPaymentMethodsStateTheGatewayCharge(t *testing.T) {
+	setupEpayCallbackTest(t)
+	operation_setting.GetPaymentSetting().EpaySignType = operation_setting.EpaySignTypeMD5
+	operation_setting.EpayKey = "test-key"
+	originalPrice := operation_setting.Price
+	t.Cleanup(func() { operation_setting.Price = originalPrice })
+	operation_setting.Price = 7.3
+
+	methods := subscriptionPaymentMethods(&model.SubscriptionQuote{Amount: 286.8})
+
+	assert.Contains(t, methods, paymentMethodOption{Type: "epay:alipay", Charge: 2093.64, Currency: "CNY"})
+	assert.Contains(t, methods, paymentMethodOption{Type: model.PaymentMethodBalance, Name: "Balance"})
+}
+
 func TestEpayCallbacksVerifyBeforeSettlement(t *testing.T) {
 	setupEpayCallbackTest(t)
 	paymentSetting := operation_setting.GetPaymentSetting()

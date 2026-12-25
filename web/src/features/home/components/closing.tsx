@@ -20,17 +20,28 @@ import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
+import { HolidayPile } from '@/features/holiday'
+import { useSystemConfig } from '@/hooks/use-system-config'
 
 import { StartButton } from './start-button'
 
-/** The end of the page mirrors its start: the brain and the same one step. */
+/** The end of the page mirrors its start: the brain, the name and the slogan. */
 export function Closing(props: { formationRef: Ref<HTMLDivElement> }) {
   const { t } = useTranslation()
+  const { systemName } = useSystemConfig()
 
   return (
     <section className='mx-auto grid min-h-[90svh] w-full max-w-7xl content-center gap-9 px-4 md:px-9 lg:grid-cols-2 lg:items-center lg:gap-24'>
       <AnimateInView className='flex flex-col items-start'>
-        <h2 className='type-heading-lg'>{t('Start with one key')}</h2>
+        <p className='type-eyebrow text-warning'>
+          {t('Stronger models')}
+          <span aria-hidden='true'> · </span>
+          {t('Smaller bills')}
+        </p>
+        <h2 className='type-display relative mt-6 [--type-display-max:6rem]'>
+          <HolidayPile kind='text' />
+          {systemName}
+        </h2>
         <p className='type-body mt-6 max-w-110'>
           {t('Pick a plan, or pay as you go from your balance.')}
         </p>

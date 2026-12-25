@@ -19,7 +19,9 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
 import { ParticleField } from '@/components/particle-field'
+import { useHolidayScene } from '@/features/holiday'
 
+import { dustBrain } from '../lib/brain-dust'
 import { ParticleRenderer, type ParticleFrame } from '../lib/particle-renderer'
 import {
   createParticleTargets,
@@ -78,21 +80,25 @@ function placeBox(box: Box | null, width: number, height: number) {
  * The particles behind the home page: a brain next to the headline that flies
  * over and becomes a light bulb next to the first steps, then leaves the page
  * to its text and gathers again at the end. The pointer turns the formation
- * and leaves a wake in it. Nothing is drawn while no formation is near.
+ * and leaves a wake in it. Nothing is drawn while no formation is near. A
+ * holiday theme dusts the brain with its colours.
  */
 export function ParticleScene(props: ParticleSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [unsupported, setUnsupported] = useState(false)
   const { brainRef, bulbRef, closingRef } = props
+  const { theme, parts } = useHolidayScene()
+  const dust = parts.includes('pile') ? theme : null
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const small = window.innerWidth < 768
     let count = small ? SMALL_SCREEN_COUNT : PARTICLE_COUNT
+    const targets = createParticleTargets(count)
     const renderer = ParticleRenderer.create(
       canvas,
-      createParticleTargets(count)
+      dust ? dustBrain(targets, dust) : targets
     )
     if (!renderer) {
       setUnsupported(true)
@@ -297,7 +303,7 @@ export function ParticleScene(props: ParticleSceneProps) {
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       renderer.dispose()
     }
-  }, [brainRef, bulbRef, closingRef])
+  }, [brainRef, bulbRef, closingRef, dust])
 
   return (
     <div

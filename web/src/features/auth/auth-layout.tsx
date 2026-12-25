@@ -22,6 +22,7 @@ import type { ReactNode } from 'react'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { ParticleField } from '@/components/particle-field'
 import { Skeleton } from '@/components/ui/skeleton'
+import { HolidayFall, HolidayPile, HolidayProvider } from '@/features/holiday'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
 /** A narrow centred column; a few particles in one corner are all the decoration. */
@@ -29,35 +30,38 @@ export function AuthLayout(props: { children: ReactNode }) {
   const { systemName, logo, loading } = useSystemConfig()
 
   return (
-    <div className='relative flex min-h-svh flex-col overflow-hidden'>
-      <div
-        aria-hidden='true'
-        className='absolute right-0 bottom-0 hidden h-[46%] w-[34%] md:block'
-      >
-        <ParticleField variant='ambient' />
+    <HolidayProvider area='auth'>
+      <div className='relative isolate flex min-h-svh flex-col overflow-hidden'>
+        <HolidayFall className='absolute inset-0 -z-5 size-full' />
+        <div
+          aria-hidden='true'
+          className='absolute right-0 bottom-0 hidden h-[46%] w-[34%] md:block'
+        >
+          <ParticleField variant='ambient' />
+        </div>
+        <header className='relative flex h-(--public-header-height) items-center justify-between gap-4 px-4 md:px-9'>
+          {loading ? (
+            <Skeleton className='h-7 w-36' />
+          ) : (
+            <Link
+              to='/'
+              className='flex min-h-11 min-w-0 items-center gap-2.5 text-lg'
+            >
+              <img
+                src={logo}
+                alt=''
+                className='size-7 shrink-0 rounded-full object-cover'
+              />
+              <span className='truncate'>{systemName}</span>
+            </Link>
+          )}
+          <LanguageSwitcher />
+        </header>
+        <main className='relative mx-auto flex w-full max-w-[28.25rem] flex-1 flex-col justify-center gap-9 px-4 py-12'>
+          {props.children}
+        </main>
       </div>
-      <header className='relative flex h-(--public-header-height) items-center justify-between gap-4 px-4 md:px-9'>
-        {loading ? (
-          <Skeleton className='h-7 w-36' />
-        ) : (
-          <Link
-            to='/'
-            className='flex min-h-11 min-w-0 items-center gap-2.5 text-lg'
-          >
-            <img
-              src={logo}
-              alt=''
-              className='size-7 shrink-0 rounded-full object-cover'
-            />
-            <span className='truncate'>{systemName}</span>
-          </Link>
-        )}
-        <LanguageSwitcher />
-      </header>
-      <main className='relative mx-auto flex w-full max-w-[28.25rem] flex-1 flex-col justify-center gap-9 px-4 py-12'>
-        {props.children}
-      </main>
-    </div>
+    </HolidayProvider>
   )
 }
 
@@ -65,7 +69,10 @@ export function AuthLayout(props: { children: ReactNode }) {
 export function AuthHeading(props: { title: string; children?: ReactNode }) {
   return (
     <div className='flex flex-col gap-3'>
-      <h1 className='type-heading-sm'>{props.title}</h1>
+      <h1 className='type-heading-sm relative'>
+        <HolidayPile kind='text' />
+        {props.title}
+      </h1>
       {props.children && (
         <div className='text-muted-foreground flex flex-col gap-1.5 text-sm'>
           {props.children}

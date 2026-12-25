@@ -79,7 +79,13 @@ export type CheckoutTarget = {
   period: PlanPeriod
 }
 
-export type CheckoutMethod = { type: string; name: string }
+export type CheckoutMethod = {
+  type: string
+  name: string
+  /** What the gateway collects; left out when only the gateway knows. */
+  charge?: number
+  currency?: string
+}
 
 export type Quote = {
   action: CheckoutAction

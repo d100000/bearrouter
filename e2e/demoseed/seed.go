@@ -143,7 +143,7 @@ func (s *seeder) addSettings() error {
 	}
 	constant.Setup = true
 	options := map[string]string{
-		"SystemName": "CubRouter", "ServerAddress": "http://localhost:3400",
+		"SystemName": "BearRouter", "ServerAddress": "http://localhost:3400",
 		"QuotaForInviter": "0", "QuotaForInvitee": "0",
 		// The demo site opens payments without a real operator's confirmation.
 		"payment_setting.compliance_confirmed":     "true",

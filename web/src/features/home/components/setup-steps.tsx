@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
 import { CopyButton } from '@/components/copy-button'
+import { HolidayCorner, HolidayPile } from '@/features/holiday'
 import { useStatus } from '@/hooks/use-status'
 
 /** Stands in until the model list is known. */
@@ -79,7 +80,8 @@ export function SetupSteps(props: {
       />
       <div className='flex min-w-0 flex-col gap-12'>
         <AnimateInView>
-          <h2 className='type-heading-sm'>
+          <h2 className='type-heading-sm relative'>
+            <HolidayPile kind='text' />
             {t('Three steps to your first call')}
           </h2>
         </AnimateInView>
@@ -104,7 +106,9 @@ export function SetupSteps(props: {
             </AnimateInView>
           ))}
         </ol>
-        <AnimateInView className='bg-background relative rounded-lg border'>
+        <AnimateInView className='bg-background relative isolate rounded-lg border'>
+          <HolidayPile kind='box' />
+          <HolidayCorner />
           <CopyButton
             value={example}
             aria-label={t('Copy the example request')}

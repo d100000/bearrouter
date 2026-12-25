@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { HolidayFall, HolidayProvider } from '@/features/holiday'
+
 import type { TopNavLink } from '../types'
 import { PublicHeader, type PublicHeaderProps } from './public-header'
 
@@ -33,24 +35,28 @@ type PublicLayoutProps = {
 
 export function PublicLayout(props: PublicLayoutProps) {
   return (
-    <div className='bg-background text-foreground relative min-h-svh overflow-x-clip'>
-      <PublicHeader
-        navContent={props.navContent}
-        navLinks={props.navLinks}
-        showAuthButtons={props.showAuthButtons}
-        showNotifications={props.showNotifications}
-        logo={props.logo}
-        siteName={props.siteName}
-        {...props.headerProps}
-      />
+    <HolidayProvider area='public'>
+      {/* Its own stacking context: decoration lies under all of the page. */}
+      <div className='bg-background text-foreground relative isolate min-h-svh overflow-x-clip'>
+        <HolidayFall className='fixed inset-0 -z-5 h-lvh w-full' />
+        <PublicHeader
+          navContent={props.navContent}
+          navLinks={props.navLinks}
+          showAuthButtons={props.showAuthButtons}
+          showNotifications={props.showNotifications}
+          logo={props.logo}
+          siteName={props.siteName}
+          {...props.headerProps}
+        />
 
-      {props.showMainContainer !== false ? (
-        <main className='mx-auto w-full max-w-7xl px-4 pt-[calc(var(--public-header-height)+3.75rem)] pb-24 md:px-9'>
-          {props.children}
-        </main>
-      ) : (
-        props.children
-      )}
-    </div>
+        {props.showMainContainer !== false ? (
+          <main className='mx-auto w-full max-w-7xl px-4 pt-[calc(var(--public-header-height)+3.75rem)] pb-24 md:px-9'>
+            {props.children}
+          </main>
+        ) : (
+          props.children
+        )}
+      </div>
+    </HolidayProvider>
   )
 }

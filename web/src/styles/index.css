@@ -22,6 +22,7 @@ For commercial licensing, please contact support@quantumnous.com
 @import '@fontsource-variable/inter';
 
 @import './theme.css';
+@import './plan-card.css';
 
 @layer base {
   :root {

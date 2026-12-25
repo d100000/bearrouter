@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, it } from 'vitest'
 
+import type { PricingModel } from '@/features/pricing/types'
+
+import { getPlanChoice } from '../lib/choice'
 import { getSubscriptionBadgeKind } from '../lib/eligibility'
+import { countTasks, getTaskCost } from '../lib/estimates'
 import { localizedField, pickLocalized } from '../lib/localized'
 import { getPeriodSavingPercent } from '../lib/pricing'
 import { resolvePlanSelection } from '../lib/selection'
@@ -132,5 +136,81 @@ describe('getSubscriptionBadgeKind', () => {
     expect(getSubscriptionBadgeKind('video', { eligible: false }, own)).toBe(
       'balance'
     )
+  })
+})
+
+describe('getTaskCost', () => {
+  // One dollar per million input tokens, five for output, a tenth for cached.
+  const model = {
+    model_name: 'm',
+    quota_type: 0,
+    model_ratio: 0.5,
+    completion_ratio: 5,
+    cache_ratio: 0.1,
+  } as PricingModel
+  const task = { input: 40_000, cached: 160_000, output: 8000 }
+
+  it('adds up new, cached and output tokens at their own price', () => {
+    expect(getTaskCost(model, task)).toBeCloseTo(0.04 + 0.016 + 0.04)
+  })
+
+  it('reads the price of tiered models from their expression', () => {
+    const tiered = {
+      ...model,
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", p * 1 + c * 5 + cr * 0.1)',
+    } as PricingModel
+    expect(getTaskCost(tiered, task)).toBeCloseTo(0.096)
+  })
+
+  it('gives no number for models that charge by the request', () => {
+    expect(getTaskCost({ ...model, quota_type: 1 }, task)).toBeNull()
+  })
+
+  it('rounds down, so it never promises more than the quota covers', () => {
+    expect(countTasks(10, 3)).toBe(3)
+    expect(countTasks(1, 0.00008)).toBe(12_500)
+    expect(countTasks(100, 0.0081)).toBe(12_300)
+  })
+})
+
+describe('getPlanChoice', () => {
+  const plans = [1, 2, 3].map((id) => ({
+    plan: plan({
+      id,
+      level_rank: id,
+      recommended: id === 2,
+      period_prices: {
+        month: { price: id * 10, enabled: true },
+        year: { price: id * 96, enabled: id !== 3 },
+      },
+    }),
+    models: [],
+    model_count: 0,
+  }))
+
+  it('starts with the recommended plan and the period that saves most', () => {
+    expect(getPlanChoice({ plans })).toMatchObject({
+      item: { plan: { id: 2 } },
+      period: 'year',
+      price: 192,
+      saving: 48,
+      action: 'new',
+    })
+  })
+
+  it('falls back to a period the asked plan is sold for', () => {
+    expect(getPlanChoice({ plans, planId: 3, period: 'year' })).toMatchObject({
+      period: 'month',
+      price: 30,
+      saving: 0,
+    })
+  })
+
+  it('tells holders of a plan what choosing another one means', () => {
+    const held = { plans, currentPlanId: 2, currentRank: 2 }
+    const getAction = (planId: number) =>
+      getPlanChoice({ ...held, planId, period: 'month' })?.action
+    expect([1, 2, 3].map(getAction)).toEqual(['none', 'renew', 'upgrade'])
   })
 })

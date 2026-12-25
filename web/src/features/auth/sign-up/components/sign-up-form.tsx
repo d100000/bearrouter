@@ -59,6 +59,7 @@ import {
   getAffiliateCode,
   saveAffiliateCode,
 } from '@/features/auth/lib/storage'
+import { HolidayPile } from '@/features/holiday'
 import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
@@ -571,7 +572,7 @@ export function SignUpForm({
           <Button
             type='submit'
             size='lg'
-            className='mt-2 w-full justify-center gap-2'
+            className='relative mt-2 w-full justify-center gap-2'
             disabled={
               isLoading ||
               newAccount !== null ||
@@ -581,6 +582,7 @@ export function SignUpForm({
               cooldownRemaining > 0
             }
           >
+            <HolidayPile kind='pill' />
             {(isLoading || newAccount !== null) && (
               <Loader2 className='size-4 animate-spin' />
             )}

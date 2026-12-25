@@ -57,6 +57,20 @@ For commercial licensing, please contact support@quantumnous.com
   --color-hover: rgb(255 255 255 / 5%);
   --color-scrim: rgb(0 0 0 / 72%);
 
+  /* Plan cards by level: the edge, and the light and dark of the ground. */
+  --color-plan-1: #35c9a5;
+  --color-plan-1-light: #0c4438;
+  --color-plan-1-dark: #061f1a;
+  --color-plan-2: #bda8ff;
+  --color-plan-2-light: #38208a;
+  --color-plan-2-dark: #160b38;
+  --color-plan-3: #ffb829;
+  --color-plan-3-light: #6b4704;
+  --color-plan-3-dark: #291b02;
+  /* The half of the checkout that says what is bought, and raised panels. */
+  --color-order: #6a3cf0;
+  --color-raised: #101010;
+
   /* The style has no elevation: every shadow utility draws nothing. */
   --shadow-2xs: 0 0 #0000;
   --shadow-xs: 0 0 #0000;
@@ -290,7 +304,12 @@ For commercial licensing, please contact support@quantumnous.com
  * Hierarchy comes from size, so large headings are weight 400. The names start
  * with `type-` because tailwind-merge reads unknown `text-*` as a colour. */
 @utility type-display {
-  font-size: clamp(2.75rem, 7.8vw, var(--type-display-max));
+  /* A heading that must fit its column sets the floor and the fluid step. */
+  font-size: clamp(
+    var(--type-display-min, 2.75rem),
+    var(--type-display-fluid, 7.8vw),
+    var(--type-display-max)
+  );
   font-weight: 400;
   line-height: var(--type-heading-leading);
   letter-spacing: var(--type-display-tracking);

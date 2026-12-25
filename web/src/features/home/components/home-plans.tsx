@@ -20,6 +20,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
+import { HolidayPile } from '@/features/holiday'
 import {
   PlanCards,
   publicPlansQueryOptions,
@@ -38,7 +39,18 @@ export function HomePlans() {
   return (
     <section className='mx-auto w-full max-w-7xl px-4 md:px-9'>
       <AnimateInView threshold={0.05} className='flex flex-col gap-12'>
-        <h2 className='type-heading-lg'>{t('Plans and pricing')}</h2>
+        <div className='flex flex-col items-start'>
+          <p className='type-eyebrow text-warning'>{t('Smaller bills')}</p>
+          <h2 className='type-heading-lg relative mt-6'>
+            <HolidayPile kind='text' />
+            {t('Plans and pricing')}
+          </h2>
+          <p className='type-body mt-6 max-w-160'>
+            {t(
+              'One fixed price per period. You decide whether your balance takes over when your quota runs out, and how much it may spend a day.'
+            )}
+          </p>
+        </div>
         <PlanCards plans={plans} compact onSelect={selectPlan} />
       </AnimateInView>
     </section>

@@ -19,12 +19,15 @@ For commercial licensing, please contact support@quantumnous.com
 export { getPublicPlans, publicPlansQueryOptions } from './api'
 export { PlanBadge } from './components/plan-badge'
 export { PlanCards, type PlanCardsProps } from './components/plan-cards'
+export { PlanPass } from './components/plan-pass'
+export { PlanPattern } from './components/plan-pattern'
 export { PlanPeriodSwitch } from './components/plan-period-switch'
+export { PlanSegments } from './components/plan-segments'
 export {
   SubscriptionBadge,
   type SubscriptionBadgeKind,
 } from './components/subscription-badge'
-export { getPlanCheckoutPath, useSelectPlan } from './hooks/use-select-plan'
+export { useSelectPlan } from './hooks/use-select-plan'
 export {
   getSubscriptionBadgeKind,
   isPlanEligible,
@@ -39,6 +42,7 @@ export {
 export {
   formatQuotaAsMoney,
   getAvailablePeriods,
+  getPeriodSaving,
   getPeriodSavingPercent,
   getPlanPrice,
   PLAN_PERIOD_LABEL_KEYS,
@@ -46,6 +50,7 @@ export {
   PLAN_PERIOD_UNIT_KEYS,
   PLAN_PERIODS,
 } from './lib/pricing'
+export { getPlanToneClass } from './lib/tone'
 export type {
   LocalizedContent,
   Plan,

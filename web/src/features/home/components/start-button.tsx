@@ -20,6 +20,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { HolidayPile } from '@/features/holiday'
 import { useStatus } from '@/hooks/use-status'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -33,8 +34,10 @@ export function StartButton() {
   return (
     <Button
       size='lg'
+      className='relative'
       render={<Link to={signedIn ? '/dashboard' : startPath} />}
     >
+      <HolidayPile kind='pill' />
       {signedIn ? t('Go to console') : t('Get started')}
     </Button>
   )

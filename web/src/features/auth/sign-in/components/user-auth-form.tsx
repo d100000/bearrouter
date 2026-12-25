@@ -56,6 +56,7 @@ import {
 } from '@/features/auth/passkey/assertion'
 import { PasskeyDomainSelector } from '@/features/auth/passkey/components/passkey-domain-selector'
 import type { AuthFormProps } from '@/features/auth/types'
+import { HolidayPile } from '@/features/holiday'
 import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
 import { isPasskeySupported as detectPasskeySupport } from '@/lib/passkey'
@@ -390,9 +391,10 @@ export function UserAuthForm({
             <Button
               type='submit'
               size='lg'
-              className='mt-2 w-full justify-center gap-2'
+              className='relative mt-2 w-full justify-center gap-2'
               disabled={isLoading || cooldownRemaining > 0}
             >
+              <HolidayPile kind='pill' />
               {isLoading && <Loader2 className='animate-spin' />}
               {t('Sign in')}
             </Button>

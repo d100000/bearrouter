@@ -27,7 +27,7 @@ import { getPaymentIcon } from '@/features/wallet/lib'
 import { cn } from '@/lib/utils'
 
 import { useDisplayLocale } from '../hooks/use-display-locale'
-import type { Quote } from '../types'
+import type { CheckoutMethod, Quote } from '../types'
 
 /** Balance or one online method. A purchase is never split between them. */
 export function PaymentMethodPicker(props: {
@@ -40,53 +40,67 @@ export function PaymentMethodPicker(props: {
   const { locale } = useDisplayLocale()
   const { quote } = props
   const methods = quote.methods ?? []
-  const balance = formatQuotaAsMoney(quote.balance, { locale })
+  const missing = quote.amount_quota - quote.balance
+
+  const getNote = (method: CheckoutMethod) => {
+    if (method.type === 'balance') {
+      const amount = formatQuotaAsMoney(quote.balance, { locale })
+      return quote.balance_enough
+        ? t('You have {{amount}}', { amount })
+        : t('You have {{amount}}, {{missing}} short', {
+            amount,
+            missing: formatQuotaAsMoney(missing, { locale }),
+          })
+    }
+    if (method.charge && method.currency) {
+      return new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: method.currency,
+      }).format(method.charge)
+    }
+    if (method.type === 'stripe') return t('By card, on the Stripe page')
+    return t('On its own payment page')
+  }
 
   return (
-    <fieldset className='flex flex-col gap-3'>
-      <legend className='type-label mb-3'>{t('Payment Method')}</legend>
+    <div className='flex flex-col gap-3'>
       <RadioGroup
         value={props.value ?? null}
         onValueChange={(value) => props.onChange(String(value))}
         disabled={props.disabled}
         aria-label={t('Payment Method')}
-        className='gap-3'
+        className='gap-0 border-b'
       >
         {methods.map((method) => {
           const isBalance = method.type === 'balance'
-          const isDisabled = isBalance && !quote.balance_enough
           return (
             <Label
               key={method.type}
-              className={cn(
-                'flex min-h-9 items-center gap-3 text-sm font-normal',
-                isDisabled && 'text-muted-foreground'
-              )}
+              className='flex min-h-12 items-center gap-3 border-t py-2 text-sm font-normal'
             >
-              <RadioGroupItem value={method.type} disabled={isDisabled} />
-              {!isBalance &&
-                getPaymentIcon(method.type.replace(/^epay:/, ''), 'size-4')}
-              <span className='min-w-0 break-words'>
-                {isBalance ? t('Balance') : t(method.name)}
+              <span aria-hidden='true' className='flex size-5 shrink-0'>
+                {getPaymentIcon(
+                  isBalance ? undefined : method.type.replace(/^epay:/, ''),
+                  'size-5'
+                )}
               </span>
-              {isBalance && (
-                <span className='text-muted-foreground ms-auto text-xs tabular-nums'>
-                  {quote.balance_enough
-                    ? balance
-                    : t('{{amount}}, not enough', { amount: balance })}
-                </span>
-              )}
+              <span className='min-w-0 font-semibold break-words'>
+                {isBalance ? t('Balance') : t(method.name)}
+              </span>{' '}
+              <span className='ms-auto min-w-0 text-end text-xs tabular-nums'>
+                {getNote(method)}
+              </span>
+              <RadioGroupItem
+                value={method.type}
+                disabled={isBalance && !quote.balance_enough}
+              />
             </Label>
           )
         })}
       </RadioGroup>
-      {!quote.balance_enough && (
-        <p className='text-muted-foreground text-xs'>
-          {props.value
-            ? t('Pay online, or top up your balance first.')
-            : t(
-                'No online payment is available. Top up your balance first.'
-              )}{' '}
+      {!quote.balance_enough && !props.value && (
+        <p className='text-xs'>
+          {t('No online payment is available. Top up your balance first.')}{' '}
           <Link
             to='/wallet'
             className={cn(
@@ -98,6 +112,6 @@ export function PaymentMethodPicker(props: {
           </Link>
         </p>
       )}
-    </fieldset>
+    </div>
   )
 }

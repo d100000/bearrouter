@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { HolidayPile } from '@/features/holiday'
 import { cn } from '@/lib/utils'
 
 import { usePlanRows } from '../hooks/use-plan-rows'
@@ -94,10 +95,11 @@ export function PlanCards(props: PlanCardsProps) {
               aria-label={copy.title}
               data-current={isCurrent || undefined}
               className={cn(
-                'border-line-strong flex min-w-0 flex-col gap-6 border-t pt-6',
+                'border-line-strong relative flex min-w-0 flex-col gap-6 border-t pt-6',
                 plan.recommended && 'border-primary'
               )}
             >
+              <HolidayPile kind='line' />
               <div className='flex flex-col gap-3'>
                 <PlanHeading
                   plan={plan}

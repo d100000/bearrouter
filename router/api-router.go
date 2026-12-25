@@ -257,6 +257,13 @@ func SetApiRouter(router *gin.Engine) {
 			rankingAdminRoute.POST("/generate", controller.GenerateRankingHeat)
 		}
 
+		holidayAdminRoute := apiRouter.Group("/holiday/admin", middleware.RootAuth())
+		{
+			holidayAdminRoute.GET("/config", controller.GetHolidayConfig)
+			holidayAdminRoute.PUT("/config", controller.UpdateHolidayConfig)
+			holidayAdminRoute.GET("/preview", controller.PreviewHolidayConfig)
+		}
+
 		inspectionRoute := apiRouter.Group("/inspection", middleware.AdminAuth())
 		{
 			inspectionRoute.GET("/config", controller.GetInspectionConfig)

@@ -23,6 +23,7 @@ import { AnimatedOutlet } from '@/components/page-transition'
 import { SkipToMain } from '@/components/skip-to-main'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { SearchProvider } from '@/context/search-provider'
+import { HolidayFall, HolidayProvider } from '@/features/holiday'
 import { getCookie } from '@/lib/cookies'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -71,10 +72,14 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
             className={cn(
               '@container/content',
               'h-[calc(100svh-var(--app-header-height,0px))]',
-              'min-h-0 overflow-hidden'
+              // Its own stacking context: decoration lies under the page.
+              'isolate min-h-0 overflow-hidden'
             )}
           >
-            {props.children ?? <AnimatedOutlet />}
+            <HolidayProvider area={compact ? 'admin' : 'console'}>
+              <HolidayFall className='absolute inset-0 -z-5 size-full' />
+              {props.children ?? <AnimatedOutlet />}
+            </HolidayProvider>
           </SidebarInset>
         </div>
       </SidebarProvider>

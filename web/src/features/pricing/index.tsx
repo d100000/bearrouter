@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { PublicLayout } from '@/components/layout'
 import { Footer } from '@/components/layout/components/footer'
 import { PageTransition } from '@/components/page-transition'
+import { HolidayPile } from '@/features/holiday'
 
 import {
   LoadingSkeleton,
@@ -174,7 +175,10 @@ export function Pricing() {
     <PublicLayout showMainContainer={false}>
       <PageTransition className='mx-auto w-full max-w-7xl px-4 pt-[calc(var(--public-header-height)+3.75rem)] pb-24 md:px-9'>
         <header className='flex flex-col gap-3'>
-          <h1 className='type-heading-sm'>{t('Model Square')}</h1>
+          <h1 className='type-heading-sm relative'>
+            <HolidayPile kind='text' />
+            {t('Model Square')}
+          </h1>
           <p className='type-body max-w-160'>
             {plans.length > 0
               ? t(

@@ -16,46 +16,42 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { TFunction } from 'i18next'
 import { describe, expect, test } from 'vitest'
 
-import { buildQuoteLines, getDefaultPaymentMethod } from '../lib/quote-lines'
+import { getDefaultPaymentMethod, getQuoteFormula } from '../lib/quote'
+import type { Quote } from '../types'
 import { makeQuote } from './fixtures'
 
-function readLines(...args: Parameters<typeof buildQuoteLines>) {
-  return buildQuoteLines(...args).map((line) => [line.kind, line.value])
+const t = ((key: string, values: Record<string, unknown>) =>
+  key.replaceAll(/{{(\w+)}}/g, (_, name: string) =>
+    String(values[name])
+  )) as TFunction
+
+function readFormula(quote: Partial<Quote>) {
+  return getQuoteFormula(makeQuote(quote), (amount) => `$${amount}`, t)
 }
 
-describe('quote lines', () => {
-  test('a new subscription shows only its price', () => {
-    expect(readLines(makeQuote())).toEqual([['price', 60]])
+describe('quote formula', () => {
+  test('a new subscription costs its price, so there is nothing to explain', () => {
+    expect(readFormula({})).toBeUndefined()
   })
 
   test('an upgrade takes off the old price and multiplies by the periods left', () => {
     expect(
-      readLines(
-        makeQuote({
-          action: 'upgrade',
-          new_price: 200,
-          old_price: 60,
-          remaining_periods: 3,
-        })
-      )
-    ).toEqual([
-      ['price', 200],
-      ['deduction', 60],
-      ['multiplier', 3],
-    ])
+      readFormula({
+        action: 'upgrade',
+        new_price: 200,
+        old_price: 60,
+        remaining_periods: 3,
+      })
+    ).toBe('($200 − $60) × unexpired periods: 3')
   })
 
   test('a longer period takes off what is already paid', () => {
     expect(
-      readLines(
-        makeQuote({ action: 'convert', new_price: 600, paid_unexpired: 60 })
-      )
-    ).toEqual([
-      ['price', 600],
-      ['deduction', 60],
-    ])
+      readFormula({ action: 'convert', new_price: 600, paid_unexpired: 60 })
+    ).toBe('$600 − $60 already paid for unexpired periods')
   })
 })
 

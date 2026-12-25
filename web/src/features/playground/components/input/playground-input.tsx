@@ -25,6 +25,7 @@ import {
   PromptInputTextarea,
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
+import { HolidayCorner, HolidayPile } from '@/features/holiday'
 
 import { getSubmittableInputText } from '../../lib'
 import type {
@@ -87,47 +88,52 @@ export function PlaygroundInput({
 
   return (
     <div className='grid shrink-0 gap-4 px-1 md:pb-4'>
-      <PromptInput
-        className='relative'
-        groupClassName='bg-background border-line-strong focus-within:border-primary overflow-hidden rounded-lg border shadow-none transition-colors'
-        onSubmit={handleSubmit}
-      >
-        <PromptInputTextarea
-          autoComplete='off'
-          autoCorrect='off'
-          autoCapitalize='off'
-          spellCheck={false}
-          className='min-h-20 px-5 pt-4 pb-3 leading-7 md:min-h-24 md:text-base'
-          disabled={disabled}
-          onChange={(event) => setText(event.target.value)}
-          placeholder={t('Ask anything')}
-          value={text}
-        />
-
-        <PromptInputFooter className='border-line border-t bg-transparent px-3 py-2.5'>
-          <PlaygroundInputControls
+      {/* The input clips its content, so the pile lies on the box around it. */}
+      <div className='relative rounded-lg'>
+        <HolidayPile kind='box' />
+        <PromptInput
+          className='relative'
+          groupClassName='isolate bg-background border-line-strong focus-within:border-primary overflow-hidden rounded-lg border shadow-none transition-colors'
+          onSubmit={handleSubmit}
+        >
+          <HolidayCorner />
+          <PromptInputTextarea
+            autoComplete='off'
+            autoCorrect='off'
+            autoCapitalize='off'
+            spellCheck={false}
+            className='min-h-20 px-5 pt-4 pb-3 leading-7 md:min-h-24 md:text-base'
             disabled={disabled}
-            isGenerating={isGenerating}
-            isModelLoading={isModelLoading}
-            models={models}
-            modelValue={modelValue}
-            onModelChange={onModelChange}
-            onStop={onStop}
-            text={text}
-            tools={
-              <PlaygroundInputTools
-                config={config}
-                disabled={disabled}
-                hasMessages={hasMessages}
-                onConfigChange={onConfigChange}
-                onClearMessages={onClearMessages}
-                onParameterEnabledChange={onParameterEnabledChange}
-                parameterEnabled={parameterEnabled}
-              />
-            }
+            onChange={(event) => setText(event.target.value)}
+            placeholder={t('Ask anything')}
+            value={text}
           />
-        </PromptInputFooter>
-      </PromptInput>
+
+          <PromptInputFooter className='border-line border-t bg-transparent px-3 py-2.5'>
+            <PlaygroundInputControls
+              disabled={disabled}
+              isGenerating={isGenerating}
+              isModelLoading={isModelLoading}
+              models={models}
+              modelValue={modelValue}
+              onModelChange={onModelChange}
+              onStop={onStop}
+              text={text}
+              tools={
+                <PlaygroundInputTools
+                  config={config}
+                  disabled={disabled}
+                  hasMessages={hasMessages}
+                  onConfigChange={onConfigChange}
+                  onClearMessages={onClearMessages}
+                  onParameterEnabledChange={onParameterEnabledChange}
+                  parameterEnabled={parameterEnabled}
+                />
+              }
+            />
+          </PromptInputFooter>
+        </PromptInput>
+      </div>
     </div>
   )
 }

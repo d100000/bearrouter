@@ -19,35 +19,15 @@ For commercial licensing, please contact support@quantumnous.com
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 
-import { useAuthStore } from '@/stores/auth-store'
-
 import type { Plan, PlanPeriod } from '../types'
 
-/** Path of the checkout for one plan and billing period. */
-export function getPlanCheckoutPath(
-  planId: number,
-  period: PlanPeriod
-): string {
-  return `/subscription?plan=${planId}&period=${period}`
-}
-
-/**
- * Take the visitor to the checkout of a plan. Visitors who are not signed in
- * pass the sign-in page first and come back to it.
- */
+/** Takes the visitor to the checkout, which also asks for the account. */
 export function useSelectPlan() {
   const navigate = useNavigate()
-  const signedIn = useAuthStore((state) => Boolean(state.auth.user))
 
   return useCallback(
-    (plan: Plan, period: PlanPeriod) => {
-      const checkout = getPlanCheckoutPath(plan.id, period)
-      if (signedIn) {
-        void navigate({ href: checkout })
-        return
-      }
-      void navigate({ to: '/sign-in', search: { redirect: checkout } })
-    },
-    [navigate, signedIn]
+    (plan: Plan, period: PlanPeriod) =>
+      void navigate({ to: '/checkout', search: { plan: plan.id, period } }),
+    [navigate]
   )
 }

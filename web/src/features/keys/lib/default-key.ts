@@ -18,9 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { queryOptions } from '@tanstack/react-query'
 
-import { getApiKeys } from '@/features/keys/api'
-import type { ApiKey } from '@/features/keys/types'
 import { requireServerSuccess } from '@/lib/server-error-message'
+
+import { getApiKeys } from '../api'
+import type { ApiKey } from '../types'
 
 const ENABLED_STATUS = 1
 

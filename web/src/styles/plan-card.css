@@ -1,0 +1,103 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* The plan card: a coloured pass that lies in a fan of cards, leans with the
+ * pointer and turns over once it is paid. */
+.plan-tone-1 {
+  --plan-edge: var(--color-plan-1);
+  --plan-light: var(--color-plan-1-light);
+  --plan-dark: var(--color-plan-1-dark);
+}
+.plan-tone-2 {
+  --plan-edge: var(--color-plan-2);
+  --plan-light: var(--color-plan-2-light);
+  --plan-dark: var(--color-plan-2-dark);
+}
+.plan-tone-3 {
+  --plan-edge: var(--color-plan-3);
+  --plan-light: var(--color-plan-3-light);
+  --plan-dark: var(--color-plan-3-dark);
+}
+
+.plan-ground {
+  border: 1px solid color-mix(in srgb, var(--plan-edge) 70%, transparent);
+  background: linear-gradient(
+    125deg,
+    var(--plan-light),
+    var(--plan-dark) 55%,
+    var(--plan-light)
+  );
+}
+
+/* A phone shows the checkout on the ground of the chosen plan. */
+@media (width < 48rem) {
+  .checkout-lead {
+    background: linear-gradient(
+      160deg,
+      var(--plan-light),
+      var(--plan-dark) 60%
+    );
+  }
+}
+
+.plan-deck {
+  position: relative;
+  height: 19.5rem;
+  perspective: 1400px;
+}
+
+.plan-pass {
+  position: relative;
+  width: min(28rem, 100%);
+  aspect-ratio: 1.6;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* --offset counts the cards from the chosen one, --distance ignores the side. */
+.plan-deck > .plan-pass {
+  position: absolute;
+  inset-block-start: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) translateX(calc(var(--offset) * 74%))
+    translateZ(calc(var(--distance) * -260px)) rotateX(var(--lean-x, 0deg))
+    rotateY(calc(var(--offset) * -24deg + var(--lean-y, 0deg)));
+}
+
+.plan-pass[data-turned] {
+  transform: rotateY(180deg);
+}
+
+.plan-pass-side {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  backface-visibility: hidden;
+}
+
+.plan-pass-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-pass {
+    transition: none;
+  }
+}

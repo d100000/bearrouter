@@ -20,18 +20,35 @@ import { Link } from '@tanstack/react-router'
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { HolidayPile } from '@/features/holiday'
+import { useSystemConfig } from '@/hooks/use-system-config'
+import { cn } from '@/lib/utils'
+
 import { StartButton } from './start-button'
 
 export function Hero(props: { formationRef: Ref<HTMLDivElement> }) {
   const { t } = useTranslation()
+  const { systemName } = useSystemConfig()
 
   return (
     <section className='relative mx-auto flex min-h-svh w-full max-w-7xl flex-col px-4 pt-(--public-header-height) md:px-9 lg:flex-row lg:items-center'>
-      <div className='relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:pt-0 lg:pb-(--public-header-height)'>
-        <h1 className='type-display [--type-display-max:6rem]'>
-          {t('One subscription, every leading AI model')}
+      <div className='@container relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:pt-0 lg:pb-(--public-header-height)'>
+        {/* The slogan is two sentences, one to a line: the size follows the
+            column, and Chinese and Japanese lines are shorter, so larger. */}
+        <h1
+          className={cn(
+            'type-display relative [--type-display-max:6rem] [--type-display-min:2.25rem]',
+            '[--type-display-fluid:11.5cqi] [:lang(ja)_&]:[--type-display-fluid:13cqi] [:lang(zh)_&]:[--type-display-fluid:18cqi]'
+          )}
+        >
+          <HolidayPile kind='text' />
+          <span className='block'>{t('Stronger models.')}</span>{' '}
+          <span className='block'>{t('Smaller bills.')}</span>
         </h1>
         <p className='type-eyebrow text-warning mt-9'>
+          {/* A name keeps its own capitals. */}
+          <span className='normal-case'>{systemName}</span>
+          <span aria-hidden='true'> · </span>
           {t('AI API subscription')}
         </p>
         <p className='type-body mt-3 max-w-110'>

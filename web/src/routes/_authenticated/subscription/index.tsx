@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { MySubscriptionPage } from '@/features/my-subscription'
@@ -29,15 +29,38 @@ const subscriptionSearchSchema = z.object({
     .optional()
     .catch(undefined),
   tab: z.enum(['plan', 'orders']).optional().catch(undefined),
+  /** Payment pages send people back with this, but not with the order. */
+  pay: z
+    .enum(['success', 'pending', 'fail', 'cancel'])
+    .optional()
+    .catch(undefined),
 })
 
 export const Route = createFileRoute('/_authenticated/subscription/')({
   component: RouteComponent,
   validateSearch: subscriptionSearchSchema,
+  beforeLoad: ({ search }) => {
+    const { action, period, plan } = search
+    if (search.pay) {
+      throw redirect({
+        to: '/checkout',
+        search: { order: 'latest' },
+        replace: true,
+      })
+    }
+    // Upgrades are paid here, next to the quota they are about.
+    if (action !== 'upgrade' && (action || plan)) {
+      throw redirect({
+        to: '/checkout',
+        search: { action, period, plan },
+        replace: true,
+      })
+    }
+  },
 })
 
 function RouteComponent() {
-  const { tab, ...search } = Route.useSearch()
+  const { tab, pay: _pay, ...search } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
 
   return (

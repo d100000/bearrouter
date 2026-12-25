@@ -21,6 +21,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PromptInputButton } from '@/components/ai-elements/prompt-input'
+import { HolidayPile } from '@/features/holiday'
 
 import { getInputControlState } from '../../lib'
 import type { ModelOption } from '../../types'
@@ -82,11 +83,12 @@ export function PlaygroundInputControls({
       </PromptInputButton>
     ) : (
       <PromptInputButton
-        className='bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground h-8 px-3 font-medium'
+        className='bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground relative h-8 px-3 font-medium'
         disabled={!canSubmit}
         type='submit'
         variant='default'
       >
+        <HolidayPile kind='pill' />
         <SendIcon size={16} />
         <span className='hidden sm:inline'>{t('Send')}</span>
         <span className='sr-only sm:hidden'>{t('Send')}</span>

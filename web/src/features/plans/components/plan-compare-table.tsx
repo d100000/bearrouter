@@ -20,12 +20,12 @@ import { ChevronDown } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { usePlanRows } from '../hooks/use-plan-rows'
 import { pickLocalized } from '../lib/localized'
 import { resolvePlanSelection } from '../lib/selection'
-import { PlanAction } from './plan-action'
 import type { PlanCardsProps } from './plan-cards'
 import { PlanHeading } from './plan-heading'
 import { PlanPeriodSwitch } from './plan-period-switch'
@@ -33,9 +33,14 @@ import { PlanPriceDisplay } from './plan-price'
 
 type PlanCompareTableProps = Pick<
   PlanCardsProps,
-  'plans' | 'currentPlanId' | 'currentRank' | 'className'
+  'plans' | 'currentPlanId' | 'className'
 > &
-  Required<Pick<PlanCardsProps, 'period' | 'onPeriodChange' | 'onSelect'>>
+  Required<Pick<PlanCardsProps, 'period' | 'onPeriodChange'>> & {
+    onChoose: (planId: number) => void
+  }
+
+/** More models than this stay folded away until someone asks for them. */
+const OPEN_MODEL_LIMIT = 12
 
 const cellClassName = 'border-t px-4 py-4 align-top first:ps-0 last:pe-0'
 const headCellClassName = 'px-4 pb-3 text-start align-top font-normal last:pe-0'
@@ -48,15 +53,12 @@ const rowHeaderClassName = cn(
 export function PlanCompareTable(props: PlanCompareTableProps) {
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage || i18n.language
-  const [modelsOpen, setModelsOpen] = useState(false)
   const modelRowsId = useId()
   const rows = usePlanRows()
   const plans = props.plans.map((item) => item.plan)
   const selection = resolvePlanSelection({
     plans,
     period: props.period,
-    currentPlanId: props.currentPlanId,
-    currentRank: props.currentRank,
   })
   const columns = props.plans.map((item) => ({
     item,
@@ -71,6 +73,9 @@ export function PlanCompareTable(props: PlanCompareTableProps) {
     (a, b) => a.localeCompare(b)
   )
   const hasDescription = columns.some((column) => column.copy.description)
+  const [modelsOpen, setModelsOpen] = useState(
+    models.length <= OPEN_MODEL_LIMIT
+  )
 
   return (
     <div className={cn('flex flex-col gap-9', props.className)}>
@@ -112,30 +117,23 @@ export function PlanCompareTable(props: PlanCompareTableProps) {
             </tr>
             <tr>
               <td />
-              {columns.map(({ item }) => (
-                <td key={item.plan.id} className={headCellClassName}>
+              {columns.map(({ item, copy }) => (
+                <td
+                  key={item.plan.id}
+                  className={cn(headCellClassName, 'pb-9')}
+                >
                   <PlanPriceDisplay
                     plan={item.plan}
                     period={selection.period}
                   />
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <td />
-              {columns.map(({ item, copy }) => (
-                <td
-                  key={item.plan.id}
-                  className={cn(headCellClassName, 'pt-3 pb-9')}
-                >
-                  <PlanAction
-                    plan={item.plan}
-                    planTitle={copy.title}
-                    selection={selection}
-                    currentPlanId={props.currentPlanId}
-                    currentRank={props.currentRank}
-                    onSelect={props.onSelect}
-                  />
+                  <Button
+                    variant='outline'
+                    className='mt-4.5'
+                    aria-label={`${t('Choose plan')} ${copy.title}`}
+                    onClick={() => props.onChoose(item.plan.id)}
+                  >
+                    {t('Choose plan')}
+                  </Button>
                 </td>
               ))}
             </tr>

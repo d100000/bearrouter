@@ -23,6 +23,7 @@ import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
 
 import { subscriptionOverviewQueryOptions } from './api'
 import { OrderHistory } from './components/order-history'
@@ -47,8 +48,8 @@ export function MySubscriptionPage(props: MySubscriptionProps) {
   const overview = query.data
   const checkout = useSubscriptionCheckout({
     overview,
-    search: props.search,
-    onSearchHandled: props.onSearchHandled,
+    canDock: props.tab === 'plan',
+    link: { search: props.search, onHandled: props.onSearchHandled },
   })
 
   return (
@@ -60,41 +61,58 @@ export function MySubscriptionPage(props: MySubscriptionProps) {
             <SubscriptionActions
               subscription={overview.subscription}
               checkout={checkout}
+              isUpgradeShown={Boolean(checkout.dock)}
             />
           )}
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <Tabs
-            value={props.tab}
-            onValueChange={(value) =>
-              props.onTabChange(value as SubscriptionTab)
-            }
-            className='mx-auto w-full max-w-320 gap-9'
+          <div
+            className={cn(
+              'mx-auto w-full max-w-320',
+              checkout.dock &&
+                'grid gap-9 xl:grid-cols-[minmax(0,1fr)_27rem] xl:items-start xl:gap-12'
+            )}
           >
-            <TabsList variant='line'>
-              <TabsTrigger value='plan'>{t('My plan')}</TabsTrigger>
-              <TabsTrigger value='orders'>{t('Order History')}</TabsTrigger>
-            </TabsList>
-            <TabsContent value='plan'>
-              {query.isPending && <Skeleton className='h-96 w-full' />}
-              {query.isError && !overview && (
-                <ErrorState
-                  title={t('Your subscription could not be loaded')}
-                  onRetry={() => void query.refetch()}
-                />
-              )}
-              {overview && (
-                <SubscriptionContent
-                  overview={overview}
-                  checkout={checkout}
-                  period={props.search.period}
-                />
-              )}
-            </TabsContent>
-            <TabsContent value='orders'>
-              <OrderHistory />
-            </TabsContent>
-          </Tabs>
+            {checkout.dock && (
+              <aside
+                aria-label={t('Upgrade plan')}
+                className='bg-raised border-line-strong flex min-w-0 flex-col overflow-hidden rounded-xl border xl:sticky xl:top-0 xl:order-last xl:max-h-[calc(100svh-12rem)]'
+              >
+                {checkout.dock}
+              </aside>
+            )}
+            <Tabs
+              value={props.tab}
+              onValueChange={(value) =>
+                props.onTabChange(value as SubscriptionTab)
+              }
+              className='min-w-0 gap-9'
+            >
+              <TabsList variant='line'>
+                <TabsTrigger value='plan'>{t('My plan')}</TabsTrigger>
+                <TabsTrigger value='orders'>{t('Order History')}</TabsTrigger>
+              </TabsList>
+              <TabsContent value='plan'>
+                {query.isPending && <Skeleton className='h-96 w-full' />}
+                {query.isError && !overview && (
+                  <ErrorState
+                    title={t('Your subscription could not be loaded')}
+                    onRetry={() => void query.refetch()}
+                  />
+                )}
+                {overview && (
+                  <SubscriptionContent
+                    overview={overview}
+                    checkout={checkout}
+                    period={props.search.period}
+                  />
+                )}
+              </TabsContent>
+              <TabsContent value='orders'>
+                <OrderHistory />
+              </TabsContent>
+            </Tabs>
+          </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
       {checkout.dialogs}

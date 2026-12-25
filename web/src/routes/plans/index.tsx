@@ -22,6 +22,7 @@ import { z } from 'zod'
 import { PlansPage } from '@/features/plans/plans-page'
 
 const plansSearchSchema = z.object({
+  plan: z.number().int().positive().optional().catch(undefined),
   period: z.enum(['month', 'quarter', 'year']).optional().catch(undefined),
 })
 
@@ -31,14 +32,13 @@ export const Route = createFileRoute('/plans/')({
 })
 
 function PlansRoute() {
-  const search = Route.useSearch()
   const navigate = Route.useNavigate()
 
   return (
     <PlansPage
-      period={search.period ?? 'month'}
-      onPeriodChange={(period) =>
-        void navigate({ search: { period }, replace: true })
+      search={Route.useSearch()}
+      onSearchChange={(search) =>
+        void navigate({ search, replace: true, resetScroll: false })
       }
     />
   )

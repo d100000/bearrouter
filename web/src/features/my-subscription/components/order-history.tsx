@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -26,31 +25,22 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { StatusBadge } from '@/components/status-badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { localizedField, type LocalizedContent } from '@/features/plans'
-import { getPaymentMethodName } from '@/features/wallet/lib/billing'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 
 import { subscriptionOrdersQueryOptions } from '../api'
 import { useDisplayLocale } from '../hooks/use-display-locale'
 import { formatDateTime } from '../lib/format'
-import { ORDER_STATUS, ORDER_TYPE_KEYS, PERIOD_NAME_KEYS } from '../lib/labels'
+import {
+  getOrderMethodName,
+  getOrderPlanTitle,
+  ORDER_STATUS,
+  ORDER_TYPE_KEYS,
+  PERIOD_NAME_KEYS,
+} from '../lib/labels'
 import type { SubscriptionOrder } from '../types'
 import { ResponsiveTable, type ResponsiveColumn } from './responsive-table'
 
 const PAGE_SIZE = 20
-
-function getMethodName(method: string, t: TFunction): string {
-  if (!method) return '–'
-  if (method === 'balance') return t('Balance')
-  return getPaymentMethodName(method.replace(/^epay:/, ''), t)
-}
-
-function getOrderPlan(order: SubscriptionOrder): {
-  title: string
-  i18n?: LocalizedContent | null
-} {
-  return { title: order.plan_title, i18n: order.plan_i18n }
-}
 
 /** Every purchase, grant and redeemed code, with what became of it. */
 export function OrderHistory() {
@@ -96,8 +86,7 @@ export function OrderHistory() {
     {
       id: 'plan',
       header: t('Plan'),
-      cell: (order) =>
-        localizedField(getOrderPlan(order), 'title', language) || '–',
+      cell: (order) => getOrderPlanTitle(order, language) || '–',
     },
     {
       id: 'period',
@@ -107,7 +96,7 @@ export function OrderHistory() {
     {
       id: 'method',
       header: t('Payment Method'),
-      cell: (order) => getMethodName(order.payment_method, t),
+      cell: (order) => getOrderMethodName(order.payment_method, t),
     },
     {
       id: 'money',

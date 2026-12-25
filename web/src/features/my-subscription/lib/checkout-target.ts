@@ -25,11 +25,13 @@ import type {
   SubscriptionOverview,
 } from '../types'
 
-/** The search params of /subscription that open a checkout directly. */
+/** The search params of /checkout, and of links to a purchase in the console. */
 export type CheckoutSearch = {
   plan?: number
   period?: PlanPeriod
   action?: CheckoutAction
+  /** Order whose payment is followed: its number, or `latest` for the newest. */
+  order?: string
 }
 
 function getPlanAction(
@@ -44,7 +46,7 @@ function getPlanAction(
 }
 
 /**
- * Turns a link such as `/subscription?plan=2&period=year` into the purchase it
+ * Turns a link such as `/checkout?plan=2&period=year` into the purchase it
  * means for this user. The plan decides over a stale `action`: someone who
  * already holds a plan cannot buy it as new. Undefined when the user still has
  * to choose something.

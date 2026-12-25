@@ -17,28 +17,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 
+import { Sheet, SheetContent } from '@/components/ui/sheet'
 import {
-  getAvailablePeriods,
-  localizedField,
   publicPlansQueryOptions,
   type Plan,
   type PlanPeriod,
 } from '@/features/plans'
+import { useMediaQuery } from '@/hooks/use-media-query'
 
-import { vipQueryOptions } from '../api'
-import { CheckoutDialog } from '../components/checkout-dialog'
-import { UpgradeDialog } from '../components/upgrade-dialog'
-import {
-  resolveCheckoutTarget,
-  type CheckoutSearch,
-} from '../lib/checkout-target'
+import { UpgradePanel } from '../components/upgrade-panel'
+import type { CheckoutSearch } from '../lib/checkout-target'
+import { getExhaustedWindow } from '../lib/quota-left'
 import { getUpgradePlans } from '../lib/upgrade-plans'
-import { getVipPeriods } from '../lib/vip-prices'
-import type { CheckoutTarget, SubscriptionOverview } from '../types'
-import { useDisplayLocale } from './use-display-locale'
+import type { CreateOrderResult, SubscriptionOverview } from '../types'
+import { useNow } from './use-now'
 
 export type SubscriptionCheckout = {
   openNew: (plan: Plan, period: PlanPeriod) => void
@@ -46,115 +41,92 @@ export type SubscriptionCheckout = {
   openConvert: () => void
   openUpgrade: () => void
   openVip: (period: PlanPeriod) => void
+  /** Part of the page while the quota is used up, if the page has room. */
+  dock: ReactNode
   /** Rendered once by the page that owns the checkout. */
   dialogs: ReactNode
 }
 
-/** Every way to start a purchase, from a button or from a link. */
+/**
+ * Every way to start a purchase in the console. Upgrades are paid in place,
+ * everything else on the checkout page.
+ */
 export function useSubscriptionCheckout(options: {
   overview: SubscriptionOverview | undefined
-  search: CheckoutSearch
-  onSearchHandled: () => void
+  /** Set when the page shows `dock`. */
+  canDock?: boolean
+  /** A link that asks for an upgrade, and what to do once it is open. */
+  link?: { search: CheckoutSearch; onHandled: () => void }
 }): SubscriptionCheckout {
-  const { t } = useTranslation()
-  const { language } = useDisplayLocale()
-  const { overview, search } = options
-  const subscription = overview?.subscription ?? null
+  const { overview, link } = options
+  const navigate = useNavigate()
+  const isPhone = useMediaQuery('(max-width: 639px)')
+  const now = useNow()
   const plansQuery = useQuery(publicPlansQueryOptions)
-  const vipQuery = useQuery({
-    ...vipQueryOptions,
-    enabled: overview?.vip.available === true,
-  })
-  const [target, setTarget] = useState<CheckoutTarget | null>(null)
-  const [checkoutOpen, setCheckoutOpen] = useState(false)
-  const [upgradeOpen, setUpgradeOpen] = useState(false)
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const [planId, setPlanId] = useState<number>()
+  const [order, setOrder] = useState<CreateOrderResult>()
 
-  const plans = plansQuery.data ?? []
-  const upgradePlans = subscription ? getUpgradePlans(plans, subscription) : []
-
-  const open = (next: CheckoutTarget) => {
-    setTarget(next)
-    setUpgradeOpen(false)
-    setCheckoutOpen(true)
-  }
-  const openFromAction = (action: CheckoutSearch['action']) => {
-    const next = overview && resolveCheckoutTarget({ action }, overview)
-    if (next) open(next)
-  }
-  const upgradeTo = (plan: Plan) => {
-    if (!subscription) return
-    open({ action: 'upgrade', plan_id: plan.id, period: subscription.period })
-  }
-  const openUpgrade = () => {
-    // With one higher plan there is nothing to compare.
-    if (upgradePlans.length === 1) upgradeTo(upgradePlans[0].plan)
-    else setUpgradeOpen(true)
-  }
+  const subscription = overview?.subscription ?? null
+  const isExhausted = Boolean(
+    subscription && getExhaustedWindow(subscription.windows, now)
+  )
+  // The upgrade refills the quota, but its confirmation has to stay readable.
+  const isDocked =
+    options.canDock === true && !isSheetOpen && (isExhausted || Boolean(order))
 
   const openFromLink = useEffectEvent(() => {
-    if (!overview) return
-    const linked = resolveCheckoutTarget(search, overview)
-    if (linked) open(linked)
-    else if (search.action === 'upgrade' && subscription?.can_upgrade) {
-      openUpgrade()
-    }
-    options.onSearchHandled()
+    if (link?.search.plan) setPlanId(link.search.plan)
+    if (!isExhausted && subscription) setIsSheetOpen(true)
+    link?.onHandled()
   })
-  const isLinked = Boolean(search.plan || search.action)
+  const isLinked = link?.search.action === 'upgrade'
   const isReady = Boolean(overview) && !plansQuery.isPending
   useEffect(() => {
     if (isLinked && isReady) openFromLink()
   }, [isLinked, isReady])
 
-  const targetPlan = plans.find(
-    (item) => item.plan.id === target?.plan_id
-  )?.plan
-  let subject = ''
-  let periods: readonly PlanPeriod[] = []
-  if (target?.action === 'vip') {
-    subject = localizedField(vipQuery.data, 'name', language) || t('VIP')
-    periods = vipQuery.data ? getVipPeriods(vipQuery.data) : []
-  } else {
-    subject = localizedField(
-      targetPlan ?? subscription?.plan,
-      'title',
-      language
-    )
-    if (target?.action === 'convert') {
-      periods = subscription?.convert_periods ?? []
-    } else if (target?.action === 'new' && targetPlan) {
-      periods = getAvailablePeriods([targetPlan])
-    }
-  }
+  const panel = overview && subscription && (
+    <UpgradePanel
+      overview={overview}
+      subscription={subscription}
+      plans={getUpgradePlans(plansQuery.data ?? [], subscription)}
+      planId={planId}
+      onPlanChange={setPlanId}
+      order={order}
+      onOrder={setOrder}
+      onDone={() => {
+        setIsSheetOpen(false)
+        setOrder(undefined)
+      }}
+      isSheet={!isDocked}
+    />
+  )
+  const goToCheckout = (search: CheckoutSearch) =>
+    void navigate({ to: '/checkout', search })
 
   return {
-    openNew: (plan, period) =>
-      open({ action: 'new', plan_id: plan.id, period }),
-    openRenew: () => openFromAction('renew'),
-    openConvert: () => openFromAction('convert'),
-    openUpgrade,
-    openVip: (period) => open({ action: 'vip', period }),
+    openNew: (plan, period) => goToCheckout({ plan: plan.id, period }),
+    openRenew: () => goToCheckout({ action: 'renew' }),
+    openConvert: () => goToCheckout({ action: 'convert' }),
+    openUpgrade: () => setIsSheetOpen(true),
+    openVip: (period) => goToCheckout({ action: 'vip', period }),
+    dock: isDocked && plansQuery.data ? panel : null,
     dialogs: (
-      <>
-        {subscription && (
-          <UpgradeDialog
-            open={upgradeOpen}
-            onOpenChange={setUpgradeOpen}
-            plans={upgradePlans}
-            subscription={subscription}
-            onSelect={upgradeTo}
-          />
-        )}
-        {target && (
-          <CheckoutDialog
-            open={checkoutOpen}
-            onOpenChange={setCheckoutOpen}
-            target={target}
-            subject={subject}
-            periods={periods}
-          />
-        )}
-      </>
+      <Sheet
+        open={isSheetOpen}
+        onOpenChange={setIsSheetOpen}
+        onOpenChangeComplete={(open) => {
+          if (!open && !options.canDock) setOrder(undefined)
+        }}
+      >
+        <SheetContent
+          side={isPhone ? 'bottom' : 'right'}
+          className='max-sm:bg-raised gap-0 max-sm:max-h-[92svh] max-sm:rounded-t-xl sm:w-full sm:max-w-116'
+        >
+          {isSheetOpen && panel}
+        </SheetContent>
+      </Sheet>
     ),
   }
 }

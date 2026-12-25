@@ -46,26 +46,52 @@ export const PLAN_PERIOD_UNIT_KEYS: Record<PlanPeriod, string> = {
   year: '/ year',
 }
 
+/** Anything sold by the period: a plan or VIP. */
+type Priced = Pick<Plan, 'period_prices'>
+
 /** Price in US dollars, or null when the period is not on sale. */
-export function getPlanPrice(plan: Plan, period: PlanPeriod): number | null {
+export function getPlanPrice(plan: Priced, period: PlanPeriod): number | null {
   const entry = plan.period_prices?.[period]
   return entry?.enabled ? entry.price : null
 }
 
 /** Periods on sale for at least one of the plans, shortest first. */
-export function getAvailablePeriods(plans: readonly Plan[]): PlanPeriod[] {
+export function getAvailablePeriods(plans: readonly Priced[]): PlanPeriod[] {
   return PLAN_PERIODS.filter((period) =>
     plans.some((plan) => getPlanPrice(plan, period) !== null)
   )
 }
 
 /** Whole percent saved against paying monthly; 0 when there is nothing to compare. */
-export function getPeriodSavingPercent(plan: Plan, period: PlanPeriod): number {
+export function getPeriodSavingPercent(
+  plan: Priced,
+  period: PlanPeriod
+): number {
   const monthly = getPlanPrice(plan, 'month')
   const price = getPlanPrice(plan, period)
   if (period === 'month' || !monthly || price === null) return 0
   const full = monthly * PLAN_PERIOD_MONTHS[period]
   return Math.max(0, Math.round((1 - price / full) * 100))
+}
+
+/** US dollars saved against paying monthly for the same time. */
+export function getPeriodSaving(plan: Priced, period: PlanPeriod): number {
+  const monthly = getPlanPrice(plan, 'month')
+  const price = getPlanPrice(plan, period)
+  if (monthly === null || price === null) return 0
+  return Math.max(0, monthly * PLAN_PERIOD_MONTHS[period] - price)
+}
+
+/** The period to start with: the one that saves most, otherwise the shortest. */
+export function getDefaultPeriod(plan: Priced): PlanPeriod {
+  const periods = getAvailablePeriods([plan])
+  return periods.reduce<PlanPeriod>(
+    (best, period) =>
+      getPeriodSavingPercent(plan, period) > getPeriodSavingPercent(plan, best)
+        ? period
+        : best,
+    periods[0] ?? 'month'
+  )
 }
 
 /** Show an internal quota as money, whatever the site's quota display unit. */

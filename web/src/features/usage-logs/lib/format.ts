@@ -608,6 +608,7 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'inspection.config_update': 'Updated the inspection settings',
   'inspection.run': 'Started an inspection',
   'inspection.report_delete': 'Deleted an inspection report',
+  'holiday.config_update': 'Updated the style settings',
   'subscription.user_quota_reset':
     'Administrator reset the quota of subscription plan {{plan_title}} (ID: {{plan_id}})',
   // Logs

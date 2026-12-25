@@ -16,7 +16,7 @@ Self-hosted AI gateway and LLM router built on new-api · adaptive multi-channel
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**Latest update 2026-12-24** New: subscription plans with 5-hour, weekly and monthly quota windows (renewal, upgrade by paying the difference, change of period), VIP discounts, per-user model ratios, commission on subscription orders, subscription codes, subscriber management with cost analytics, and a daily inspection. Users no longer see groups and get an API key at sign-up. One dark style across the site, interactive particles on the home page, and content in several languages. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**Latest update 2026-12-25** The plans page now shows membership cards, payment has its own page, and a plan can be upgraded from the console when its quota runs out. New: 10 holiday themes, which an admin schedules under Style settings. The home page now leads with the slogan “Stronger models. Smaller bills.” · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
 
 [Features](#sr-purpose) · [Quick start](#sr-start) · [Routing](#sr-routing) · [Suppliers](#sr-suppliers) · [Channel limits](#sr-channel-limits) · [Configuration](#sr-config) · [Changelog](#sr-changelog) · [FAQ](#sr-faq) · [Development](#sr-development) · [Contributing](#sr-contributing) · [Upstream and license](#sr-upstream)
 
@@ -259,6 +259,15 @@ Supplier permissions, limits and recovery rules are defined in the [channel supp
 ## Changelog
 
 Newest first, limited to changes you notice when using the gateway. The full record is the [commit history](https://github.com/d100000/SmartRouter-v2/commits/main/).
+
+### 2026-12-25
+
+- **Plans page**: the three plans are shown as membership cards. Choosing one shows its price, billing periods and contents, and roughly how many questions and coding tasks a month covers, estimated from the public model prices. The period that saves most is selected at first. On a phone the cards are swiped, and the price and payment button stay at the bottom.
+- **Checkout page**: new plans, renewals, changes of period and VIP are now paid on a page of their own. It states what is bought, the total, and the amount in yuan that Alipay and WeChat Pay will charge. It opens without signing in and returns to the same choice after signing in or registering. An order shows its number and progress and survives a reload; once active, the page shows the API address and key.
+- **When the quota runs out**: the subscription page lists three ways to go on: wait for the refill, use the balance, or upgrade for the price difference. Each is completed on that page.
+- **Holiday themes**: 10 built-in themes for Christmas, New Year's Day, Lunar New Year, Valentine's Day, Eid al-Fitr, Easter, the Mid-Autumn Festival, Halloween, Diwali and Thanksgiving. Snow, petals or leaves drift behind the content and gather on headings, buttons and boxes; the pointer sweeps them off, and boxes get a matching drawing in the corner. Only the decoration changes: text, colors and functions stay the same. With reduced motion the picture stands still, and users can turn it off on their profile page.
+- **Style settings**: under System Settings → Site & Branding → Style settings a super admin sees the timetable of the coming year and previews the style of any day, changes the dates of each theme, switches to a style at once until a chosen time, and sets how much falls and on which pages. The themes are on after the update, except on admin pages, and can be turned off there.
+- **Home page**: the headline is now the slogan “Stronger models. Smaller bills.”, with the site name under it and as the heading of the last screen. The plans and popular models blocks each get one line: a fixed price per period, and switching models by changing one name. The site name comes from the System name setting.
 
 ### 2026-12-24
 

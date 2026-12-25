@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -26,33 +26,18 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiKeyCreateDialog } from '@/features/keys/components/api-key-create-dialog'
 import { CopyField } from '@/features/keys/components/copy-field'
 import { useApiAddress } from '@/features/keys/hooks/use-api-address'
-import { fetchFullKey } from '@/features/keys/lib/created-key'
+import { useDefaultKey } from '@/features/keys/hooks/use-default-key'
+import { DEFAULT_KEY_QUERY_KEY } from '@/features/keys/lib/default-key'
 import { MY_SUBSCRIPTION_KEY } from '@/features/my-subscription/api'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { handleServerError } from '@/lib/handle-server-error'
-
-import {
-  DEFAULT_KEY_QUERY_KEY,
-  defaultKeyQueryOptions,
-} from '../../lib/default-key'
 
 /** Step one: take the key made at registration, or make one. */
 export function KeyStep(props: { onCopied: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const address = useApiAddress()
-  const { copyToClipboard } = useCopyToClipboard()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [hasCreated, setHasCreated] = useState(false)
-  const keyQuery = useQuery(defaultKeyQueryOptions)
-  const copying = useMutation({
-    mutationFn: fetchFullKey,
-    onSuccess: async (secret) => {
-      if (await copyToClipboard(secret)) props.onCopied()
-    },
-    onError: (error) =>
-      handleServerError(error, t('The key could not be loaded')),
-  })
+  const { query: keyQuery, copying } = useDefaultKey(props.onCopied)
 
   const handleDialogChange = (open: boolean) => {
     setDialogOpen(open)

@@ -25,77 +25,76 @@ import { PublicLayout } from '@/components/layout'
 import { Footer } from '@/components/layout/components/footer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { publicPlansQueryOptions } from './api'
-import { PlanCards } from './components/plan-cards'
-import { PlanCompareTable } from './components/plan-compare-table'
-import { PlanModelList } from './components/plan-model-list'
-import { useSelectPlan } from './hooks/use-select-plan'
+import { PlansDesktop } from './components/plans-desktop'
+import { PlansPhone } from './components/plans-phone'
+import { getPlanChoice } from './lib/choice'
 import type { PlanPeriod } from './types'
 
+/** The choice lives in the address, so going back from the checkout keeps it. */
+export type PlansSearch = { plan?: number; period?: PlanPeriod }
+
 export function PlansPage(props: {
-  period: PlanPeriod
-  onPeriodChange: (period: PlanPeriod) => void
+  search: PlansSearch
+  onSearchChange: (search: PlansSearch) => void
 }) {
   const { t } = useTranslation()
+  const isPhone = useMediaQuery('(max-width: 767px)')
   const signedIn = useAuthStore((state) => Boolean(state.auth.user))
   const plansQuery = useQuery(publicPlansQueryOptions)
   // The model list also says which plan the signed-in user holds.
-  const { ownSubscription } = usePricingData(signedIn)
-  const selectPlan = useSelectPlan()
+  const { ownSubscription } = usePricingData()
   const plans = plansQuery.data ?? []
-  const shared = {
+  const current = {
+    currentPlanId: signedIn ? ownSubscription?.plan_id : undefined,
+    currentRank: signedIn ? ownSubscription?.level_rank : undefined,
+  }
+  const choice = getPlanChoice({
     plans,
-    period: props.period,
-    onPeriodChange: props.onPeriodChange,
-    onSelect: selectPlan,
-    currentPlanId: ownSubscription?.plan_id,
-    currentRank: ownSubscription?.level_rank,
-  }
-
-  let content = (
-    <>
-      <PlanCompareTable {...shared} className='hidden md:flex' />
-      <div className='flex flex-col gap-15 md:hidden'>
-        <PlanCards {...shared} />
-        <PlanModelList plans={plans} />
-      </div>
-      <p className='text-muted-foreground text-xs'>
-        {t('Subscriptions cannot be downgraded or refunded.')}
-      </p>
-    </>
-  )
-  if (plansQuery.isPending) {
-    content = (
-      <div role='status' aria-label={t('Loading...')} className='grid gap-6'>
-        <Skeleton className='h-10 w-64' />
-        <Skeleton className='h-96 w-full' />
-      </div>
-    )
-  } else if (plansQuery.isError) {
-    content = <ErrorState onRetry={() => void plansQuery.refetch()} />
-  } else if (plans.length === 0) {
-    content = (
-      <EmptyState
-        title={t('No plans on sale yet')}
-        description={t('You can already use every model on your balance.')}
-      />
-    )
-  }
+    planId: props.search.plan,
+    period: props.search.period,
+    ...current,
+  })
+  const View = isPhone ? PlansPhone : PlansDesktop
 
   return (
     <PublicLayout showMainContainer={false}>
-      <main className='mx-auto flex w-full max-w-7xl flex-col gap-9 px-4 pt-[calc(var(--public-header-height)+3.75rem)] pb-24 md:px-9'>
-        <header className='flex flex-col gap-4'>
-          <h1 className='type-heading-lg'>{t('Subscription plans')}</h1>
-          <p className='type-body max-w-160'>
-            {t(
-              'Pay a fixed price and use the included models within rolling quotas.'
-            )}
-          </p>
-        </header>
-        {content}
+      <main className='mx-auto w-full max-w-7xl px-4 pt-[calc(var(--public-header-height)+1.5rem)] pb-24 md:px-9'>
+        {plansQuery.isPending && (
+          <div
+            role='status'
+            aria-label={t('Loading...')}
+            className='flex flex-col items-center gap-6'
+          >
+            <Skeleton className='h-10 w-64' />
+            <Skeleton className='h-80 w-full max-w-3xl' />
+          </div>
+        )}
+        {plansQuery.isError && (
+          <ErrorState onRetry={() => void plansQuery.refetch()} />
+        )}
+        {plansQuery.isSuccess && !choice && (
+          <EmptyState
+            title={t('No plans on sale yet')}
+            description={t('You can already use every model on your balance.')}
+          />
+        )}
+        {choice && (
+          <View
+            plans={plans}
+            choice={choice}
+            currentPlanId={current.currentPlanId}
+            onPlanChange={(plan) =>
+              props.onSearchChange({ plan, period: choice.period })
+            }
+            onPeriodChange={(period) =>
+              props.onSearchChange({ plan: choice.item.plan.id, period })
+            }
+          />
+        )}
       </main>
       <Footer />
     </PublicLayout>
