@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -75,8 +75,13 @@ export function PublicHeader(props: PublicHeaderProps) {
     showNotifications = true,
   } = props
 
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const linkRowRef = useRef<HTMLDivElement>(null)
+  const linkListRef = useRef<HTMLDivElement>(null)
+  // The links are as wide as their language makes them. Where they do not fit
+  // beside the rest of the bar, the menu button takes their place.
+  const [linksCollapsed, setLinksCollapsed] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [authPromptTarget, setAuthPromptTarget] =
@@ -159,6 +164,21 @@ export function PublicHeader(props: PublicHeaderProps) {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  const language = i18n.resolvedLanguage || i18n.language
+  useEffect(() => {
+    const row = linkRowRef.current
+    const list = linkListRef.current
+    if (!row || !list) return
+
+    const measure = () =>
+      setLinksCollapsed(list.offsetWidth > row.clientWidth + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [language, links.length])
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : ''
@@ -258,49 +278,62 @@ export function PublicHeader(props: PublicHeaderProps) {
               <SystemUpdateAction presentation='version' />
             </div>
 
-            {/* Desktop nav */}
-            <div className='hidden min-w-0 flex-1 items-center justify-end gap-5 lg:flex'>
-              {links.map((link) => {
-                const isActive = pathname === link.href
-                if (link.external) {
+            {/* Desktop nav. A row that does not fit keeps its place, unseen,
+                so that it is measured again when the bar gets wider. */}
+            <div
+              ref={linkRowRef}
+              inert={linksCollapsed}
+              className={cn(
+                'hidden min-w-0 flex-1 overflow-hidden lg:block',
+                linksCollapsed && 'invisible'
+              )}
+            >
+              <div
+                ref={linkListRef}
+                className='ms-auto flex w-max items-center gap-5 px-1'
+              >
+                {links.map((link) => {
+                  const isActive = pathname === link.href
+                  if (link.external) {
+                    return (
+                      <a
+                        key={`${link.title}:${link.href}`}
+                        href={link.href}
+                        title={t(link.title)}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        aria-disabled={link.disabled}
+                        tabIndex={link.disabled ? -1 : undefined}
+                        onClick={(event) => handleNavLinkClick(event, link)}
+                        className={cn(
+                          'text-muted-foreground hover:text-foreground shrink-0 py-3 text-xs font-semibold whitespace-nowrap transition-colors',
+                          link.disabled && 'pointer-events-none opacity-50'
+                        )}
+                      >
+                        {t(link.title)}
+                      </a>
+                    )
+                  }
                   return (
-                    <a
+                    <Link
                       key={`${link.title}:${link.href}`}
-                      href={link.href}
+                      to={link.href}
                       title={t(link.title)}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      aria-disabled={link.disabled}
-                      tabIndex={link.disabled ? -1 : undefined}
+                      disabled={link.disabled}
                       onClick={(event) => handleNavLinkClick(event, link)}
                       className={cn(
-                        'text-muted-foreground hover:text-foreground min-w-0 truncate text-xs font-semibold py-3 transition-colors',
+                        'shrink-0 py-3 text-xs font-semibold whitespace-nowrap transition-colors',
+                        isActive
+                          ? 'text-foreground'
+                          : 'text-muted-foreground hover:text-foreground',
                         link.disabled && 'pointer-events-none opacity-50'
                       )}
                     >
                       {t(link.title)}
-                    </a>
+                    </Link>
                   )
-                }
-                return (
-                  <Link
-                    key={`${link.title}:${link.href}`}
-                    to={link.href}
-                    title={t(link.title)}
-                    disabled={link.disabled}
-                    onClick={(event) => handleNavLinkClick(event, link)}
-                    className={cn(
-                      'min-w-0 truncate text-xs font-semibold py-3 transition-colors',
-                      isActive
-                        ? 'text-foreground'
-                        : 'text-muted-foreground hover:text-foreground',
-                      link.disabled && 'pointer-events-none opacity-50'
-                    )}
-                  >
-                    {t(link.title)}
-                  </Link>
-                )
-              })}
+                })}
+              </div>
             </div>
 
             <div className='hidden shrink-0 items-center gap-2 lg:flex'>
@@ -320,10 +353,18 @@ export function PublicHeader(props: PublicHeaderProps) {
               {showAuthButtons && authContent}
             </div>
 
-            {/* Mobile: compact actions + hamburger */}
-            <div className='flex shrink-0 items-center gap-2 lg:hidden'>
+            {/* Mobile: compact actions + hamburger. On a wide bar whose links
+                do not fit, only the hamburger: the rest is already there. */}
+            <div
+              className={cn(
+                'flex shrink-0 items-center gap-2',
+                !linksCollapsed && 'lg:hidden'
+              )}
+            >
               {showAuthButtons && !loading && isAuthenticated && (
-                <ProfileDropdown />
+                <span className='contents lg:hidden'>
+                  <ProfileDropdown />
+                </span>
               )}
               <Button
                 type='button'
@@ -364,7 +405,8 @@ export function PublicHeader(props: PublicHeaderProps) {
       <div
         inert={!mobileOpen}
         className={cn(
-          'bg-background fixed inset-0 z-40 overflow-y-auto transition-opacity duration-200 lg:hidden',
+          'bg-background fixed inset-0 z-40 overflow-y-auto transition-opacity duration-200',
+          !linksCollapsed && 'lg:hidden',
           mobileOpen
             ? 'pointer-events-auto opacity-100'
             : 'pointer-events-none opacity-0'

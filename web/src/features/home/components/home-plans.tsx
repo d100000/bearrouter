@@ -22,19 +22,39 @@ import { useTranslation } from 'react-i18next'
 import { AnimateInView } from '@/components/animate-in-view'
 import { HolidayPile } from '@/features/holiday'
 import {
+  getBestQuotaSaving,
   PlanCards,
   publicPlansQueryOptions,
   useSelectPlan,
 } from '@/features/plans'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
 
 /** Hidden while there is nothing on sale: an empty price list helps nobody. */
 export function HomePlans() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const plansQuery = useQuery(publicPlansQueryOptions)
   const selectPlan = useSelectPlan()
   const plans = plansQuery.data ?? []
 
   if (plans.length === 0) return null
+
+  // The heading promises only what the plans on sale give: the best saving
+  // among those that include a GPT model, or no figure at all.
+  const saving = getBestQuotaSaving(
+    plans
+      .filter((item) => item.models.some((name) => /gpt/i.test(name)))
+      .map((item) => item.plan)
+  )
+  const heading = saving
+    ? t('GPT models up to {{percent}}% off', {
+        percent: saving.percent,
+        tenths: formatNumber(saving.tenths, locale, {
+          maximumFractionDigits: 1,
+        }),
+      })
+    : t('Plans and pricing')
 
   return (
     <section className='mx-auto w-full max-w-7xl px-4 md:px-9'>
@@ -43,7 +63,7 @@ export function HomePlans() {
           <p className='type-eyebrow text-warning'>{t('Smaller bills')}</p>
           <h2 className='type-heading-lg relative mt-6'>
             <HolidayPile kind='text' />
-            {t('Plans and pricing')}
+            {heading}
           </h2>
           <p className='type-body mt-6 max-w-160'>
             {t(

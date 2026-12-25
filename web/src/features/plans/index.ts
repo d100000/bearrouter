@@ -42,6 +42,7 @@ export {
 export {
   formatQuotaAsMoney,
   getAvailablePeriods,
+  getBestQuotaSaving,
   getPeriodSaving,
   getPeriodSavingPercent,
   getPlanPrice,

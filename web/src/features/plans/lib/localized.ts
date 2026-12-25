@@ -38,7 +38,9 @@ function getLocalizedFields(
 
 /**
  * Read one admin-written field in the interface language. The main field holds
- * the copy of the site's default language and is the fallback.
+ * the copy of the site's default language and is the last fallback. A reader
+ * of a language other than Chinese gets the English copy before it, since the
+ * default language is Chinese unless the site changed it.
  */
 export function localizedField(
   source: LocalizedSource | null | undefined,
@@ -48,6 +50,11 @@ export function localizedField(
   if (!source) return ''
   const translated = getLocalizedFields(source, language)?.[field]
   if (typeof translated === 'string' && translated.trim()) return translated
+
+  if (!toIntlLocale(language)?.startsWith('zh')) {
+    const english = source.i18n?.en?.[field]
+    if (typeof english === 'string' && english.trim()) return english
+  }
 
   const main = (source as Record<string, unknown>)[field]
   return typeof main === 'string' ? main : ''

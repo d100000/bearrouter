@@ -89,3 +89,20 @@ it('offers a renewal of the held plan and no way down', () => {
     within(starter).getByText('Downgrades are not supported')
   ).toBeVisible()
 })
+
+it('states how many times its price the monthly quota of a plan is worth', () => {
+  const starter = publicPlan(1, 'Starter', false)
+  starter.plan.window_month_quota = 500000 * 36
+  render(<PlanCards plans={[starter, plans[1]]} />)
+
+  expect(
+    within(screen.getByRole('region', { name: 'Starter' })).getByText(
+      'Monthly quota: 3.6× the monthly price'
+    )
+  ).toBeVisible()
+  expect(
+    within(screen.getByRole('region', { name: 'Pro' })).queryByText(
+      /the monthly price/
+    )
+  ).toBeNull()
+})

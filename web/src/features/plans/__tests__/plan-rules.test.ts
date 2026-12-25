@@ -24,7 +24,11 @@ import { getPlanChoice } from '../lib/choice'
 import { getSubscriptionBadgeKind } from '../lib/eligibility'
 import { countTasks, getTaskCost } from '../lib/estimates'
 import { localizedField, pickLocalized } from '../lib/localized'
-import { getPeriodSavingPercent } from '../lib/pricing'
+import {
+  getBestQuotaSaving,
+  getPeriodSavingPercent,
+  getQuotaValueTimes,
+} from '../lib/pricing'
 import { resolvePlanSelection } from '../lib/selection'
 import type { Plan } from '../types'
 
@@ -64,10 +68,22 @@ describe('localizedField', () => {
   it('reads the interface language and falls back to the main field', () => {
     expect(localizedField(source, 'title', 'en')).toBe('Starter')
     expect(localizedField(source, 'title', 'zhTW')).toBe('入門版')
-    expect(localizedField(source, 'title', 'fr')).toBe('入门版')
     expect(localizedField(source, 'subtitle', 'en')).toBe('副标题')
     expect(localizedField(source, 'description', 'en')).toBe('')
     expect(localizedField(null, 'title', 'en')).toBe('')
+  })
+
+  it('shows a reader of another language the English copy before the main field', () => {
+    expect(localizedField(source, 'title', 'fr')).toBe('Starter')
+    expect(localizedField(source, 'title', 'ja')).toBe('Starter')
+    expect(localizedField(source, 'subtitle', 'fr')).toBe('副标题')
+    expect(localizedField(plan({}), 'title', 'fr')).toBe('入门版')
+  })
+
+  it('shows a Chinese reader the main field, not the English copy', () => {
+    const englishOnly = plan({ i18n: { en: { title: 'Starter' } } })
+    expect(localizedField(englishOnly, 'title', 'zhTW')).toBe('入门版')
+    expect(localizedField(englishOnly, 'title', 'zhCN')).toBe('入门版')
   })
 
   it('reads several fields at once', () => {
@@ -83,6 +99,60 @@ describe('getPeriodSavingPercent', () => {
     expect(getPeriodSavingPercent(plan({}), 'month')).toBe(0)
     expect(getPeriodSavingPercent(plan({}), 'quarter')).toBe(10)
     expect(getPeriodSavingPercent(plan({}), 'year')).toBe(0)
+  })
+})
+
+describe('getQuotaValueTimes', () => {
+  // 500000 quota units are one US dollar.
+  const worth36 = plan({ window_month_quota: 500000 * 36 })
+
+  it('compares the monthly quota with the price of one month', () => {
+    expect(getQuotaValueTimes(worth36, 'month')).toBe(3.6)
+    expect(getQuotaValueTimes(worth36, 'quarter')).toBe(4)
+  })
+
+  it('says nothing for an unlimited quota, a period not on sale, or a quota worth no more than the price', () => {
+    expect(getQuotaValueTimes(plan({}), 'month')).toBe(0)
+    expect(getQuotaValueTimes(worth36, 'year')).toBe(0)
+    expect(
+      getQuotaValueTimes(plan({ window_month_quota: 500000 * 10 }), 'month')
+    ).toBe(0)
+  })
+})
+
+describe('getBestQuotaSaving', () => {
+  // 500000 quota units are one US dollar.
+  const worth36 = plan({ window_month_quota: 500000 * 36 })
+
+  it('takes the best plan and period on sale, and rounds against the plan', () => {
+    // $36 of quota for $9 a month when paid quarterly: a quarter of the price.
+    expect(getBestQuotaSaving([plan({}), worth36])).toEqual({
+      percent: 75,
+      tenths: 2.5,
+    })
+    // $36 for $9.9 is 27.5% of the price: 72% off, not 73, and 2.8 tenths.
+    const monthlyOnly = plan({
+      window_month_quota: 500000 * 36,
+      period_prices: { month: { price: 9.9, enabled: true } },
+    })
+    expect(getBestQuotaSaving([monthlyOnly])).toEqual({
+      percent: 72,
+      tenths: 2.8,
+    })
+    // Exactly a fifth of the price stays 2 tenths, whatever the float says.
+    const fifth = plan({
+      window_month_quota: 500000 * 50,
+      period_prices: { month: { price: 10, enabled: true } },
+    })
+    expect(getBestQuotaSaving([fifth])).toEqual({ percent: 80, tenths: 2 })
+  })
+
+  it('makes no claim when no plan gives more quota than it costs', () => {
+    expect(getBestQuotaSaving([])).toBeNull()
+    expect(getBestQuotaSaving([plan({})])).toBeNull()
+    expect(
+      getBestQuotaSaving([plan({ window_month_quota: 500000 * 9 })])
+    ).toBeNull()
   })
 })
 

@@ -34,11 +34,12 @@ export function Hero(props: { formationRef: Ref<HTMLDivElement> }) {
     <section className='relative mx-auto flex min-h-svh w-full max-w-7xl flex-col px-4 pt-(--public-header-height) md:px-9 lg:flex-row lg:items-center'>
       <div className='@container relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:pt-0 lg:pb-(--public-header-height)'>
         {/* The slogan is two sentences, one to a line: the size follows the
-            column, and Chinese and Japanese lines are shorter, so larger. */}
+            column. Chinese and Japanese lines are shorter, so larger; French
+            lines are longer, so smaller. */}
         <h1
           className={cn(
-            'type-display relative [--type-display-max:6rem] [--type-display-min:2.25rem]',
-            '[--type-display-fluid:11.5cqi] [:lang(ja)_&]:[--type-display-fluid:13cqi] [:lang(zh)_&]:[--type-display-fluid:18cqi]'
+            'type-display relative [--type-display-max:6rem] [--type-display-min:2rem]',
+            '[--type-display-fluid:11.5cqi] [:lang(fr)_&]:[--type-display-fluid:9.2cqi] [:lang(ja)_&]:[--type-display-fluid:13cqi] [:lang(zh)_&]:[--type-display-fluid:18cqi]'
           )}
         >
           <HolidayPile kind='text' />

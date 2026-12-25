@@ -40,6 +40,7 @@ import {
   SetupSteps,
 } from './components'
 import { useHomePageContent } from './hooks'
+import { countVendors, pickPopularModels } from './lib/popular-models'
 
 export function Home() {
   const { i18n, t } = useTranslation()
@@ -153,12 +154,13 @@ function LandingPage() {
   )
   const popularModels = useMemo(
     () =>
-      sortModels(models, SORT_OPTIONS.RECOMMENDED, modelOrder).slice(
-        0,
+      pickPopularModels(
+        sortModels(models, SORT_OPTIONS.RECOMMENDED, modelOrder),
         POPULAR_MODEL_COUNT
       ),
     [modelOrder, models]
   )
+  const vendorCount = useMemo(() => countVendors(models), [models])
 
   return (
     <main className='flex flex-col gap-24 lg:gap-36'>
@@ -173,7 +175,12 @@ function LandingPage() {
         formationRef={bulbRef}
       />
       <HomePlans />
-      <PopularModels models={popularModels} ownSubscription={ownSubscription} />
+      <PopularModels
+        models={popularModels}
+        modelCount={models.length}
+        vendorCount={vendorCount}
+        ownSubscription={ownSubscription}
+      />
       <Closing formationRef={closingRef} />
     </main>
   )
