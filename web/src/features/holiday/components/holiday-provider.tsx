@@ -77,6 +77,7 @@ export function HolidayProvider(props: {
       leaving,
       amount: holiday?.amount ?? 'normal',
       parts: holiday?.parts ?? [],
+      greeting: holiday?.greeting !== false,
       targets,
     }),
     [theme, leaving, holiday, targets]

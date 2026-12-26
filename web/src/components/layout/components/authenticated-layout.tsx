@@ -66,25 +66,26 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
         className='console-page flex-col'
       >
         <SkipToMain />
-        <AppHeader />
-        <div className='flex min-h-0 w-full flex-1'>
-          <AppSidebar />
-          <SidebarInset
-            id='content'
-            data-density={compact ? 'compact' : undefined}
-            className={cn(
-              '@container/content',
-              'h-[calc(100svh-var(--app-header-height,0px))]',
-              // Its own stacking context: decoration lies under the page.
-              'isolate min-h-0 overflow-hidden bg-transparent'
-            )}
-          >
-            <HolidayProvider area={compact ? 'admin' : 'console'}>
+        {/* Around the bar too: it names the holiday of the page below it. */}
+        <HolidayProvider area={compact ? 'admin' : 'console'}>
+          <AppHeader />
+          <div className='flex min-h-0 w-full flex-1'>
+            <AppSidebar />
+            <SidebarInset
+              id='content'
+              data-density={compact ? 'compact' : undefined}
+              className={cn(
+                '@container/content',
+                'h-[calc(100svh-var(--app-header-height,0px))]',
+                // Its own stacking context: decoration lies under the page.
+                'isolate min-h-0 overflow-hidden bg-transparent'
+              )}
+            >
               <HolidayFall className='absolute inset-0 -z-5 size-full' />
               {props.children ?? <AnimatedOutlet />}
-            </HolidayProvider>
-          </SidebarInset>
-        </div>
+            </SidebarInset>
+          </div>
+        </HolidayProvider>
       </SidebarProvider>
       <CommandMenu />
     </SearchProvider>

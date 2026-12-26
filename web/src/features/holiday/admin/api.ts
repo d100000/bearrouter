@@ -47,6 +47,8 @@ export type HolidayConfig = {
   amount: HolidayAmount
   parts: HolidayPart[]
   areas: HolidayArea[]
+  /** The wish of the holiday is written below the site name. */
+  greeting: boolean
 }
 
 export type HolidaySlot = {

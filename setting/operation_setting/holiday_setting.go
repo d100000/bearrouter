@@ -32,6 +32,9 @@ type HolidaySetting struct {
 	Amount   string                         `json:"amount"`
 	Parts    []string                       `json:"parts"`
 	Areas    []string                       `json:"areas"`
+	// Greeting writes the wish of the holiday below the site name, so that a
+	// visitor can tell which holiday the decoration belongs to.
+	Greeting bool `json:"greeting"`
 }
 
 var (
@@ -51,6 +54,7 @@ var (
 var holidaySetting = HolidaySetting{
 	Enabled: true, Themes: map[string]HolidayThemeSetting{}, Amount: "normal",
 	Parts: []string{"fall", "pile", "corner"}, Areas: []string{"public", "auth", "console"},
+	Greeting: true,
 }
 
 func init() {

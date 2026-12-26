@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 
 import { Sidebar, SidebarContent, SidebarRail } from '@/components/ui/sidebar'
+import { HolidayGreeting } from '@/features/holiday'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
 
@@ -48,6 +49,9 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible='icon'>
+      {/* On a narrow screen the bar is full, so the wish of the holiday is
+          at the head of the drawer. */}
+      <HolidayGreeting className='px-6 pt-4 sm:hidden' />
       {view && <SidebarViewHeader view={view} />}
 
       <SidebarContent className='py-2'>

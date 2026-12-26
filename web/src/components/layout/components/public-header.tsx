@@ -26,6 +26,7 @@ import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { HolidayGreeting } from '@/features/holiday'
 import { SystemUpdateAction } from '@/features/system-update/system-update-action'
 import { useNotifications } from '@/hooks/use-notifications'
 import { useStatus } from '@/hooks/use-status'
@@ -264,15 +265,18 @@ export function PublicHeader(props: PublicHeaderProps) {
                 <div className='flex size-7 shrink-0 items-center justify-center'>
                   {logoContent}
                 </div>
-                <span
-                  className='max-w-48 truncate text-lg tracking-[-0.02em]'
-                  title={displaySiteName}
-                >
-                  {loading ? (
-                    <Skeleton className='h-4 w-16' />
-                  ) : (
-                    displaySiteName
-                  )}
+                <span className='flex min-w-0 flex-col'>
+                  <span
+                    className='max-w-48 truncate text-lg tracking-[-0.02em]'
+                    title={displaySiteName}
+                  >
+                    {loading ? (
+                      <Skeleton className='h-4 w-16' />
+                    ) : (
+                      displaySiteName
+                    )}
+                  </span>
+                  <HolidayGreeting className='-mt-0.5' />
                 </span>
               </Link>
               <SystemUpdateAction presentation='version' />

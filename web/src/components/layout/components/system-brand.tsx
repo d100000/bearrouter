@@ -25,6 +25,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
+import { HolidayGreeting } from '@/features/holiday'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { cn } from '@/lib/utils'
@@ -74,7 +75,11 @@ export function SystemBrand(props: SystemBrandProps) {
             className='size-full object-cover'
           />
         </div>
-        <span className='max-w-[12rem] truncate'>{name}</span>
+        <span className='flex min-w-0 flex-col'>
+          <span className='max-w-[12rem] truncate leading-tight'>{name}</span>
+          {/* A narrow bar has no room for it; there the drawer has it. */}
+          <HolidayGreeting className='max-sm:hidden' />
+        </span>
       </Link>
     )
   }

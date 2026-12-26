@@ -171,10 +171,12 @@ func HolidaySegments(setting operation_setting.HolidaySetting, from, to time.Tim
 // HolidayStatus is what the pages need to show the right style, also while
 // they stay open across a change. It is nil when the themes are off.
 type HolidayStatus struct {
-	Amount string          `json:"amount"`
-	Parts  []string        `json:"parts"`
-	Areas  []string        `json:"areas"`
-	Themes []HolidayChange `json:"themes"`
+	Amount string   `json:"amount"`
+	Parts  []string `json:"parts"`
+	Areas  []string `json:"areas"`
+	// Greeting is whether the pages write the wish of the holiday.
+	Greeting bool            `json:"greeting"`
+	Themes   []HolidayChange `json:"themes"`
 }
 
 // HolidayChange starts a style at a time in Unix seconds.
@@ -192,7 +194,9 @@ func GetHolidayStatus(now time.Time) *HolidayStatus {
 	if !setting.Enabled {
 		return nil
 	}
-	status := &HolidayStatus{Amount: setting.Amount, Parts: setting.Parts, Areas: setting.Areas, Themes: []HolidayChange{}}
+	status := &HolidayStatus{
+		Amount: setting.Amount, Parts: setting.Parts, Areas: setting.Areas, Greeting: setting.Greeting, Themes: []HolidayChange{},
+	}
 	for _, segment := range HolidaySegments(setting, now, now.AddDate(1, 0, 0)) {
 		if len(status.Themes) == holidayChanges {
 			break

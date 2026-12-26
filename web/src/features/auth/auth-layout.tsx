@@ -24,7 +24,12 @@ import { BearOrbit } from '@/components/bear-orbit'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { SiteLogo } from '@/components/site-logo'
 import { Skeleton } from '@/components/ui/skeleton'
-import { HolidayFall, HolidayPile, HolidayProvider } from '@/features/holiday'
+import {
+  HolidayFall,
+  HolidayGreeting,
+  HolidayPile,
+  HolidayProvider,
+} from '@/features/holiday'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
 /** A narrow column; a wide screen shows the bear and the slogan beside it, a
@@ -50,7 +55,10 @@ export function AuthLayout(props: { children: ReactNode }) {
                 alt=''
                 className='size-7 shrink-0 rounded-xs object-cover'
               />
-              <span className='truncate'>{systemName}</span>
+              <span className='flex min-w-0 flex-col'>
+                <span className='truncate'>{systemName}</span>
+                <HolidayGreeting className='-mt-0.5' />
+              </span>
             </Link>
           )}
           <LanguageSwitcher />

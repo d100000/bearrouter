@@ -44,6 +44,7 @@ const CONFIG: HolidayConfig = {
   amount: 'normal',
   parts: ['fall', 'pile', 'corner'],
   areas: ['public', 'auth', 'console'],
+  greeting: true,
 }
 
 const YEAR: HolidayYear = {
@@ -117,6 +118,23 @@ test('a theme can be turned off, with the effect shown before saving', async () 
     expect.objectContaining({
       themes: { christmas: expect.objectContaining({ disabled: true }) },
     })
+  )
+})
+
+test('the greeting can be taken off, with the preview following', async () => {
+  await renderPage()
+  const now = within(screen.getByRole('region', { name: 'Current style' }))
+  expect(now.getByText('Merry Christmas')).toBeInTheDocument()
+
+  await userEvent.click(
+    screen.getByRole('switch', { name: 'Holiday greeting below the site name' })
+  )
+
+  expect(now.queryByText('Merry Christmas')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  expect(put).toHaveBeenCalledWith(
+    '/api/holiday/admin/config',
+    expect.objectContaining({ greeting: false })
   )
 })
 

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AdminSection, OptionTabs } from '@/features/subscriptions/admin-ui'
@@ -37,6 +38,8 @@ function SwitchList<Value extends string>(props: {
   labels: Record<Value, string>
   value: Value[]
   onChange: (value: Value[]) => void
+  /** More switches of the same group. */
+  children?: ReactNode
 }) {
   const { t } = useTranslation()
   return (
@@ -58,6 +61,7 @@ function SwitchList<Value extends string>(props: {
             label={t(props.labels[item])}
           />
         ))}
+        {props.children}
       </div>
     </fieldset>
   )
@@ -92,7 +96,17 @@ export function HolidayDisplay(props: {
           labels={HOLIDAY_PART_LABELS}
           value={config.parts}
           onChange={(parts) => props.onChange({ parts })}
-        />
+        >
+          <SettingsSwitchField
+            controlId='holiday-greeting'
+            checked={config.greeting}
+            onCheckedChange={(greeting) => props.onChange({ greeting })}
+            label={t('Holiday greeting below the site name')}
+            description={t(
+              'Tells visitors which holiday the decoration is for.'
+            )}
+          />
+        </SwitchList>
         <SwitchList
           id='holiday-area'
           title={t('Pages')}

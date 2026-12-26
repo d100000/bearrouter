@@ -128,4 +128,6 @@ func TestGetHolidayStatusListsTheNextStyles(t *testing.T) {
 		{"christmas", now.Unix()}, {"newyear", holidayTime(t, "2026-12-27T00:00").Unix()},
 		{"", holidayTime(t, "2027-01-04T00:00").Unix()}, {"lunar", holidayTime(t, "2027-01-30T00:00").Unix()},
 	}, status.Themes)
+	// A site that never saved the switch names its holiday.
+	assert.True(t, status.Greeting)
 }

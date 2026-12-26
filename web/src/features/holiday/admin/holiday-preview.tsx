@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { HolidayCorner, HolidayPile } from '../components/holiday-edge'
 import { HolidayFall } from '../components/holiday-fall'
+import { HolidayGreeting } from '../components/holiday-greeting'
 import { HolidayContext } from '../context'
 import { HolidayTargets } from '../lib/targets'
 import type { HolidayThemeId } from '../types'
@@ -30,20 +31,21 @@ import type { HolidayConfig } from './api'
 /** A small page with a theme, whatever the theme of the site is. */
 export function HolidayPreview(props: {
   theme: HolidayThemeId | null
-  config: Pick<HolidayConfig, 'amount' | 'parts'>
+  config: Pick<HolidayConfig, 'amount' | 'parts' | 'greeting'>
 }) {
   const { t } = useTranslation()
   const { theme } = props
-  const { amount, parts } = props.config
+  const { amount, parts, greeting } = props.config
   const scene = useMemo(
     () => ({
       theme,
       leaving: false,
       amount,
       parts,
+      greeting,
       targets: new HolidayTargets(),
     }),
-    [theme, amount, parts]
+    [theme, amount, parts, greeting]
   )
   return (
     <HolidayContext value={scene}>
@@ -52,11 +54,14 @@ export function HolidayPreview(props: {
         className='bg-background relative isolate flex min-h-72 flex-col justify-center gap-10 overflow-hidden rounded-lg border px-6 py-10 sm:px-10'
       >
         <HolidayFall className='absolute inset-0 -z-5 size-full' />
-        <p className='type-heading-sm relative'>
-          <HolidayPile kind='text' />
-          <span className='block'>{t('Stronger models.')}</span>{' '}
-          <span className='block'>{t('Smaller bills.')}</span>
-        </p>
+        <div className='flex flex-col gap-3'>
+          <HolidayGreeting />
+          <p className='type-heading-sm relative'>
+            <HolidayPile kind='text' />
+            <span className='block'>{t('Stronger models.')}</span>{' '}
+            <span className='block'>{t('Smaller bills.')}</span>
+          </p>
+        </div>
         <div className='bg-background relative isolate flex min-h-24 items-start justify-between gap-4 rounded-lg border p-4'>
           <HolidayPile kind='box' />
           <HolidayCorner />

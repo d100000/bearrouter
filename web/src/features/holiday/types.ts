@@ -45,6 +45,8 @@ export type HolidayStatus = {
   amount: HolidayAmount
   parts: HolidayPart[]
   areas: HolidayArea[]
+  /** The wish of the holiday is written out; a server without it means yes. */
+  greeting?: boolean
   /** The style of now and the next ones; an empty theme is the standard style. */
   themes: { theme: HolidayThemeId | ''; at: number }[]
 }

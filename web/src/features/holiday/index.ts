@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 export { HolidayCorner, HolidayPile } from './components/holiday-edge'
 export { HolidayFall } from './components/holiday-fall'
+export { HolidayGreeting } from './components/holiday-greeting'
 export { HolidayPreferenceCard } from './components/holiday-preference-card'
 export { HolidayProvider } from './components/holiday-provider'
 export { useHolidayScene } from './context'
