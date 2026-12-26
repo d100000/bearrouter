@@ -55,7 +55,7 @@ export function SetupSteps(props: { models: PricingModel[] }) {
             {t('Three steps to your first call')}
           </h2>
         </AnimateInView>
-        <ol className='flex flex-col gap-7'>
+        <ol className='text-pane flex flex-col gap-7 [--text-pane-top:-1rem]'>
           {steps.map((step, index) => (
             <AnimateInView
               key={step.title}

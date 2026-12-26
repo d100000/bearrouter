@@ -51,6 +51,8 @@ uniform int uRouteCount;
 uniform vec2 uRoutes[${MAX_ROUTES * ROUTE_POINTS}];
 uniform vec2 uTurn;        // yaw and pitch
 uniform bool uStill;
+uniform sampler2D uQuiet;  // where the page has text, from its top to its end
+uniform vec2 uQuietSpan;   // screens that this picture covers, each way
 uniform int uTrailCount;
 uniform vec3 uTrail[${TRAIL_LENGTH}];
 uniform vec2 uTrailSpeed[${TRAIL_LENGTH}];
@@ -152,14 +154,23 @@ void main() {
 
   // In a burst and on the routes some of the blocks go out: fewer say more.
   float traveller = aRandom.w < 0.3 ? 1.0 : 0.0;
-  // A narrow screen gets fewer, so that its text stays easy to read.
-  float scattered = aRandom.w < clamp(0.19 * uAspect, 0.12, 0.3) ? 1.0 : 0.0;
+  // A burst is a background: few blocks and faint ones, fewer still on a
+  // narrow screen, so that the text in front of them stays easy to read.
+  float scattered = aRandom.w < clamp(0.125 * uAspect, 0.12, 0.22) ? 1.0 : 0.0;
   float ends = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.94, along);
-  float alpha = loose * max(aLoose * 0.5, scattered * mix(0.3, 0.8, near))
+  float alpha = loose * max(aLoose * 0.35, scattered * mix(0.2, 0.55, near))
     + hold.x * 0.95 * smoothstep(-0.2, 0.4, facing)
     + hold.y * 0.95 * traveller * ends
     + hold.z * 0.95;
   if (uStill && aLoose < 0.5) alpha *= max(uForm.x, max(uForm.y, uForm.z));
+
+  // Blocks that are not in their place in a formation fade where the page has
+  // text: those lying about, and those flying apart or together.
+  vec2 seen = center.xy * ${CAMERA.toFixed(1)} / (${CAMERA.toFixed(1)} - center.z);
+  vec2 onPage = vec2(seen.x / (2.0 * uAspect) + 0.5, (1.0 - seen.y) * 0.5 + uScroll);
+  float quiet = textureLod(uQuiet, onPage / uQuietSpan, 0.0).r;
+  float adrift = min(1.0, loose + 4.0 * formed * loose);
+  alpha *= 1.0 - 0.9 * quiet * adrift;
   // Too faint to see: no further work and nothing to draw.
   if (alpha < 0.05) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -167,7 +178,6 @@ void main() {
   }
 
   // Pointer: pushed away from the wake, towards the viewer, and enlarged.
-  vec2 seen = center.xy * ${CAMERA.toFixed(1)} / (${CAMERA.toFixed(1)} - center.z);
   float hover = 0.0;
   vec2 push = vec2(0.0);
   for (int i = 0; i < ${TRAIL_LENGTH}; i++) {

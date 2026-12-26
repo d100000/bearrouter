@@ -25,6 +25,7 @@ import {
   SWARM_VERTEX_SHADER,
 } from './particle-shaders'
 import type { ParticleTargets } from './particle-targets'
+import type { QuietMap } from './quiet-map'
 
 export type ParticleFrame = {
   seconds: number
@@ -82,6 +83,30 @@ const PYRAMID = new Float32Array(
 )
 const PYRAMID_CORNERS = PYRAMID.length / 6
 
+/** The texture unit of the map of the text; the passes use the first three. */
+const QUIET_UNIT = 3
+
+/** Pixels of a frame, about a quarter more than a 1920 by 1080 screen. */
+const MAX_PIXELS = 2_600_000
+/** Fewer device pixels per CSS pixel than this show as blurred lines. */
+const SOFTEST_RATIO = 0.75
+
+/**
+ * The sharpness at which a frame stays within its pixels. A frame costs by
+ * its pixels, not by its blocks, so a large window gets a slightly softer
+ * picture instead of a multiple of the work.
+ *
+ * @param sharpest Device pixels per CSS pixel that the picture may have.
+ */
+export function fitPixelRatio(
+  width: number,
+  height: number,
+  sharpest: number
+): number {
+  const fitting = Math.sqrt(MAX_PIXELS / Math.max(1, width * height))
+  return Math.min(sharpest, Math.max(SOFTEST_RATIO, fitting))
+}
+
 /**
  * Draws the swarm of outlined pyramids with a glow. Plain WebGL 2: one
  * instanced draw call, two blurs and a finishing pass.
@@ -94,8 +119,15 @@ export class ParticleRenderer {
   private readonly screenVertices: WebGLVertexArrayObject
   private readonly uniforms = new Map<string, WebGLUniformLocation | null>()
   private readonly figureBuffer: WebGLBuffer
+  private readonly quiet: WebGLTexture
+  /** Screens that the map of the text covers, across and down. */
+  private quietSpan = [1, 1]
+  /** Pixels of the page that the map covers. */
+  private quietSize = [0, 0]
   private surfaces: Surface[] = []
   private ratio = 1
+  private width = 1
+  private height = 1
 
   private constructor(
     private readonly gl: WebGL2RenderingContext,
@@ -110,6 +142,8 @@ export class ParticleRenderer {
     this.swarmVertices = gl.createVertexArray()
     this.screenVertices = gl.createVertexArray()
     this.figureBuffer = gl.createBuffer()
+    this.quiet = gl.createTexture()
+    this.setQuiet(null)
     this.uploadSwarm()
   }
 
@@ -139,11 +173,53 @@ export class ParticleRenderer {
     gl.bufferData(gl.ARRAY_BUFFER, places, gl.STATIC_DRAW)
   }
 
+  /**
+   * Tells the blocks where the page has text, so that those of a burst stay
+   * away from it. Null for a page without text.
+   */
+  setQuiet(map: QuietMap | null) {
+    const gl = this.gl
+    const { width, height, cell, data } = map ?? {
+      width: 1,
+      height: 1,
+      cell: 0,
+      data: new Uint8Array(1),
+    }
+    gl.activeTexture(gl.TEXTURE0 + QUIET_UNIT)
+    gl.bindTexture(gl.TEXTURE_2D, this.quiet)
+    // Rows of single bytes are not padded to four.
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.R8,
+      width,
+      height,
+      0,
+      gl.RED,
+      gl.UNSIGNED_BYTE,
+      data
+    )
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ]) {
+      gl.texParameteri(gl.TEXTURE_2D, name, value)
+    }
+    this.quietSize = [width * cell, height * cell]
+    this.placeQuiet()
+  }
+
   resize(width: number, height: number, ratio: number) {
     const canvas = this.gl.canvas
     canvas.width = Math.max(1, Math.round(width * ratio))
     canvas.height = Math.max(1, Math.round(height * ratio))
     this.ratio = ratio
+    this.width = width
+    this.height = height
+    this.placeQuiet()
     this.releaseSurfaces()
     const size = (divisor: number) =>
       this.createSurface(
@@ -172,6 +248,13 @@ export class ParticleRenderer {
     }
     this.gl.deleteVertexArray(this.swarmVertices)
     this.gl.deleteVertexArray(this.screenVertices)
+    this.gl.deleteTexture(this.quiet)
+  }
+
+  /** The map of the text in screens, which is how the blocks are placed. */
+  private placeQuiet() {
+    const [across, down] = this.quietSize
+    this.quietSpan = [across / this.width || 1, down / this.height || 1]
   }
 
   private createProgram(vertex: string, fragment: string): WebGLProgram {
@@ -315,6 +398,14 @@ export class ParticleRenderer {
     }
     gl.uniform2f(this.uniform(program, 'uTurn'), frame.yaw, frame.pitch)
     gl.uniform1i(this.uniform(program, 'uStill'), frame.still ? 1 : 0)
+    gl.activeTexture(gl.TEXTURE0 + QUIET_UNIT)
+    gl.bindTexture(gl.TEXTURE_2D, this.quiet)
+    gl.uniform1i(this.uniform(program, 'uQuiet'), QUIET_UNIT)
+    gl.uniform2f(
+      this.uniform(program, 'uQuietSpan'),
+      this.quietSpan[0],
+      this.quietSpan[1]
+    )
     gl.uniform1i(this.uniform(program, 'uTrailCount'), frame.trailCount)
     gl.uniform3fv(this.uniform(program, 'uTrail'), frame.trail)
     gl.uniform2fv(this.uniform(program, 'uTrailSpeed'), frame.trailSpeed)

@@ -97,7 +97,7 @@ export function HomePlans(props: {
             </p>
           )}
         </div>
-        <PlanCards plans={plans} compact onSelect={selectPlan} />
+        <PlanCards plans={plans} compact backed onSelect={selectPlan} />
       </AnimateInView>
     </section>
   )

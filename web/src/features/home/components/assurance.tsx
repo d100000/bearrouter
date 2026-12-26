@@ -66,7 +66,7 @@ export function Assurance() {
           {promises.map((promise) => (
             <div
               key={promise.label}
-              className='border-line-strong flex flex-col gap-1.5 border-t pt-6'
+              className='border-line-strong text-pane flex flex-col gap-1.5 border-t pt-6'
             >
               <dt className='order-2 text-base font-semibold'>
                 {promise.label}

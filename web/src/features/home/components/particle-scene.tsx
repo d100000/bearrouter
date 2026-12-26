@@ -21,7 +21,11 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { useHolidayScene } from '@/features/holiday'
 import { ORBIT_DUST } from '@/lib/orbit-dust'
 
-import { ParticleRenderer, type ParticleFrame } from '../lib/particle-renderer'
+import {
+  ParticleRenderer,
+  fitPixelRatio,
+  type ParticleFrame,
+} from '../lib/particle-renderer'
 import { MAX_ROUTES, ROUTE_POINTS } from '../lib/particle-shaders'
 import {
   createFigure,
@@ -31,6 +35,7 @@ import {
   getRestingScroll,
 } from '../lib/particle-targets'
 import { PointerTrail, TRAIL_LENGTH } from '../lib/pointer-trail'
+import { createQuietMap, readTextBoxes } from '../lib/quiet-map'
 
 const PARTICLE_COUNT = 5000
 const SMALL_SCREEN_COUNT = 3000
@@ -43,9 +48,10 @@ const SLOW_FRAME_SECONDS = 1 / 32
 const SLOW_FRAME_LIMIT = 45
 /** Screens faster than 60 Hz skip frames: twice the work shows nothing new. */
 const MIN_FRAME_MS = 14
-/** A formation that nobody touches only sways: half the frames will do. */
+/** A formation that nobody touches only sways: half the frames will do. The
+ * blocks have settled and the bear has turned well within this time. */
 const CALM_FRAME_MS = 30
-const CALM_AFTER_MS = 3000
+const CALM_AFTER_MS = 1500
 
 /** Middle of the bear down its stage, and half its width, in stage heights. */
 const BEAR_LEVEL = 0.44
@@ -142,7 +148,8 @@ function placeBox(box: Box | null, width: number, height: number) {
  * they gather to the brand's bear, burst over the screen, run along the routes
  * to the models, burst again, write what a plan saves, and are the bear once
  * more at the end. The pointer turns the bear and leaves a wake in
- * it. Nothing is drawn while no formation is near. A holiday theme dusts the
+ * it. A burst is a background: its blocks are few and faint, and they stay
+ * away from the text of the page around the scene. A holiday theme dusts the
  * bear with its colours.
  */
 export function ParticleScene(props: ParticleSceneProps) {
@@ -185,7 +192,7 @@ export function ParticleScene(props: ParticleSceneProps) {
     const pointer = { x: 0, y: 0, turnX: 0, turnY: 0, time: 0 }
     let width = 0
     let height = 0
-    let ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
+    let sharpest = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
     let request = 0
     let last = 0
     let slowFrames = 0
@@ -212,6 +219,17 @@ export function ParticleScene(props: ParticleSceneProps) {
     // Boxes are measured when the layout changes, not on every frame.
     const measure = () => {
       writeFigure()
+      // The page is the element that the scene lies behind.
+      const page = canvas.parentElement?.parentElement
+      renderer.setQuiet(
+        page && width > 0
+          ? createQuietMap(
+              readTextBoxes(page, figureRef.current),
+              width,
+              document.documentElement.scrollHeight
+            )
+          : null
+      )
       openingBox = measureBear(openingRef.current)
       routes = measureRoutes(routesRef.current)
       figureBox = measureFigure(figureRef.current, figureAspect)
@@ -287,9 +305,9 @@ export function ParticleScene(props: ParticleSceneProps) {
       slowFrames = !calm && elapsed > SLOW_FRAME_SECONDS ? slowFrames + 1 : 0
       if (slowFrames > SLOW_FRAME_LIMIT) {
         slowFrames = 0
-        if (ratio > 1) {
-          ratio = 1
-          renderer.resize(width, height, ratio)
+        if (sharpest > 1) {
+          sharpest = 1
+          renderer.resize(width, height, fitPixelRatio(width, height, 1))
         } else if (count > SMALL_SCREEN_COUNT / 2) {
           count = Math.round(count / 2)
         }
@@ -315,7 +333,7 @@ export function ParticleScene(props: ParticleSceneProps) {
       width = canvas.clientWidth
       height = canvas.clientHeight
       if (width === 0 || height === 0) return
-      renderer.resize(width, height, ratio)
+      renderer.resize(width, height, fitPixelRatio(width, height, sharpest))
       measure()
       update()
     }

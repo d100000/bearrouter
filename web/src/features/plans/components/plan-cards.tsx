@@ -45,6 +45,8 @@ export type PlanCardsProps = {
   actionLabel?: (plan: Plan) => string
   /** Leave out the subtitle and description, for use inside another page. */
   compact?: boolean
+  /** Puts each plan on a dark pane, for a page with a moving background. */
+  backed?: boolean
   className?: string
 }
 
@@ -96,6 +98,7 @@ export function PlanCards(props: PlanCardsProps) {
               data-current={isCurrent || undefined}
               className={cn(
                 'border-line-strong relative flex min-w-0 flex-col gap-6 border-t pt-6',
+                props.backed && 'text-pane',
                 plan.recommended && 'border-primary'
               )}
             >

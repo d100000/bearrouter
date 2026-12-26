@@ -55,6 +55,24 @@ For commercial licensing, please contact support@quantumnous.com
   mask-image: radial-gradient(ellipse 48rem 14rem at 82% 0, #000, transparent);
 }
 
+/* A card of text in front of the blocks of the home page stands on a dark
+ * pane, which dims the blocks that pass behind it. On the black of the page
+ * itself the pane does not show. */
+.text-pane {
+  position: relative;
+  isolation: isolate;
+}
+.text-pane::before {
+  content: '';
+  position: absolute;
+  /* No wider than the margin of the page on a phone. */
+  inset: var(--text-pane-top, 0) -1rem -1rem;
+  z-index: -1;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-background) 72%, transparent);
+  pointer-events: none;
+}
+
 .slogan-accent {
   /* Room for the last letter, which tight tracking pushes over the edge. */
   padding-inline-end: 0.08em;
