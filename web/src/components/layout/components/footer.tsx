@@ -215,7 +215,7 @@ export function Footer(props: FooterProps) {
   if (footerHtml) {
     return (
       <footer className={cn('relative z-10', props.className)}>
-        <div className='text-muted-foreground mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-9 text-xs md:px-9'>
+        <div className='text-muted-foreground mx-auto flex w-full max-w-(--public-width) flex-wrap items-center gap-x-4 gap-y-2 px-4 py-9 text-xs md:px-9'>
           <HtmlContent
             variant='embedded'
             content={footerHtml}
@@ -231,7 +231,7 @@ export function Footer(props: FooterProps) {
 
   return (
     <footer className={cn('relative z-10', props.className)}>
-      <div className='mx-auto max-w-7xl px-4 py-9 md:px-9'>
+      <div className='mx-auto max-w-(--public-width) px-4 py-9 md:px-9'>
         {isDemoSiteMode && (
           <div className='mb-15 grid grid-cols-2 gap-9 sm:grid-cols-3'>
             {displayColumns.map((column) => (

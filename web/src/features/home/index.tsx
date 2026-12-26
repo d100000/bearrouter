@@ -29,6 +29,7 @@ import { sortModels } from '@/features/pricing/lib/filters'
 import { useStatus } from '@/hooks/use-status'
 import { isLikelyHtml } from '@/lib/content-format'
 import { getModuleAccessFromStatus } from '@/lib/nav-modules'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
@@ -73,7 +74,13 @@ export function Home() {
   if (!isLoaded) {
     return (
       <PublicLayout showMainContainer={false}>
-        <main className='flex min-h-screen items-center justify-center'>
+        {/* As wide as the page that is most likely coming, so the header stays. */}
+        <main
+          className={cn(
+            'flex min-h-screen items-center justify-center',
+            !content && 'brand-page'
+          )}
+        >
           <div className='text-muted-foreground'>{t('Loading...')}</div>
         </main>
       </PublicLayout>

@@ -256,7 +256,7 @@ export function PublicHeader(props: PublicHeaderProps) {
           (scrolled || mobileOpen) && 'bg-background'
         )}
       >
-        <div className='mx-auto max-w-7xl px-4 md:px-9'>
+        <div className='mx-auto max-w-(--public-width) px-4 md:px-9'>
           <nav className='flex h-(--public-header-height) items-center justify-between gap-6 lg:gap-4'>
             {/* Logo */}
             <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-48 lg:flex-none'>

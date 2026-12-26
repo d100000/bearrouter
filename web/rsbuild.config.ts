@@ -64,7 +64,7 @@ export default defineConfig(({ envMode }) => {
     },
     html: {
       template: './index.html',
-      favicon: './public/favicon.ico',
+      favicon: './public/brand/bear-mark-64.png',
     },
     server: {
       host: '0.0.0.0',

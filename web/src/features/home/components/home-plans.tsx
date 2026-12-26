@@ -63,7 +63,7 @@ export function HomePlans(props: {
     : t('Plans and pricing')
 
   return (
-    <section className='mx-auto w-full max-w-7xl px-4 md:px-9'>
+    <section className='mx-auto w-full max-w-(--public-width) px-4 md:px-9'>
       <AnimateInView threshold={0.05} className='flex flex-col gap-12'>
         <div
           className={cn(

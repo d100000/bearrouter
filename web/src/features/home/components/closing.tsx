@@ -39,7 +39,7 @@ export function Closing(props: {
       <BearOrbit
         stageRef={props.bearRef}
         empty={!props.bearPicture}
-        className='h-96 w-screen max-w-7xl md:h-120'
+        className='h-96 w-screen max-w-(--public-width) md:h-[calc(var(--public-width)*0.375)]'
       />
       <AnimateInView className='relative flex flex-col items-center'>
         <p className='type-eyebrow text-primary'>
@@ -47,7 +47,7 @@ export function Closing(props: {
           <span aria-hidden='true'> · </span>
           {t('Smaller bills')}
         </p>
-        <h2 className='type-display relative mt-6 [--type-display-max:6rem]'>
+        <h2 className='type-display relative mt-6 [--type-display-max:calc(var(--public-width)*0.075)]'>
           <HolidayPile kind='text' />
           {systemName}
         </h2>

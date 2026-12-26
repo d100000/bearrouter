@@ -1267,6 +1267,34 @@ func TestWebFallbackDoesNotCacheMissingAPIOrAssets(t *testing.T) {
 	assert.Equal(t, "no-cache", page.Header().Get("Cache-Control"))
 }
 
+// A visitor sees the title before any script runs, and a crawler that runs no
+// script sees nothing else.
+func TestDashboardPageIsTitledWithTheSiteName(t *testing.T) {
+	defaultName := common.SystemName
+	t.Cleanup(func() { common.SystemName = defaultName })
+	page := []byte(`<head><title>New API</title><meta name="title" content="New API" /></head>`)
+	engine := gin.New()
+	SetWebRouter(engine, WebAssets{IndexPage: page}, func(c *gin.Context) { c.Next() })
+
+	cases := []struct {
+		name     string
+		siteName string
+		want     string
+	}{
+		{"a new site", defaultName, `<head><title>BearRouter</title><meta name="title" content="BearRouter" /></head>`},
+		{"a name set by the administrator", `A&B "$1" <x>`, `<head><title>A&amp;B &#34;$1&#34; &lt;x&gt;</title><meta name="title" content="A&amp;B &#34;$1&#34; &lt;x&gt;" /></head>`},
+		{"no name", "", string(page)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			common.SystemName = tc.siteName
+			response := performPluginRequest(engine, http.MethodGet, "/plans")
+			require.Equal(t, http.StatusOK, response.Code)
+			assert.Equal(t, tc.want, response.Body.String())
+		})
+	}
+}
+
 func TestSecurityRoutesDisableCachingBeforeAuthentication(t *testing.T) {
 	outer := gin.New()
 	SetApiRouter(outer)

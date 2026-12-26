@@ -16,6 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -30,6 +33,7 @@ import {
 import {
   STATUS_QUERY_KEY,
   ensureStatus,
+  mapStatusDataToConfig,
   statusQueryOptions,
 } from '@/lib/status-query'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -87,6 +91,20 @@ afterEach(() => {
   apiClient.get = originalGet
   window.localStorage.clear()
   useSystemConfigStore.setState(useSystemConfigStore.getInitialState(), true)
+})
+
+test.each([
+  ['before the server answers', undefined],
+  ['when no administrator set one', { system_name: '', logo: '' }],
+])('the site has its own name and logo %s', (_, status) => {
+  const config = {
+    ...useSystemConfigStore.getState().config,
+    ...mapStatusDataToConfig(status),
+  }
+
+  expect(config.systemName).toBe('BearRouter')
+  expect(existsSync(path.join('public', config.logo))).toBe(true)
+  expect(config.logo).toContain('bear')
 })
 
 describe('shared status query deduplication', () => {

@@ -22,7 +22,14 @@ For commercial licensing, please contact support@quantumnous.com
 
 // System Configuration Defaults
 export const DEFAULT_SYSTEM_NAME = 'New API'
-export const DEFAULT_LOGO = '/logo.png'
+export const DEFAULT_LOGO = '/brand/bear-mark.svg'
+
+/**
+ * The name of this site until an administrator sets another one; the same as
+ * `SiteName` in `common/site_brand.go`. `DEFAULT_SYSTEM_NAME` is the project the
+ * site runs on.
+ */
+export const SITE_NAME = 'BearRouter'
 
 // LocalStorage Keys
 export const STORAGE_KEYS = {

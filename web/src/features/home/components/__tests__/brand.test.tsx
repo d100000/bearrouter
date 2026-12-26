@@ -22,7 +22,7 @@ import { createRef, type ComponentProps, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
-import { DEFAULT_SYSTEM_NAME } from '@/lib/constants'
+import { SITE_NAME as DEFAULT_SITE_NAME } from '@/lib/constants'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { Assurance } from '../assurance'
@@ -56,7 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
-  useSystemConfigStore.getState().setConfig({ systemName: DEFAULT_SYSTEM_NAME })
+  useSystemConfigStore.getState().setConfig({ systemName: DEFAULT_SITE_NAME })
   window.localStorage.clear()
 })
 

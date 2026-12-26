@@ -47,7 +47,7 @@ export function SetupSteps(props: { models: PricingModel[] }) {
   ]
 
   return (
-    <section className='mx-auto grid w-full max-w-7xl gap-12 px-4 md:px-9 lg:grid-cols-[1fr_36rem] lg:items-center lg:gap-18'>
+    <section className='mx-auto grid w-full max-w-(--public-width) gap-12 px-4 md:px-9 lg:grid-cols-[1fr_36rem] lg:items-center lg:gap-18'>
       <div className='flex min-w-0 flex-col gap-9'>
         <AnimateInView>
           <h2 className='type-heading-sm relative'>

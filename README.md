@@ -1,6 +1,11 @@
 <div align="center">
 
-# SmartRouter-v2 · 智能路由
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./web/public/brand/logo-on-dark.svg">
+  <img src="./web/public/brand/logo-on-light.svg" alt="BearRouter" width="360">
+</picture>
+
+# BearRouter · 智能路由
 
 **统一模型入口，智能分配流量，隔离供应商数据。**
 
@@ -17,11 +22,11 @@
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**最近更新 2026-12-26**　每档套餐写明额度折扣；密钥列表显示实时 RPM 和消耗，可直接查看单个密钥的日志；全站字号调小。升级后每天自动删除 3 个月以前的请求日志，升级前请看更新日志。 · [更新日志](#sr-changelog) · [全部提交](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**最近更新 2026-12-26**　每档套餐写明额度折扣；密钥列表显示实时 RPM 和消耗，可直接查看单个密钥的日志；全站字号调小，大屏上不再放大；新站点默认使用 BearRouter 名称和标志。升级后每天自动删除 3 个月以前的请求日志，升级前请看更新日志。 · [更新日志](#sr-changelog) · [全部提交](https://github.com/d100000/bearrouter/commits/cubrouter-subscription/)
 
 <p>
   <a href="#sr-start"><img src="./assets/readme/quick-start.svg" alt="快速开始"></a>
-  <a href="https://github.com/d100000/SmartRouter-v2/archive/refs/heads/main.zip"><img src="./assets/readme/source.svg" alt="下载 main 分支源码"></a>
+  <a href="https://github.com/d100000/bearrouter/archive/refs/heads/cubrouter-subscription.zip"><img src="./assets/readme/source.svg" alt="下载源码"></a>
   <a href="#sr-suppliers"><img src="./assets/readme/supplier-guide.svg" alt="供应商指南"></a>
 </p>
 
@@ -29,7 +34,7 @@
 
 </div>
 
-SmartRouter-v2 是一个可自行部署的 AI 网关（LLM 网关），面向需要管理多个上游渠道、运营模型服务或与外部供应商协作的团队。应用通过统一的 OpenAI、Anthropic（Claude）、Gemini 兼容 API 使用模型，平台负责权限校验、渠道选择、用量记录与额度控制；同一模型接入多个渠道时，按成功率、首输出延迟和负载自动分配流量，并在渠道故障时切换；供应商在独立工作台维护自己的供货渠道。
+BearRouter 是一个可自行部署的 AI 网关（LLM 网关），面向需要管理多个上游渠道、运营模型服务或与外部供应商协作的团队。应用通过统一的 OpenAI、Anthropic（Claude）、Gemini 兼容 API 使用模型，平台负责权限校验、渠道选择、用量记录与额度控制；同一模型接入多个渠道时，按成功率、首输出延迟和负载自动分配流量，并在渠道故障时切换；供应商在独立工作台维护自己的供货渠道。
 
 <p align="center">
   <a href="./assets/screenshots/dashboard.zh-CN.jpg"><img src="./assets/screenshots/dashboard.zh-CN.jpg" alt="New API 基础控制台预览，展示演示数据" width="1100"></a>
@@ -74,35 +79,35 @@ SmartRouter-v2 是一个可自行部署的 AI 网关（LLM 网关），面向需
 
 要使用本分支的智能路由功能，请构建本仓库源码。仓库原有 `docker-compose.yml` 仍默认使用上游 `calciumion/new-api:latest` 镜像，该镜像不能视为包含本分支功能的发布产物。
 
-以下命令适合首次在本机体验，使用 SQLite，并将数据保存在仓库外的 `smartrouter-v2-data/`。需要 Git、Docker 和 OpenSSL：
+以下命令适合首次在本机体验，使用 SQLite，并将数据保存在仓库外的 `bearrouter-data/`。需要 Git、Docker 和 OpenSSL：
 
 ```bash
-git clone https://github.com/d100000/SmartRouter-v2.git
-cd SmartRouter-v2
+git clone https://github.com/d100000/bearrouter.git
+cd bearrouter
 
 # 把持久配置放在仓库之外，已有文件保持不变
-SMARTROUTER_ENV_FILE="$(pwd)/../smartrouter-v2.env"
-SMARTROUTER_DATA_DIR="$(pwd)/../smartrouter-v2-data"
-if [ ! -e "$SMARTROUTER_ENV_FILE" ]; then
+BEARROUTER_ENV_FILE="$(pwd)/../bearrouter.env"
+BEARROUTER_DATA_DIR="$(pwd)/../bearrouter-data"
+if [ ! -e "$BEARROUTER_ENV_FILE" ]; then
   (
     umask 077
     set -C
-    printf 'SESSION_SECRET=%s\n' "$(openssl rand -hex 32)" > "$SMARTROUTER_ENV_FILE"
+    printf 'SESSION_SECRET=%s\n' "$(openssl rand -hex 32)" > "$BEARROUTER_ENV_FILE"
   )
 fi
 
-docker build -t smartrouter-v2:local .
+docker build -t bearrouter:local .
 
-mkdir -p "$SMARTROUTER_DATA_DIR"
-docker run --name smartrouter-v2 -d --restart unless-stopped \
+mkdir -p "$BEARROUTER_DATA_DIR"
+docker run --name bearrouter -d --restart unless-stopped \
   -p 127.0.0.1:3000:3000 \
-  --env-file "$SMARTROUTER_ENV_FILE" \
+  --env-file "$BEARROUTER_ENV_FILE" \
   -e TZ=Asia/Shanghai \
-  -v "$SMARTROUTER_DATA_DIR:/data" \
-  smartrouter-v2:local
+  -v "$BEARROUTER_DATA_DIR:/data" \
+  bearrouter:local
 ```
 
-打开 [http://localhost:3000](http://localhost:3000)，通过初始化向导设置管理员账号。管理员密码由你在首次初始化时设置，不依赖预置的通用密码。已有实例升级前请备份数据库和密钥配置，继续使用已有的 `smartrouter-v2.env`。配置文件和业务数据均位于仓库外，不进入 Docker 构建上下文；环境配置文件首次创建时仅当前用户可读写。
+打开 [http://localhost:3000](http://localhost:3000)，通过初始化向导设置管理员账号。管理员密码由你在首次初始化时设置，不依赖预置的通用密码。已有实例升级前请备份数据库和密钥配置，继续使用已有的 `bearrouter.env`。配置文件和业务数据均位于仓库外，不进入 Docker 构建上下文；环境配置文件首次创建时仅当前用户可读写。
 
 ### 发出第一条请求
 
@@ -111,11 +116,11 @@ docker run --name smartrouter-v2 -d --restart unless-stopped \
 3. 将客户端 Base URL 指向 `http://localhost:3000/v1`，填写自己的 Key。
 4. 为同一模型接入多个渠道后，在调度中心按实际供货能力设置容量与策略，观察真实调用结果。
 
-将下面的模型名称替换成已启用的模型，并在当前终端设置 `SMARTROUTER_API_KEY`：
+将下面的模型名称替换成已启用的模型，并在当前终端设置 `BEARROUTER_API_KEY`：
 
 ```bash
 curl --fail-with-body http://localhost:3000/v1/chat/completions \
-  -H "Authorization: Bearer ${SMARTROUTER_API_KEY}" \
+  -H "Authorization: Bearer ${BEARROUTER_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"model":"your-enabled-model","messages":[{"role":"user","content":"Hello!"}],"stream":true}'
 ```
@@ -146,7 +151,7 @@ flowchart LR
     Policy --> Routing
 ```
 
-应用选择要调用的模型，SmartRouter-v2 为这个模型选择可用渠道。调度过程先满足分组、模型、协议、供货状态和请求策略，再结合近期成功率、首输出延迟与负载调整流量。
+应用选择要调用的模型，BearRouter 为这个模型选择可用渠道。调度过程先满足分组、模型、协议、供货状态和请求策略，再结合近期成功率、首输出延迟与负载调整流量。
 
 - **优先级与权重**：默认严格分层，高优先级渠道健康时承接全部首次分配，低优先级只承接高优先级带不动的份额；同一优先级内按配置权重分配，再根据表现增减。权重设为 0 不等于停用，停用请禁用渠道。
 - **逐步学习**：新渠道从受限流量开始积累样本，在有健康替代渠道时控制试探流量。
@@ -265,7 +270,7 @@ SUPPLIER_CREDENTIAL_ACTIVE_KEY=v1
 
 ## 更新日志
 
-按日期倒序，只列出使用时能感受到的变化；完整记录见[提交历史](https://github.com/d100000/SmartRouter-v2/commits/main/)。
+按日期倒序，只列出使用时能感受到的变化；完整记录见[提交历史](https://github.com/d100000/bearrouter/commits/cubrouter-subscription/)。
 
 ### 2026-12-26
 
@@ -274,8 +279,9 @@ SUPPLIER_CREDENTIAL_ACTIVE_KEY=v1
 - **创建 API 密钥**：新手引导第一步可以直接复制默认密钥，也可以当场新建；开始使用后，概览页保留“接入新的应用”，密钥列表为空时也有创建按钮。
 - **API 密钥用量**：密钥列表显示每个密钥的实时 RPM、今天和近 30 天的消耗。点“查看日志”打开使用日志，只显示这个密钥的请求。升级后首次启动会用已有日志补上近 30 天的数据。
 - **请求日志保留 3 个月**：使用日志页写明保留时长。**升级后，每天会自动删除 3 个月以前的请求日志（成功和失败的请求），删除后无法恢复**；退款、充值、登录和管理日志，以及订单、用户数据和按天的用量统计都不受影响。如需保留更久，请在升级前备份，并在“系统设置 → 日志维护”修改月数，填 0 表示不删除。同一页手动的“清理历史日志”也改为只删除所选时间以前的请求日志，不再删除退款、充值、登录和管理日志。
-- **字号**：全站文字和间距调小：正文和表格 14px，说明 12px，控制台页面标题 24px，按钮和输入框高 36px。控制台只在窗口宽 2400px 以上时放大。
+- **字号**：全站文字和间距调小：正文和表格 14px，说明 12px，控制台页面标题 24px，按钮和输入框高 36px。字号不再随窗口变大：在大屏上，控制台、套餐页、模型广场、登录和付款页也是这个字号；首页只有大标题和图形随窗口变大。
 - **控制台订阅页**：选购套餐和新手引导默认选中月付。
+- **默认名称和标志**：没有在后台设置过系统名称和 Logo 的站点，默认显示 BearRouter 和小熊标志，包括浏览器标题、标签页图标、邮件和两步验证里的名称；已经设置过的不变。网页在脚本运行前就带有站点名称，搜索引擎和链接预览读到的也是它。
 
 ### 2026-12-25
 
@@ -452,7 +458,7 @@ bun run build
 
 `relaykit/` 与 `tokenkit/` 保持独立构建；改动对应模块时，在各自目录执行 `GOWORK=off go test ./...` 和 `GOWORK=off go build ./...`。涉及数据库行为的变更，还需按项目约定验证 SQLite、MySQL 和 PostgreSQL。
 
-[提交问题](https://github.com/d100000/SmartRouter-v2/issues) · [发起 Pull Request](https://github.com/d100000/SmartRouter-v2/pulls) · [查看更新](https://github.com/d100000/SmartRouter-v2/commits/main/)
+[提交问题](https://github.com/d100000/bearrouter/issues) · [发起 Pull Request](https://github.com/d100000/bearrouter/pulls) · [查看更新](https://github.com/d100000/bearrouter/commits/cubrouter-subscription/)
 
 <a id="sr-security"></a>
 
@@ -460,7 +466,7 @@ bun run build
 
 请不要在公开 Issue 中披露安全漏洞。
 
-- 本项目扩展功能（调度、供应商、渠道限额、错误分析）的漏洞，请通过本仓库的[私密漏洞报告](https://github.com/d100000/SmartRouter-v2/security/advisories/new)提交。
+- 本项目扩展功能（调度、供应商、渠道限额、错误分析）的漏洞，请通过本仓库的[私密漏洞报告](https://github.com/d100000/bearrouter/security/advisories/new)提交。
 - 上游 new-api 同样存在的漏洞，请按[安全策略](./.github/SECURITY.md)报告给上游项目。
 
 <a id="sr-support"></a>
@@ -469,7 +475,7 @@ bun run build
 
 | 需求 | 入口 |
 | --- | --- |
-| 缺陷报告、功能建议 | [GitHub Issues](https://github.com/d100000/SmartRouter-v2/issues) |
+| 缺陷报告、功能建议 | [GitHub Issues](https://github.com/d100000/bearrouter/issues) |
 | 调度指标、权重公式与运营流程 | [SCHEDULING.md](./SCHEDULING.md) |
 | 供应商权限、限额与恢复规则 | [渠道供应商产品规划](./design-plans/channel-supplier-role-product-plan.md) |
 | 鉴权与登录会话 | [docs/authentication.md](./docs/authentication.md) |
@@ -479,7 +485,7 @@ bun run build
 
 ## 上游来源与许可证
 
-SmartRouter-v2 基于 **new-api / QuantumNous** 开发，遵循 [AGPLv3](./LICENSE) 及 [NOTICE](./NOTICE) 中的附加条款。原项目标识、作者署名和第三方声明予以保留，依赖许可见 [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md)。
+BearRouter 在 [SmartRouter-v2](https://github.com/d100000/SmartRouter-v2) 的基础上开发，基于 **new-api / QuantumNous**，遵循 [AGPLv3](./LICENSE) 及 [NOTICE](./NOTICE) 中的附加条款。原项目标识、作者署名和第三方声明予以保留，依赖许可见 [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md)。
 
 下面完整保留上游原始 README。其截图、合作伙伴、发布渠道和镜像说明属于上游项目；部署本分支请使用上方“部署与接入”的构建方式。
 

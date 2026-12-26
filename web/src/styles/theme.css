@@ -160,6 +160,7 @@ For commercial licensing, please contact support@quantumnous.com
   --page-title-size: 1.25rem;
   --table-row-height: 3rem;
   --public-header-height: 4.5rem;
+  --public-width: 80rem;
   /* Static build-channel fallback consumed when JS hasn't booted yet. */
   --app-rev: '2k6e8r7p';
 
@@ -259,21 +260,11 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 
-/* Very wide windows only: everything is in rem, so the whole interface grows
- * a step. Below that a larger window shows more, as in other consoles. */
-@media (min-width: 2400px) {
-  :root {
-    font-size: 112.5%;
-  }
-}
-
-/* Public pages keep the composition of a 1440 x 900 window on every larger
- * one: all of it grows together. The lower bound is relative, so the reader's
- * own font size and the browser zoom still count. */
-@media (min-width: 1440px) {
-  :root:has(.public-page) {
-    font-size: clamp(100%, min(100vw / 90, 100svh / 52), 200%);
-  }
+/* No window makes text larger: a larger one shows more, as in other consoles.
+ * Only the home page also fills it. Its column, headlines and pictures keep the
+ * proportions of a 1440 x 900 window; text and controls keep their size. */
+:root:has(.brand-page) {
+  --public-width: clamp(80rem, min(88.9vw, 153.8svh), 110rem);
 }
 
 /* Administration pages carry more per screen. */

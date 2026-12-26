@@ -2,7 +2,9 @@ package router
 
 import (
 	"embed"
+	"html"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -16,6 +18,20 @@ import (
 type WebAssets struct {
 	BuildFS   embed.FS
 	IndexPage []byte
+}
+
+var pageTitle = regexp.MustCompile(`(<title>|<meta name="title" content=")[^<"]*`)
+
+// titledPage is the page with the name of the site as its title, for the time
+// before the scripts run and for readers that run none.
+func titledPage(page []byte) []byte {
+	common.OptionMapRWMutex.RLock()
+	name := html.EscapeString(strings.TrimSpace(common.SystemName))
+	common.OptionMapRWMutex.RUnlock()
+	if name == "" {
+		return page
+	}
+	return pageTitle.ReplaceAll(page, []byte("${1}"+strings.ReplaceAll(name, "$", "$$")))
 }
 
 func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.HandlerFunc) {
@@ -41,7 +57,7 @@ func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.Han
 				return
 			}
 			c.Header("Cache-Control", "no-cache")
-			c.Data(http.StatusOK, "text/html; charset=utf-8", assets.IndexPage)
+			c.Data(http.StatusOK, "text/html; charset=utf-8", titledPage(assets.IndexPage))
 		},
 	)
 }

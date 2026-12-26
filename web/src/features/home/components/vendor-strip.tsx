@@ -28,7 +28,7 @@ export function VendorStrip(props: { vendors: Vendor[] }) {
   if (props.vendors.length === 0) return null
 
   return (
-    <div className='relative z-10 mx-auto w-full max-w-7xl px-4 md:px-9'>
+    <div className='relative z-10 mx-auto w-full max-w-(--public-width) px-4 md:px-9'>
       <ul
         aria-label={t('Vendors')}
         className='flex flex-wrap items-center justify-center gap-x-9 gap-y-4 border-y py-6 lg:justify-around lg:py-9'

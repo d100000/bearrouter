@@ -1,6 +1,11 @@
 <div align="center">
 
-# SmartRouter-v2
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./web/public/brand/logo-on-dark.svg">
+  <img src="./web/public/brand/logo-on-light.svg" alt="BearRouter" width="360">
+</picture>
+
+# BearRouter
 
 **One model endpoint. Traffic follows channel performance. Supplier data stays separate.**
 
@@ -16,13 +21,13 @@ Self-hosted AI gateway and LLM router built on new-api · adaptive multi-channel
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**Latest update 2026-12-26** Every plan states its discount, the key list shows live RPM and spending with a link to the logs of each key, and text is smaller across the site. After the upgrade, request logs older than 3 months are deleted every day; see the changelog before upgrading. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/SmartRouter-v2/commits/main/)
+**Latest update 2026-12-26** Every plan states its discount, the key list shows live RPM and spending with a link to the logs of each key, and text is smaller across the site, on large screens too. New sites are named BearRouter and show the bear. After the upgrade, request logs older than 3 months are deleted every day; see the changelog before upgrading. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/bearrouter/commits/cubrouter-subscription/)
 
 [Features](#sr-purpose) · [Quick start](#sr-start) · [Routing](#sr-routing) · [Suppliers](#sr-suppliers) · [Channel limits](#sr-channel-limits) · [Configuration](#sr-config) · [Changelog](#sr-changelog) · [FAQ](#sr-faq) · [Development](#sr-development) · [Contributing](#sr-contributing) · [Upstream and license](#sr-upstream)
 
 </div>
 
-SmartRouter-v2 is a self-hosted AI gateway (LLM gateway) for teams that manage several upstream channels, operate a model service, or work with external suppliers. Applications call models through one API compatible with OpenAI, Anthropic (Claude) and Gemini; the platform handles access checks, channel selection, usage records and quota. When one model is served by several channels, traffic is distributed by success rate, time to first output and load, and moves away from a failing channel. Suppliers maintain their own channels in a separate workspace.
+BearRouter is a self-hosted AI gateway (LLM gateway) for teams that manage several upstream channels, operate a model service, or work with external suppliers. Applications call models through one API compatible with OpenAI, Anthropic (Claude) and Gemini; the platform handles access checks, channel selection, usage records and quota. When one model is served by several channels, traffic is distributed by success rate, time to first output and load, and moves away from a failing channel. Suppliers maintain their own channels in a separate workspace.
 
 <p align="center">
   <a href="./assets/screenshots/dashboard.en.jpg"><img src="./assets/screenshots/dashboard.en.jpg" alt="Preview of the New API base console with demo data" width="1100"></a>
@@ -67,35 +72,35 @@ Endpoint availability depends on the upstream model, the channel type and the en
 
 To use the routing features of this fork, build this source tree. The repository's `docker-compose.yml` still defaults to the upstream `calciumion/new-api:latest` image, which does not contain them.
 
-The commands below suit a first local trial. They use SQLite and keep data in `smartrouter-v2-data/` outside the repository. Git, Docker and OpenSSL are required:
+The commands below suit a first local trial. They use SQLite and keep data in `bearrouter-data/` outside the repository. Git, Docker and OpenSSL are required:
 
 ```bash
-git clone https://github.com/d100000/SmartRouter-v2.git
-cd SmartRouter-v2
+git clone https://github.com/d100000/bearrouter.git
+cd bearrouter
 
 # Keep persistent configuration outside the repository; existing files are left unchanged
-SMARTROUTER_ENV_FILE="$(pwd)/../smartrouter-v2.env"
-SMARTROUTER_DATA_DIR="$(pwd)/../smartrouter-v2-data"
-if [ ! -e "$SMARTROUTER_ENV_FILE" ]; then
+BEARROUTER_ENV_FILE="$(pwd)/../bearrouter.env"
+BEARROUTER_DATA_DIR="$(pwd)/../bearrouter-data"
+if [ ! -e "$BEARROUTER_ENV_FILE" ]; then
   (
     umask 077
     set -C
-    printf 'SESSION_SECRET=%s\n' "$(openssl rand -hex 32)" > "$SMARTROUTER_ENV_FILE"
+    printf 'SESSION_SECRET=%s\n' "$(openssl rand -hex 32)" > "$BEARROUTER_ENV_FILE"
   )
 fi
 
-docker build -t smartrouter-v2:local .
+docker build -t bearrouter:local .
 
-mkdir -p "$SMARTROUTER_DATA_DIR"
-docker run --name smartrouter-v2 -d --restart unless-stopped \
+mkdir -p "$BEARROUTER_DATA_DIR"
+docker run --name bearrouter -d --restart unless-stopped \
   -p 127.0.0.1:3000:3000 \
-  --env-file "$SMARTROUTER_ENV_FILE" \
+  --env-file "$BEARROUTER_ENV_FILE" \
   -e TZ=Asia/Shanghai \
-  -v "$SMARTROUTER_DATA_DIR:/data" \
-  smartrouter-v2:local
+  -v "$BEARROUTER_DATA_DIR:/data" \
+  bearrouter:local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and create the administrator account in the setup wizard. You choose the administrator password during setup; there is no preset default. Before upgrading an existing instance, back up the database and secrets and keep using the existing `smartrouter-v2.env`. Configuration and data stay outside the repository and outside the Docker build context; the environment file is created readable and writable by the current user only.
+Open [http://localhost:3000](http://localhost:3000) and create the administrator account in the setup wizard. You choose the administrator password during setup; there is no preset default. Before upgrading an existing instance, back up the database and secrets and keep using the existing `bearrouter.env`. Configuration and data stay outside the repository and outside the Docker build context; the environment file is created readable and writable by the current user only.
 
 ### Send the first request
 
@@ -104,11 +109,11 @@ Open [http://localhost:3000](http://localhost:3000) and create the administrator
 3. Point the client's base URL to `http://localhost:3000/v1` and use your key.
 4. After adding several channels for the same model, set capacity and policy in the scheduling center according to real supply, and watch the results of real calls.
 
-Replace the model name with an enabled model and set `SMARTROUTER_API_KEY` in your shell:
+Replace the model name with an enabled model and set `BEARROUTER_API_KEY` in your shell:
 
 ```bash
 curl --fail-with-body http://localhost:3000/v1/chat/completions \
-  -H "Authorization: Bearer ${SMARTROUTER_API_KEY}" \
+  -H "Authorization: Bearer ${BEARROUTER_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"model":"your-enabled-model","messages":[{"role":"user","content":"Hello!"}],"stream":true}'
 ```
@@ -139,7 +144,7 @@ flowchart LR
     Policy --> Routing
 ```
 
-The application chooses the model; SmartRouter-v2 chooses a channel for it. Scheduling first applies group, model, protocol, supply state and request policy, then adjusts traffic by recent success rate, time to first output and load.
+The application chooses the model; BearRouter chooses a channel for it. Scheduling first applies group, model, protocol, supply state and request policy, then adjusts traffic by recent success rate, time to first output and load.
 
 - **Priority and weight**: tiers are strict by default. While a higher-priority channel is healthy it takes all first assignments, and a lower tier only receives what the higher tier cannot carry. Inside a tier, traffic follows the configured weights, adjusted by performance. A weight of 0 does not stop a channel; disable the channel instead.
 - **Gradual learning**: a new channel starts with limited traffic while it collects samples, and exploration is limited while healthy alternatives exist.
@@ -258,7 +263,7 @@ Supplier permissions, limits and recovery rules are defined in the [channel supp
 
 ## Changelog
 
-Newest first, limited to changes you notice when using the gateway. The full record is the [commit history](https://github.com/d100000/SmartRouter-v2/commits/main/).
+Newest first, limited to changes you notice when using the gateway. The full record is the [commit history](https://github.com/d100000/bearrouter/commits/cubrouter-subscription/).
 
 ### 2026-12-26
 
@@ -267,8 +272,9 @@ Newest first, limited to changes you notice when using the gateway. The full rec
 - **Creating API keys**: the first step for new users offers the default key to copy and a button for a new one. Later the overview keeps a “Connect another app” block, and an empty key list has a button too.
 - **Usage of API keys**: the key list shows the current RPM of each key and what it spent today and in the last 30 days. “View logs” opens the usage logs with only the requests of that key. The first start after the upgrade fills in the last 30 days from the existing logs.
 - **Request logs are kept for 3 months**: the usage log page says so. **After the upgrade, logs of requests, successful or failed, older than 3 months are deleted once a day and cannot be restored.** Refund, top-up, sign-in and management logs, orders, user data and the daily usage totals stay. To keep more, back up before upgrading and change the number of months under System Settings, log maintenance; 0 deletes nothing. Clean history logs on the same page now also deletes only request logs before the chosen time; it no longer deletes refund, top-up, sign-in and management logs.
-- **Type size**: text and spacing are smaller across the site: 14px for body text and tables, 12px for notes, 24px for console page titles, and 36px high buttons and inputs. The console is enlarged only in windows 2400px wide or more.
+- **Type size**: text and spacing are smaller across the site: 14px for body text and tables, 12px for notes, 24px for console page titles, and 36px high buttons and inputs. Text no longer grows with the window: on a large screen the console, plans, model, sign-in and checkout pages use these sizes too, and on the home page only the headlines and pictures grow.
 - **Subscription page in the console**: choosing a plan, there and in the first steps, starts with monthly payment.
+- **Default name and logo**: a site whose administrator set no system name or logo now shows BearRouter and the bear, also in the browser title and tab icon, in emails and in two-factor apps. Names and logos that were set stay. The page carries the name of the site before any script runs, so search engines and link previews read it too.
 
 ### 2026-12-25
 
@@ -445,7 +451,7 @@ bun run build
 
 `relaykit/` and `tokenkit/` build independently; when changing them, run `GOWORK=off go test ./...` and `GOWORK=off go build ./...` in their directories. Changes that affect database behavior must also be verified on SQLite, MySQL and PostgreSQL.
 
-[Open an issue](https://github.com/d100000/SmartRouter-v2/issues) · [Open a pull request](https://github.com/d100000/SmartRouter-v2/pulls) · [Recent changes](https://github.com/d100000/SmartRouter-v2/commits/main/)
+[Open an issue](https://github.com/d100000/bearrouter/issues) · [Open a pull request](https://github.com/d100000/bearrouter/pulls) · [Recent changes](https://github.com/d100000/bearrouter/commits/cubrouter-subscription/)
 
 <a id="sr-security"></a>
 
@@ -453,7 +459,7 @@ bun run build
 
 Please do not disclose security vulnerabilities in public issues.
 
-- Vulnerabilities in the features this project adds (scheduling, suppliers, channel limits, error analysis): report them through this repository's [private vulnerability reporting](https://github.com/d100000/SmartRouter-v2/security/advisories/new).
+- Vulnerabilities in the features this project adds (scheduling, suppliers, channel limits, error analysis): report them through this repository's [private vulnerability reporting](https://github.com/d100000/bearrouter/security/advisories/new).
 - Vulnerabilities that also exist in upstream new-api: report them to the upstream project as described in the [security policy](./.github/SECURITY.md).
 
 <a id="sr-support"></a>
@@ -462,7 +468,7 @@ Please do not disclose security vulnerabilities in public issues.
 
 | Need | Where |
 | --- | --- |
-| Bug reports, feature requests | [GitHub Issues](https://github.com/d100000/SmartRouter-v2/issues) |
+| Bug reports, feature requests | [GitHub Issues](https://github.com/d100000/bearrouter/issues) |
 | Scheduling metrics, weight formula, operator workflow | [SCHEDULING.md](./SCHEDULING.md) (Chinese) |
 | Supplier permissions, limits and recovery rules | [Channel supplier product plan](./design-plans/channel-supplier-role-product-plan.md) (Chinese) |
 | Authentication and login sessions | [docs/authentication.md](./docs/authentication.md) |
@@ -472,7 +478,7 @@ Please do not disclose security vulnerabilities in public issues.
 
 ## Upstream and license
 
-SmartRouter-v2 is built on **new-api / QuantumNous** and is licensed under [AGPLv3](./LICENSE) with the additional terms in [NOTICE](./NOTICE). The original project's identifiers, author attribution and third-party notices are preserved; dependency licenses are in [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md).
+BearRouter extends [SmartRouter-v2](https://github.com/d100000/SmartRouter-v2), is built on **new-api / QuantumNous** and is licensed under [AGPLv3](./LICENSE) with the additional terms in [NOTICE](./NOTICE). The original project's identifiers, author attribution and third-party notices are preserved; dependency licenses are in [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md).
 
 The original upstream README is kept in full below. Its screenshots, partners, release channels and image instructions belong to the upstream project; to deploy this fork, build it as described under "Quick start" above.
 

@@ -41,7 +41,7 @@ export function Hero(props: {
 
   return (
     <section className='flex min-h-svh flex-col overflow-x-clip pt-(--public-header-height)'>
-      <div className='relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 md:px-9 lg:flex-row lg:items-center'>
+      <div className='relative mx-auto flex w-full max-w-(--public-width) flex-1 flex-col px-4 md:px-9 lg:flex-row lg:items-center'>
         <div className='@container relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:py-15'>
           <p className='type-eyebrow text-primary flex items-center gap-2'>
             <Sparkle aria-hidden='true' className='size-4 fill-current' />
@@ -57,7 +57,7 @@ export function Hero(props: {
               lines are longer, so smaller. */}
           <h1
             className={cn(
-              'type-display relative mt-6 [--type-display-max:6rem] [--type-display-min:2rem]',
+              'type-display relative mt-6 [--type-display-max:calc(var(--public-width)*0.075)] [--type-display-min:2rem]',
               '[--type-display-fluid:12.5cqi] [:lang(fr)_&]:[--type-display-fluid:9.2cqi] [:lang(ja)_&]:[--type-display-fluid:13cqi] [:lang(ru)_&]:[--type-display-fluid:11.8cqi] [:lang(vi)_&]:[--type-display-fluid:11.3cqi] [:lang(zh)_&]:[--type-display-fluid:18cqi]'
             )}
           >
@@ -96,7 +96,7 @@ export function Hero(props: {
         <BearOrbit
           stageRef={props.bearRef}
           empty={!props.bearPicture}
-          className='-mx-4 h-96 md:-mx-9 md:h-120 lg:absolute lg:inset-y-0 lg:left-[40%] lg:mx-0 lg:my-auto lg:h-full lg:max-h-170 lg:w-[74%]'
+          className='-mx-4 h-96 md:-mx-9 md:h-120 lg:absolute lg:inset-y-0 lg:left-[40%] lg:mx-0 lg:my-auto lg:h-full lg:max-h-[calc(var(--public-width)*0.53)] lg:w-[74%]'
         />
       </div>
       <VendorStrip vendors={props.vendors} />

@@ -53,7 +53,7 @@ export function Assurance() {
   ]
 
   return (
-    <section className='mx-auto w-full max-w-7xl px-4 md:px-9'>
+    <section className='mx-auto w-full max-w-(--public-width) px-4 md:px-9'>
       <AnimateInView className='flex flex-col gap-12'>
         <div className='flex flex-col items-start'>
           <p className='type-eyebrow text-primary'>{t('Always there')}</p>

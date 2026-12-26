@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 /**
  * Pixels for places that cannot use rem (canvas charts, table column sizes),
- * grown like the rest of the interface on large screens. The steps are the
- * root font sizes in `theme.css`.
+ * grown like the rest of the interface when the reader sets a larger font size
+ * in the browser.
  */
 export function scaleToRootFont(pixels: number): number {
   const root = Number.parseFloat(
