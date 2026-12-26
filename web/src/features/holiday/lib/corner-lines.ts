@@ -289,3 +289,30 @@ export const drawWeb: CornerArt = (context, box) => {
   context.arc(x, y + 4, 4, 0, TAU)
   context.fill()
 }
+
+/** Rows of waves that run out of the corner and calm down on their way. */
+export const drawWaves: CornerArt = (context, box) => {
+  const { width, height, theme } = box
+  const reach = Math.min(width * 0.46, 260)
+  const crest = 9
+  context.lineCap = 'round'
+  for (let row = 0; row < 7; row += 1) {
+    const y = 15 + row * 12
+    if (y > height - 6) break
+    const length = reach * (1 - row * 0.12)
+    context.strokeStyle = row % 2 ? '#7fd8ff' : theme.ink
+    // Every second row is half a wave aside, like scales.
+    for (let x = row % 2 ? crest : 0; x < length; x += crest * 2) {
+      const middle = width - x - crest
+      context.globalAlpha = 0.85 * (1 - x / length) * (1 - row * 0.09)
+      context.lineWidth = 1.2
+      context.beginPath()
+      context.arc(middle, y, crest, Math.PI, 0)
+      context.stroke()
+      context.lineWidth = 0.8
+      context.beginPath()
+      context.arc(middle, y, crest * 0.5, Math.PI, 0)
+      context.stroke()
+    }
+  }
+}

@@ -20,7 +20,8 @@ type HolidaySlot struct {
 }
 
 // movableHolidays are the days that follow the moon. The islamic dates are
-// those of Umm al-Qura; Eid and Diwali can differ by a day between regions.
+// those of Umm al-Qura; Eid, Diwali and Holi can differ by a day between
+// regions. The Lantern Festival has no row: it is 14 days after "lunar".
 var movableHolidays = map[string][]string{
 	"lunar": {
 		"2026-02-17", "2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03",
@@ -38,12 +39,56 @@ var movableHolidays = map[string][]string{
 		"2026-11-08", "2027-10-29", "2028-10-17", "2029-11-05", "2030-10-26",
 		"2031-11-14", "2032-11-02", "2033-10-22", "2034-11-10", "2035-10-30",
 	},
+	// The day of colours as India's public holiday has it, the day after the
+	// fire of the full moon.
+	"holi": {
+		"2026-03-04", "2027-03-23", "2028-03-11", "2029-03-01", "2030-03-20",
+		"2031-03-09", "2032-03-27", "2033-03-16", "2034-03-05", "2035-03-24",
+	},
+	"dragonboat": {
+		"2026-06-19", "2027-06-09", "2028-05-28", "2029-06-16", "2030-06-05",
+		"2031-06-24", "2032-06-12", "2033-06-01", "2034-06-20", "2035-06-10",
+	},
+	"qixi": {
+		"2026-08-19", "2027-08-08", "2028-08-26", "2029-08-16", "2030-08-05",
+		"2031-08-24", "2032-08-12", "2033-08-01", "2034-08-20", "2035-08-10",
+	},
+}
+
+// fixedHolidays are the days with the same date every year.
+var fixedHolidays = map[string]struct {
+	month time.Month
+	day   int
+}{
+	"christmas": {time.December, 25}, "newyear": {time.January, 1}, "valentine": {time.February, 14},
+	"womensday": {time.March, 8}, "stpatrick": {time.March, 17}, "nowruz": {time.March, 20},
+	"earthday": {time.April, 22}, "labourday": {time.May, 1}, "childrensday": {time.June, 1},
+	"solstice": {time.June, 21}, "tanabata": {time.July, 7}, "teachersday": {time.October, 5},
+	"halloween": {time.October, 31}, "dayofdead": {time.November, 2},
+}
+
+// weekdayHolidays are the days that fall on a weekday of a month, such as the
+// second Sunday of May.
+var weekdayHolidays = map[string]struct {
+	month   time.Month
+	weekday time.Weekday
+	nth     int
+}{
+	"mothersday": {time.May, time.Sunday, 2}, "fathersday": {time.June, time.Sunday, 3},
+	"thanksgiving": {time.November, time.Thursday, 4},
 }
 
 // holidaySpans are the days before and after a holiday that belong to it.
+// The large holidays last for days; the others take the day itself and at
+// most two days before it, so that the site does not change its style all
+// the time.
 var holidaySpans = map[string]struct{ before, after int }{
 	"christmas": {24, 1}, "newyear": {5, 2}, "lunar": {7, 14}, "valentine": {2, 0}, "eid": {0, 3},
 	"easter": {6, 0}, "midautumn": {5, 1}, "halloween": {7, 0}, "diwali": {2, 1}, "thanksgiving": {3, 3},
+	"lantern": {1, 0}, "womensday": {1, 0}, "stpatrick": {1, 0}, "nowruz": {0, 1}, "holi": {1, 0},
+	"earthday": {2, 0}, "labourday": {0, 0}, "mothersday": {2, 0}, "childrensday": {1, 0}, "dragonboat": {2, 0},
+	"fathersday": {2, 0}, "solstice": {0, 0}, "tanabata": {1, 0}, "qixi": {1, 0}, "teachersday": {0, 0},
+	"dayofdead": {1, 0},
 }
 
 // holidayIn returns the days of a holiday in one year: usually one, none when
@@ -52,25 +97,28 @@ func holidayIn(theme string, year int) []time.Time {
 	day := func(month time.Month, day int) []time.Time {
 		return []time.Time{time.Date(year, month, day, 0, 0, 0, 0, time.Local)}
 	}
-	switch theme {
-	case "christmas":
-		return day(time.December, 25)
-	case "newyear":
-		return day(time.January, 1)
-	case "valentine":
-		return day(time.February, 14)
-	case "halloween":
-		return day(time.October, 31)
-	case "thanksgiving":
-		// The fourth Thursday of November.
-		first := time.Date(year, time.November, 1, 0, 0, 0, 0, time.Local).Weekday()
-		return day(time.November, 22+int(time.Thursday-first+7)%7)
-	case "easter":
+	if fixed, ok := fixedHolidays[theme]; ok {
+		return day(fixed.month, fixed.day)
+	}
+	if rule, ok := weekdayHolidays[theme]; ok {
+		first := time.Date(year, rule.month, 1, 0, 0, 0, 0, time.Local).Weekday()
+		return day(rule.month, 1+int(rule.weekday-first+7)%7+7*(rule.nth-1))
+	}
+	if theme == "easter" {
 		return day(easter(year))
 	}
+	// The first full moon of the lunar year, on its fifteenth day.
+	table, later := theme, 0
+	if theme == "lantern" {
+		table, later = "lunar", 14
+	}
 	days := []time.Time{}
-	for _, date := range movableHolidays[theme] {
-		if at, err := time.ParseInLocation(time.DateOnly, date, time.Local); err == nil && at.Year() == year {
+	for _, date := range movableHolidays[table] {
+		at, err := time.ParseInLocation(time.DateOnly, date, time.Local)
+		if err != nil {
+			continue
+		}
+		if at = at.AddDate(0, 0, later); at.Year() == year {
 			days = append(days, at)
 		}
 	}
@@ -120,8 +168,10 @@ func HolidaySlots(theme string, setting operation_setting.HolidayThemeSetting, f
 }
 
 // HolidaySegments says which style the site has between two times, without
-// gaps: the pinned style first, then the slot that started last, then the
-// standard style.
+// gaps: the pinned style first, then the shortest slot of that time, then the
+// standard style. A holiday of a day or two inside the weeks of a large one
+// is seen that way, and the large one comes back after it. Of two slots of
+// the same length the one that started later wins.
 func HolidaySegments(setting operation_setting.HolidaySetting, from, to time.Time) []HolidaySlot {
 	slots := []HolidaySlot{}
 	var pinned time.Time
@@ -151,11 +201,20 @@ func HolidaySegments(setting operation_setting.HolidaySetting, from, to time.Tim
 		if at.Before(pinned) {
 			theme = setting.Override.Theme
 		} else {
-			var latest time.Time
-			for _, slot := range slots {
-				if !slot.Start.After(at) && slot.End.After(at) && slot.Start.After(latest) {
-					theme, latest = slot.Theme, slot.Start
+			var shown *HolidaySlot
+			for i := range slots {
+				slot := &slots[i]
+				if slot.Start.After(at) || !slot.End.After(at) {
+					continue
 				}
+				length := slot.End.Sub(slot.Start)
+				if shown == nil || length < shown.End.Sub(shown.Start) ||
+					(length == shown.End.Sub(shown.Start) && slot.Start.After(shown.Start)) {
+					shown = slot
+				}
+			}
+			if shown != nil {
+				theme = shown.Theme
 			}
 		}
 		if last := len(segments) - 1; last < 0 || segments[last].Theme != theme {
@@ -186,7 +245,8 @@ type HolidayChange struct {
 }
 
 // holidayChanges is how many styles a page knows ahead, the current included.
-const holidayChanges = 4
+// March can hold six holidays, each followed by the standard style.
+const holidayChanges = 8
 
 // GetHolidayStatus lists the style of now and the next ones.
 func GetHolidayStatus(now time.Time) *HolidayStatus {

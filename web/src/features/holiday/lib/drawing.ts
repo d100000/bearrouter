@@ -39,18 +39,35 @@ export function pick<T>(list: readonly T[], roll: number): T {
 }
 
 export type ShapeName =
+  | 'balloon'
   | 'bat'
+  | 'blade'
+  | 'clover'
   | 'dot'
   | 'egg'
   | 'glint'
   | 'heart'
+  | 'lantern'
   | 'leaf'
+  | 'magpie'
   | 'marigold'
+  | 'note'
   | 'osmanthus'
   | 'paper'
   | 'petal'
   | 'plum'
   | 'star'
+  | 'strip'
+  | 'zongzi'
+
+/** Drawings with an up and a down: they hang or stand, and do not tumble. */
+export const UPRIGHT: ReadonlySet<ShapeName> = new Set([
+  'balloon',
+  'lantern',
+  'note',
+  'strip',
+  'zongzi',
+])
 
 type Point = [x: number, y: number]
 
@@ -99,12 +116,43 @@ function star(): Path2D {
   )
 }
 
+/** Three leaves of two lobes each, on a stalk. */
+function clover(): Path2D {
+  const path = new Path2D()
+  for (let leaf = 0; leaf < 3; leaf += 1) {
+    const angle = (leaf / 3) * TAU - Math.PI / 2
+    const x = Math.cos(angle) * 5.2
+    const y = Math.sin(angle) * 5.2 - 1.6
+    for (const side of [-2.3, 2.3]) {
+      const lobeX = x - Math.sin(angle) * side
+      const lobeY = y + Math.cos(angle) * side
+      path.moveTo(lobeX + 3.5, lobeY)
+      path.arc(lobeX, lobeY, 3.5, 0, TAU)
+    }
+  }
+  path.moveTo(3, -1.6)
+  path.arc(0, -1.6, 3, 0, TAU)
+  path.moveTo(-0.7, 0)
+  path.lineTo(0.9, 0)
+  path.quadraticCurveTo(1.4, 6.6, 3.6, 10.8)
+  path.lineTo(2.2, 11.6)
+  path.quadraticCurveTo(-0.3, 7, -0.7, 0)
+  return path
+}
+
 /** Outlines in a box from -12 to 12. */
 const OUTLINES: Record<ShapeName, () => Path2D> = {
+  balloon: () =>
+    new Path2D(
+      'M0 -11.5C5 -11.5 8 -7.8 8 -3.6C8 .8 4.6 4.8 1.2 6L2.2 8.2H.4V12H-.4V8.2H-2.2L-1.2 6C-4.6 4.8 -8 .8 -8 -3.6C-8 -7.8 -5 -11.5 0 -11.5Z'
+    ),
   bat: () =>
     new Path2D(
       'M0 -2.4L-1.9 -5.6L-2.5 -2.2C-5 -6.2 -9 -6.2 -12 -4.4C-10 -2 -10.4 1 -10.6 3.4C-8.2 1.4 -6.4 2 -5.6 4.6C-4 2.6 -1.8 3.2 0 6.2C1.8 3.2 4 2.6 5.6 4.6C6.4 2 8.2 1.4 10.6 3.4C10.4 1 10 -2 12 -4.4C9 -6.2 5 -6.2 2.5 -2.2L1.9 -5.6Z'
     ),
+  blade: () =>
+    new Path2D('M0 -11.5C3.6 -6 3.8 3 0 11.5C-3.8 3 -3.6 -6 0 -11.5Z'),
+  clover,
   dot: () => petals(1, 0, 8),
   egg: () =>
     new Path2D(
@@ -118,6 +166,10 @@ const OUTLINES: Record<ShapeName, () => Path2D> = {
     new Path2D(
       'M0 10C-15 0 -9.5 -11 -4.6 -9.6C-1.8 -8.8 0 -5.4 0 -5.4C0 -5.4 1.8 -8.8 4.6 -9.6C9.5 -11 15 0 0 10Z'
     ),
+  lantern: () =>
+    new Path2D(
+      'M-4 -9.6H4V-7.6C8.6 -6.4 10.4 -2.6 10.4 0C10.4 2.6 8.6 6.4 4 7.6V9.4H.8V12H-.8V9.4H-4V7.6C-8.6 6.4 -10.4 2.6 -10.4 0C-10.4 -2.6 -8.6 -6.4 -4 -7.6Z'
+    ),
   leaf: () =>
     polygon([
       ...LEAF_HALF,
@@ -125,7 +177,16 @@ const OUTLINES: Record<ShapeName, () => Path2D> = {
         .reverse()
         .map(([x, y]): Point => [-x, y]),
     ]),
+  // Seen from below, the wings spread and the tail behind.
+  magpie: () =>
+    new Path2D(
+      'M-12 -5C-8 -7.6 -4.4 -6 -2 -2.2C-1 -3.6 1 -3.6 2 -2.2C4.4 -6 8 -7.6 12 -5C8.6 -4.4 6 -2.2 4.4 1.2C3.4 3.4 2 4.6 .9 5L0 10.5L-.9 5C-2 4.6 -3.4 3.4 -4.4 1.2C-6 -2.2 -8.6 -4.4 -12 -5Z'
+    ),
   marigold: () => petals(9, 6.6, 3.8),
+  note: () =>
+    new Path2D(
+      'M-2.6 -11.5L8.4 -9.4V-5.6L-.4 -7.3V6.6C-.4 9.4 -3 11.5 -5.9 11.5C-8.2 11.5 -9.8 10.1 -9.8 8.3C-9.8 5.9 -7.2 4.1 -4.5 4.1C-3.8 4.1 -3.2 4.2 -2.6 4.4Z'
+    ),
   osmanthus: () => petals(4, 5.6, 5.4),
   paper: () =>
     polygon([
@@ -138,6 +199,12 @@ const OUTLINES: Record<ShapeName, () => Path2D> = {
     new Path2D('M0 10.5C-8.5 5 -8.5 -5 -3 -10L0 -7L3 -10C8.5 -5 8.5 5 0 10.5Z'),
   plum: () => petals(5, 6, 5),
   star,
+  // A slip of paper on its thread.
+  strip: () => new Path2D('M-.4 -12H.4V-8.6H3.6V11.5H-3.6V-8.6H-.4Z'),
+  zongzi: () =>
+    new Path2D(
+      'M0 -10.5C1.4 -10.5 2.4 -9.6 3.2 -8.2L10.6 5.4C11.8 7.8 10.4 10 7.8 10H-7.8C-10.4 10 -11.8 7.8 -10.6 5.4L-3.2 -8.2C-2.4 -9.6 -1.4 -10.5 0 -10.5Z'
+    ),
 }
 
 const outlines = new Map<ShapeName, Path2D>()
@@ -199,6 +266,45 @@ function drawDetails(
     context.fillStyle = 'rgba(255,255,255,.75)'
     context.fillRect(-12, -3.4, 24, 2.4)
     context.fillRect(-12, 2.6, 24, 2.4)
+  } else if (name === 'lantern') {
+    // The light inside, and the ribs over it.
+    context.clip(outline)
+    context.fillStyle = 'rgba(255,226,150,.5)'
+    context.beginPath()
+    context.ellipse(0, 0, 5.2, 6.2, 0, 0, TAU)
+    context.fill()
+    context.strokeStyle = 'rgba(90,20,0,.4)'
+    context.beginPath()
+    context.ellipse(0, 0, 4.6, 9, 0, 0, TAU)
+    context.moveTo(0, -8)
+    context.lineTo(0, 8)
+    context.stroke()
+  } else if (name === 'zongzi') {
+    // The string around the leaves.
+    context.clip(outline)
+    context.fillStyle = 'rgba(255,240,205,.8)'
+    context.fillRect(-12, 1.6, 24, 1.7)
+    context.strokeStyle = 'rgba(0,40,20,.4)'
+    context.beginPath()
+    context.moveTo(0.6, -10.5)
+    context.lineTo(-4.4, 10)
+    context.stroke()
+  } else if (name === 'balloon') {
+    context.fillStyle = 'rgba(255,255,255,.4)'
+    context.beginPath()
+    context.ellipse(-3, -6.4, 1.5, 2.6, 0.5, 0, TAU)
+    context.fill()
+  } else if (name === 'blade') {
+    context.strokeStyle = 'rgba(0,40,20,.35)'
+    context.beginPath()
+    context.moveTo(0, 9)
+    context.lineTo(0, -9)
+    context.stroke()
+  } else if (name === 'strip') {
+    // Lines of a wish.
+    context.fillStyle = 'rgba(0,0,0,.28)'
+    context.fillRect(-0.5, -5.4, 1, 6)
+    context.fillRect(-0.5, 2.4, 1, 4.6)
   }
 }
 

@@ -24,6 +24,7 @@ import {
   mix,
   pick,
   TAU,
+  UPRIGHT,
   type ShapeName,
 } from './drawing'
 import type { HolidayTheme } from './themes'
@@ -72,12 +73,28 @@ type Spark = {
   color: string
 }
 
-type Bat = { x: number; y: number; speed: number; size: number; phase: number }
+/** A cloud of thrown powder: it spreads, slows down and thins out. */
+type Puff = Spark & { size: number }
+
+type Flyer = {
+  x: number
+  y: number
+  speed: number
+  size: number
+  phase: number
+}
+
+/** What crosses the page now and then, with the beat of its wings. */
+const FLYERS = {
+  bats: { shape: 'bat', color: '#6d3ccf', beat: 11 },
+  magpies: { shape: 'magpie', color: '#b9c8ff', beat: 7 },
+} as const
 
 /** Pieces for each square pixel at the normal amount. */
 const DENSITY = 1.5e-4
 const MAX_LOOSE = 420
-const MAX_BATS = 5
+const MAX_FLYERS = 5
+const MAX_PUFFS = 90
 const EDGE = 20
 
 /** What drifts over the page, and what falls after the pointer swept it. */
@@ -85,7 +102,8 @@ export class Fall {
   private pieces: FallingPiece[] = []
   private loose: Loose[] = []
   private sparks: Spark[] = []
-  private bats: Bat[] = []
+  private puffs: Puff[] = []
+  private flyers: Flyer[] = []
   private context: CanvasRenderingContext2D | null = null
   private width = 0
   private height = 0
@@ -169,8 +187,10 @@ export class Fall {
     )
     if (this.amount === 0) return
     this.untilSpecial -= seconds
-    if (this.theme.fall.special === 'fireworks') this.stepFireworks(seconds)
-    if (this.theme.fall.special === 'bats') this.stepBats(seconds)
+    const { special } = this.theme.fall
+    if (special === 'fireworks') this.stepFireworks(seconds)
+    else if (special === 'powder') this.stepPowder(seconds)
+    else if (special) this.stepFlyers(seconds)
   }
 
   draw() {
@@ -198,16 +218,41 @@ export class Fall {
       context.arc(spark.x, spark.y, 2 + 3.4 * left, 0, TAU)
       context.fill()
     }
+    for (const puff of this.puffs) {
+      const left = puff.life / puff.whole
+      const reach = puff.size * (2.4 - 1.4 * left)
+      context.globalAlpha = 0.42 * left
+      context.drawImage(
+        getSoftDisc(puff.color),
+        puff.x - reach,
+        puff.y - reach,
+        reach * 2,
+        reach * 2
+      )
+    }
+    this.drawFlyers(context)
+    context.globalAlpha = 1
+  }
+
+  private drawFlyers(context: CanvasRenderingContext2D) {
+    const { special } = this.theme.fall
+    if (special !== 'bats' && special !== 'magpies') return
+    const kind = FLYERS[special]
     context.globalAlpha = 0.9
-    for (const bat of this.bats) {
-      const flap = Math.sin(this.time * 11 + bat.phase)
+    for (const flyer of this.flyers) {
+      const flap = Math.sin(this.time * kind.beat + flyer.phase)
       context.save()
-      context.translate(bat.x, bat.y)
-      context.scale(0.72 + 0.28 * Math.abs(flap), 0.86 + 0.24 * flap)
-      drawShape(context, 'bat', bat.size, '#6d3ccf')
+      context.translate(flyer.x, flyer.y)
+      // A bird heads where it flies; a bat looks the same both ways.
+      if (special === 'magpies') {
+        context.rotate((Math.sign(flyer.speed) * Math.PI) / 2)
+        context.scale(0.72 + 0.28 * Math.abs(flap), 1)
+      } else {
+        context.scale(0.72 + 0.28 * Math.abs(flap), 0.86 + 0.24 * flap)
+      }
+      drawShape(context, kind.shape, flyer.size, kind.color)
       context.restore()
     }
-    context.globalAlpha = 1
   }
 
   private create(anywhere: boolean): FallingPiece {
@@ -246,11 +291,16 @@ export class Fall {
     if (piece.shape) {
       context.save()
       context.translate(piece.x, piece.y)
-      context.rotate(piece.turn)
-      // Tumbling: the drawing is seen at a slant half of the time.
-      if (piece.shape !== 'glint') {
-        const slant = Math.abs(Math.cos(this.time * 1.3 + piece.phase))
-        context.scale(1, 0.45 + 0.55 * slant)
+      if (UPRIGHT.has(piece.shape)) {
+        // Hanging in the air: it only swings a little.
+        context.rotate(Math.sin(this.time * 0.9 + piece.phase) * 0.22)
+      } else {
+        context.rotate(piece.turn)
+        // Tumbling: the drawing is seen at a slant half of the time.
+        if (piece.shape !== 'glint') {
+          const slant = Math.abs(Math.cos(this.time * 1.3 + piece.phase))
+          context.scale(1, 0.45 + 0.55 * slant)
+        }
       }
       drawShape(context, piece.shape, piece.size, piece.color)
       context.restore()
@@ -312,11 +362,47 @@ export class Fall {
     }
   }
 
-  private stepBats(seconds: number) {
-    if (this.untilSpecial <= 0 && this.bats.length < MAX_BATS) {
+  /** Handfuls of coloured powder, thrown up from somewhere on the page. */
+  private stepPowder(seconds: number) {
+    if (this.untilSpecial <= 0 && this.puffs.length < MAX_PUFFS) {
+      const pause = mix(2.2, 0.9, clamp(this.amount - 0.5, 0, 1))
+      this.untilSpecial = pause * (0.6 + Math.random())
+      const x = this.width * (0.06 + 0.88 * Math.random())
+      const y = this.height * (0.2 + 0.6 * Math.random())
+      const color = pick(this.theme.fall.specks, Math.random())
+      const aim = -Math.PI / 2 + (Math.random() - 0.5) * 1.2
+      for (let i = 0; i < 16; i += 1) {
+        const angle = aim + (Math.random() - 0.5) * 1.5
+        const speed = 60 + Math.random() * 190
+        const life = 1.6 + Math.random() * 1.4
+        this.puffs.push({
+          x,
+          y,
+          speedX: Math.cos(angle) * speed,
+          speedY: Math.sin(angle) * speed,
+          life,
+          whole: life,
+          color,
+          size: 9 + Math.random() * 15,
+        })
+      }
+    }
+    const drag = Math.exp(-seconds * 2.2)
+    for (const puff of this.puffs) {
+      puff.life -= seconds
+      puff.speedX *= drag
+      puff.speedY = puff.speedY * drag + 14 * seconds
+      puff.x += (puff.speedX + this.wind * 0.3) * seconds
+      puff.y += puff.speedY * seconds
+    }
+    this.puffs = this.puffs.filter((puff) => puff.life > 0)
+  }
+
+  private stepFlyers(seconds: number) {
+    if (this.untilSpecial <= 0 && this.flyers.length < MAX_FLYERS) {
       this.untilSpecial = 1.4 + Math.random() * 2.6
       const right = Math.random() < 0.5
-      this.bats.push({
+      this.flyers.push({
         x: right ? -30 : this.width + 30,
         y: this.height * (0.08 + 0.5 * Math.random()),
         speed: (right ? 1 : -1) * (60 + Math.random() * 70),
@@ -324,12 +410,12 @@ export class Fall {
         phase: Math.random() * TAU,
       })
     }
-    for (const bat of this.bats) {
-      bat.x += bat.speed * seconds
-      bat.y += Math.sin(this.time * 1.7 + bat.phase) * 26 * seconds
+    for (const flyer of this.flyers) {
+      flyer.x += flyer.speed * seconds
+      flyer.y += Math.sin(this.time * 1.7 + flyer.phase) * 26 * seconds
     }
-    this.bats = this.bats.filter(
-      (bat) => bat.x > -60 && bat.x < this.width + 60
+    this.flyers = this.flyers.filter(
+      (flyer) => flyer.x > -60 && flyer.x < this.width + 60
     )
   }
 }

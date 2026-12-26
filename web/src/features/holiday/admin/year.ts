@@ -81,10 +81,15 @@ export function isPinnedAt(config: HolidayConfig, time: number): boolean {
   return config.enabled && time < parseWallClock(config.override.until)
 }
 
+/**
+ * A row for every theme, the one that comes next first: with more than
+ * twenty of them, the calendar is easier to read from today on. Themes
+ * without a coming slot are last.
+ */
 export function getThemeRows(year: Year, config: HolidayConfig): ThemeRow[] {
   const { now } = year
   const live = getSegmentAt(year, now)?.theme ?? null
-  return HOLIDAY_THEME_IDS.map((theme) => {
+  const rows = HOLIDAY_THEME_IDS.map((theme): ThemeRow => {
     const slot = year.slots.find(
       (item) => item.theme === theme && item.end > now
     )
@@ -98,4 +103,7 @@ export function getThemeRows(year: Year, config: HolidayConfig): ThemeRow[] {
     }
     return { theme, slot, state: getState() }
   })
+  // The sort is stable: themes of the same day keep the order of the year.
+  const getStart = (row: ThemeRow) => row.slot?.start ?? Number.MAX_VALUE
+  return rows.sort((one, other) => getStart(one) - getStart(other))
 }

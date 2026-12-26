@@ -21,7 +21,7 @@ Self-hosted AI gateway and LLM router built on new-api · adaptive multi-channel
   <a href="./LICENSE"><img src="./assets/readme/license.svg" alt="AGPL-3.0 license"></a>
 </p>
 
-**Latest update 2026-12-27** The blocks behind the home page no longer get in the way of reading, and a holiday theme names its holiday. Every plan states its discount, the key list shows live RPM and spending with a link to the logs of each key, and text is smaller across the site, on large screens too. New sites are named BearRouter and show the bear. After the upgrade, request logs older than 3 months are deleted every day; see the changelog before upgrading. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/bearrouter/commits/cubrouter-subscription/)
+**Latest update 2026-12-27** 26 holiday themes instead of 10, on after the upgrade and switched off one by one under Style settings. The blocks behind the home page no longer get in the way of reading, and a holiday theme names its holiday. Every plan states its discount, the key list shows live RPM and spending with a link to the logs of each key, and text is smaller across the site, on large screens too. New sites are named BearRouter and show the bear. After the upgrade, request logs older than 3 months are deleted every day; see the changelog before upgrading. · [Changelog](#sr-changelog) · [All commits](https://github.com/d100000/bearrouter/commits/cubrouter-subscription/)
 
 [Features](#sr-purpose) · [Quick start](#sr-start) · [Routing](#sr-routing) · [Suppliers](#sr-suppliers) · [Channel limits](#sr-channel-limits) · [Configuration](#sr-config) · [Changelog](#sr-changelog) · [FAQ](#sr-faq) · [Development](#sr-development) · [Contributing](#sr-contributing) · [Upstream and license](#sr-upstream)
 
@@ -267,6 +267,9 @@ Newest first, limited to changes you notice when using the gateway. The full rec
 
 ### 2026-12-27
 
+- **Holiday themes**: 26 built-in themes instead of 10. New are the Lantern Festival, International Women's Day, St. Patrick's Day, Nowruz, Holi, Earth Day, Labour Day, Mother's Day, Children's Day, the Dragon Boat Festival, Father's Day, the June solstice, Tanabata, Qixi, World Teachers' Day and the Day of the Dead, each with its own drawings and greeting. All visitors see them, and they are **on after the upgrade**; turn single themes off or change their dates under System Settings → Style settings. Each new holiday takes its day and at most the two days before it.
+- **Holidays that overlap**: where two themes meet, the shorter one is shown and the longer one returns after it; until now the one that started later won. Valentine's Day and the Lantern Festival still show inside the Spring Festival, and Holi is no longer hidden by the week of Easter.
+- **Style settings**: the timeline of the year shows one row with what the site displays and opens a row for every theme on demand; the list of themes is sorted by the next start.
 - **Home page background**: the burst of blocks behind the page no longer gets in the way of reading. Fewer blocks light up, they are fainter, and they keep away from text; the plans, the three promises and the three steps stand on a translucent dark pane. The bear, the routes and the discount figure look as before.
 - **Home page performance**: the background drops to 30 frames a second 1.5 seconds after the last input, down from 3, and a large window no longer draws more pixels: in a 2560×1440 window a frame costs the graphics card about 30% less.
 

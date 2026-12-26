@@ -23,7 +23,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { useHolidayStore } from '@/stores/holiday-store'
 
 import { HolidayGreeting, HolidayProvider } from '..'
-import type { HolidayArea, HolidayStatus } from '../types'
+import {
+  HOLIDAY_THEME_IDS,
+  type HolidayArea,
+  type HolidayStatus,
+} from '../types'
 
 const NOW = new Date('2026-12-26T20:00:00Z')
 const HOUR = 3600
@@ -67,6 +71,9 @@ function passHours(hours: number) {
   act(() => vi.advanceTimersByTime(1000))
 }
 
+/** Filled by the test of every theme. */
+const wishes = new Set<string>()
+
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
 })
@@ -80,6 +87,19 @@ test('the bar names the holiday whose theme is on, also without falling parts', 
   const bar = renderBar('public')
 
   expect(bar).toHaveTextContent('Merry Christmas')
+})
+
+test.each(HOLIDAY_THEME_IDS)('the %s theme has a wish of its own', (theme) => {
+  const at = NOW.getTime() / 1000
+  const bar = renderBar('public', { themes: [{ theme, at: at - HOUR }] })
+
+  const wish = bar.textContent.replace('BearRouter', '')
+  expect(wish).toMatch(/^(Happy|Merry|Eid) /)
+  wishes.add(wish)
+})
+
+test('no two holidays share a wish', () => {
+  expect(wishes.size).toBe(HOLIDAY_THEME_IDS.length)
 })
 
 test('the wish follows the theme when the next holiday is due, and ends with it', () => {

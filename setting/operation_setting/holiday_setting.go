@@ -38,10 +38,13 @@ type HolidaySetting struct {
 }
 
 var (
-	// HolidayThemes are the built-in themes. The first one wins when two slots
-	// start at the same time.
+	// HolidayThemes are the built-in themes, in the order of the year from
+	// December on. The first one wins when two slots of the same length start
+	// at the same time.
 	HolidayThemes = []string{
-		"christmas", "newyear", "lunar", "valentine", "eid", "easter", "midautumn", "halloween", "diwali", "thanksgiving",
+		"christmas", "newyear", "lunar", "valentine", "lantern", "womensday", "eid", "stpatrick", "nowruz", "holi",
+		"easter", "earthday", "labourday", "mothersday", "childrensday", "dragonboat", "fathersday", "solstice",
+		"tanabata", "qixi", "midautumn", "teachersday", "halloween", "diwali", "dayofdead", "thanksgiving",
 	}
 	// HolidayAmounts are the choices for how much falls.
 	HolidayAmounts = []string{"few", "normal", "many"}

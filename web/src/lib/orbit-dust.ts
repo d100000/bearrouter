@@ -27,6 +27,8 @@ const VIOLET = '143 77 255'
 const TEAL = '26 184 140'
 const GREEN = '31 179 102'
 const WHITE = '242 240 255'
+const BLUE = '90 169 255'
+const LILAC = '180 140 255'
 
 /** What a holiday scatters over the disc; one named twice is more common. */
 export const ORBIT_DUST: Record<HolidayThemeId, string[]> = {
@@ -40,4 +42,20 @@ export const ORBIT_DUST: Record<HolidayThemeId, string[]> = {
   halloween: [ORANGE, VIOLET],
   diwali: [ORANGE, AMBER, YELLOW],
   thanksgiving: [ORANGE, RED, AMBER],
+  lantern: [RED, ORANGE, AMBER],
+  womensday: [YELLOW, YELLOW, LILAC],
+  stpatrick: [GREEN, GREEN, YELLOW],
+  nowruz: [RED, PINK, GREEN],
+  holi: [PINK, AMBER, TEAL, BLUE, VIOLET],
+  earthday: [GREEN, BLUE, TEAL],
+  labourday: [RED, RED, AMBER],
+  mothersday: [PINK, PINK, '255 191 217'],
+  childrensday: [RED, AMBER, TEAL, BLUE],
+  dragonboat: [GREEN, TEAL, WHITE],
+  fathersday: [BLUE, WHITE, '188 208 255'],
+  solstice: [YELLOW, AMBER, ORANGE],
+  tanabata: [BLUE, YELLOW, WHITE],
+  qixi: [PINK, LILAC, WHITE],
+  teachersday: [YELLOW, BLUE, WHITE],
+  dayofdead: [ORANGE, AMBER, '228 91 208'],
 }

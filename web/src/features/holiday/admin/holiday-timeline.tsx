@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -41,7 +42,11 @@ function getMonthStarts(year: Year): number[] {
   )
 }
 
-/** The slots of twelve months, with a slider to look at any day of them. */
+/**
+ * The styles of twelve months, with a slider to look at any day of them. One
+ * row has what the site shows; a row for every theme, with the slots that
+ * another theme covers, opens on demand.
+ */
 export function HolidayTimeline(props: {
   config: HolidayConfig
   year: Year
@@ -52,6 +57,7 @@ export function HolidayTimeline(props: {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const { year, config } = props
+  const [open, setOpen] = useState(false)
   const time = props.time ?? year.now
   const today = Math.floor((year.now - year.from) / DAY_MS)
   const days = Math.round((year.to - year.from) / DAY_MS)
@@ -72,18 +78,29 @@ export function HolidayTimeline(props: {
     <AdminSection
       title={t('The coming year')}
       description={t(
-        'Move the slider to see the style of a day. Where two themes meet, the one that started later is shown.'
+        'Move the slider to see the style of a day. Where two themes meet, the shorter one is shown and the longer one returns after it.'
       )}
       actions={
-        <Button
-          type='button'
-          variant='outline'
-          size='sm'
-          disabled={props.time === null}
-          onClick={() => props.onChange(null)}
-        >
-          {t('Back to now')}
-        </Button>
+        <>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? t('Hide the themes') : t('Show every theme')}
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={props.time === null}
+            onClick={() => props.onChange(null)}
+          >
+            {t('Back to now')}
+          </Button>
+        </>
       }
     >
       <span id={LABEL_ID} className='sr-only'>
@@ -118,16 +135,37 @@ export function HolidayTimeline(props: {
             </span>
           ))}
         </div>
-        <ul aria-hidden='true' className='contents'>
-          {HOLIDAY_THEME_IDS.map((theme, row) => (
+        <span className='flex h-8 items-center'>{t('Shown on the site')}</span>
+        <span className='border-border relative h-8 border-b'>
+          {year.segments.map((segment) =>
+            segment.theme && segment.start < year.to ? (
+              <span
+                key={segment.start}
+                title={t(HOLIDAY_THEME_LABELS[segment.theme])}
+                className='absolute top-2 h-4 min-w-1 rounded-full'
+                style={{
+                  left: `${getLeft(segment.start)}%`,
+                  width: `${getLeft(segment.end) - getLeft(segment.start)}%`,
+                  backgroundColor: HOLIDAY_THEMES[segment.theme].swatch,
+                }}
+              />
+            ) : null
+          )}
+          <span
+            className='bg-foreground absolute inset-y-0 -top-2 w-px'
+            style={{ left: `${getLeft(time)}%` }}
+          />
+        </span>
+        <ul aria-hidden='true' className={open ? 'contents' : 'hidden'}>
+          {HOLIDAY_THEME_IDS.map((theme) => (
             <li key={theme} className='contents'>
-              <span className='flex h-7 items-center gap-2'>
+              <span className='flex h-6 items-center gap-2'>
                 <HolidayDot theme={theme} className='size-2' />
                 <span className='max-w-24 truncate sm:max-w-none'>
                   {t(HOLIDAY_THEME_LABELS[theme])}
                 </span>
               </span>
-              <span className='border-border relative h-7 border-b'>
+              <span className='border-border relative h-6 border-b'>
                 {year.slots
                   .filter(
                     (slot) => slot.theme === theme && slot.start < year.to
@@ -136,7 +174,7 @@ export function HolidayTimeline(props: {
                     <span
                       key={slot.start}
                       className={cn(
-                        'absolute top-2 h-3 min-w-1 rounded-full',
+                        'absolute top-1.5 h-3 min-w-1 rounded-full',
                         (config.themes[theme]?.disabled || !config.enabled) &&
                           'opacity-30'
                       )}
@@ -148,10 +186,7 @@ export function HolidayTimeline(props: {
                     />
                   ))}
                 <span
-                  className={cn(
-                    'bg-foreground absolute inset-y-0 w-px',
-                    row === 0 && '-top-2'
-                  )}
+                  className='bg-foreground absolute inset-y-0 w-px'
                   style={{ left: `${getLeft(time)}%` }}
                 />
               </span>

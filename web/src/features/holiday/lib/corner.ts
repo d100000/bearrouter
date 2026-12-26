@@ -23,6 +23,7 @@ import {
   drawFrost,
   drawHalo,
   drawLattice,
+  drawWaves,
   drawWeb,
 } from './corner-lines'
 import {
@@ -61,6 +62,7 @@ const ART: Record<CornerName, CornerArt> = {
   web: drawWeb,
   rangoli: drawRangoli,
   wheat: drawWheat,
+  waves: drawWaves,
 }
 
 const MAX_RADIUS = 28

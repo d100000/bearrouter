@@ -16,16 +16,33 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+/** In the order of the year from December on, as the server has them. */
 export const HOLIDAY_THEME_IDS = [
   'christmas',
   'newyear',
   'lunar',
   'valentine',
+  'lantern',
+  'womensday',
   'eid',
+  'stpatrick',
+  'nowruz',
+  'holi',
   'easter',
+  'earthday',
+  'labourday',
+  'mothersday',
+  'childrensday',
+  'dragonboat',
+  'fathersday',
+  'solstice',
+  'tanabata',
+  'qixi',
   'midautumn',
+  'teachersday',
   'halloween',
   'diwali',
+  'dayofdead',
   'thanksgiving',
 ] as const
 export type HolidayThemeId = (typeof HOLIDAY_THEME_IDS)[number]

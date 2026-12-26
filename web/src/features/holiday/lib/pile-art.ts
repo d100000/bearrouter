@@ -76,7 +76,10 @@ export function drawPieces(
 
 const BLADE_GAP = 3.4
 
-/** Grass with blossoms and here and there an egg. */
+/**
+ * Grass with blossoms and here and there what the theme hides in it: an egg,
+ * a clover leaf, or nothing.
+ */
 export function drawGrass(
   context: CanvasRenderingContext2D,
   ledge: PileLedge,
@@ -88,6 +91,7 @@ export function drawGrass(
   const small = kind === 'text'
   const tall = { text: 7, pill: 10, box: 17, line: 17 }[kind]
   const count = ledge.ys.length
+  const hidden = pile.shapes.at(0)
   let sinceEgg = 60
   for (let x = 1; x < count; x += BLADE_GAP) {
     const i = Math.floor(x)
@@ -114,12 +118,12 @@ export function drawGrass(
     const roomForEgg =
       (kind === 'box' || kind === 'line') && i > 14 && i < count - 14
     context.save()
-    if (roomForEgg && share > 0.35 && sinceEgg > 74 && roll < 0.12) {
+    if (hidden && roomForEgg && share > 0.35 && sinceEgg > 74 && roll < 0.12) {
       sinceEgg = 0
       const size = 6.5 * Math.min(1, share + 0.2)
       context.translate(x, y - size * 0.8)
       context.rotate(0.18)
-      drawShape(context, 'egg', size, color)
+      drawShape(context, hidden, size, color)
     } else if (share > 0.3 && roll > (small ? 0.965 : 0.9)) {
       context.translate(x + lean, y - height)
       drawShape(context, 'osmanthus', small ? 1.9 : 3.2, color)

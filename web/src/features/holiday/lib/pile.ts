@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { clamp, fitCanvas, pick, TAU, type ShapeName } from './drawing'
+import { clamp, fitCanvas, pick, TAU, UPRIGHT, type ShapeName } from './drawing'
 import type { FallingPiece, LoosePiece } from './fall'
 import {
   getBoxLedge,
@@ -284,13 +284,16 @@ export class Pile {
     if (ledge.depth[column] >= ledge.most[column]) return
     if (ledge.pieces.length > ledge.ys.length) return
     const size = ledge.pieceSize * (0.75 + Math.random() * 0.5)
+    const shape = pick(pile.shapes, Math.random())
+    // A lantern or a rice dumpling stands on the edge; a petal lies anyhow.
+    const stands = UPRIGHT.has(shape)
     ledge.pieces.push({
       x: column,
-      lift: ledge.depth[column] + size * 0.36,
+      lift: ledge.depth[column] + size * (stands ? 0.8 : 0.36),
       size,
-      turn: Math.random() * TAU,
-      flat: 0.6 + Math.random() * 0.4,
-      shape: pick(pile.shapes, Math.random()),
+      turn: stands ? (Math.random() - 0.5) * 0.5 : Math.random() * TAU,
+      flat: stands ? 1 : 0.6 + Math.random() * 0.4,
+      shape,
       color: pick(pile.colors, Math.random()),
     })
     const reach = Math.round(size * 0.75)

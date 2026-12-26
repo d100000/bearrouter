@@ -99,6 +99,20 @@ test('the page says what is on now and what comes next', async () => {
   expect(getRow("New Year's Day")).toHaveTextContent('in 2 days')
 })
 
+test('the year shows one row until every theme is asked for', async () => {
+  await renderPage()
+
+  const open = screen.getByRole('button', { name: 'Show every theme' })
+  expect(open).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByText('Shown on the site')).toBeInTheDocument()
+
+  await userEvent.click(open)
+
+  expect(
+    screen.getByRole('button', { name: 'Hide the themes' })
+  ).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('a theme can be turned off, with the effect shown before saving', async () => {
   await renderPage()
   const save = screen.getByRole('button', { name: 'Save Changes' })

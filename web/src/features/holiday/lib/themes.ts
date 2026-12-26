@@ -30,6 +30,7 @@ export type CornerName =
   | 'web'
   | 'rangoli'
   | 'wheat'
+  | 'waves'
 
 export type HolidayTheme = {
   /** Stands for the theme beside its name on the settings page. */
@@ -43,9 +44,16 @@ export type HolidayTheme = {
     speed: number
     sway: number
     twinkle?: boolean
-    special?: 'fireworks' | 'bats'
+    /**
+     * Fireworks, thrown powder in the colours of `specks`, or animals that
+     * cross the page.
+     */
+    special?: 'fireworks' | 'powder' | 'bats' | 'magpies'
   }
-  /** What gathers on edges. */
+  /**
+   * What gathers on edges. Grass hides its first shape, if it has one, and
+   * blossoms in its colours.
+   */
   pile: {
     kind: 'snow' | 'pieces' | 'grass' | 'lamps'
     shapes: ShapeName[]
@@ -254,5 +262,322 @@ export const HOLIDAY_THEMES: Record<HolidayThemeId, HolidayTheme> = {
     corner: 'wheat',
     haze: '230,120,40',
     ink: '#ffcf8f',
+  },
+  lantern: {
+    swatch: '#ff6a3c',
+    fall: {
+      specks: ['#ffb829', '#ffe3a1', '#ff8a3d'],
+      shapes: ['lantern', 'lantern', 'dot'],
+      colors: ['#ff5a3c', '#ff8a3d', '#ffb829'],
+      speed: -16,
+      sway: 12,
+      twinkle: true,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['lantern', 'dot', 'dot'],
+      colors: ['#ff5a3c', '#e0342b', '#ff8a3d', '#ffb829'],
+      size: 7,
+    },
+    corner: 'halo',
+    haze: '255,120,50',
+    ink: '#ffc88a',
+  },
+  womensday: {
+    swatch: '#b48cff',
+    fall: {
+      specks: ['#ffe08a', '#ffffff', '#c6a8ff'],
+      shapes: ['dot', 'osmanthus', 'petal'],
+      colors: ['#ffd84a', '#ffe98f', '#b48cff'],
+      speed: 24,
+      sway: 24,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['dot', 'osmanthus', 'petal'],
+      colors: ['#ffd84a', '#ffc21f', '#ffe98f', '#b48cff'],
+      size: 4.6,
+    },
+    corner: 'vine',
+    haze: '170,120,255',
+    ink: '#d9c8ff',
+  },
+  stpatrick: {
+    swatch: '#2fb866',
+    fall: {
+      specks: ['#57d68a', '#b9f2c9', '#ffd36b'],
+      shapes: ['clover', 'clover', 'glint'],
+      colors: ['#2fb866', '#57d68a', '#ffd36b'],
+      speed: 28,
+      sway: 26,
+    },
+    pile: {
+      kind: 'grass',
+      shapes: ['clover'],
+      colors: ['#2fb866', '#57d68a', '#ffd36b', '#ffffff'],
+      size: 6,
+    },
+    corner: 'vine',
+    haze: '40,190,100',
+    ink: '#b9f2c9',
+  },
+  nowruz: {
+    swatch: '#ff7d6b',
+    fall: {
+      specks: ['#ffc4d8', '#ffffff', '#8fe3a6'],
+      shapes: ['petal'],
+      colors: ['#ff5a5a', '#ff8fa3', '#ffd36b'],
+      speed: 26,
+      sway: 26,
+    },
+    pile: {
+      kind: 'grass',
+      shapes: ['egg'],
+      colors: ['#ff5a5a', '#ffd36b', '#7fd8ff', '#ff8fa3'],
+      size: 6,
+    },
+    corner: 'lattice',
+    haze: '255,110,90',
+    ink: '#ffdf94',
+  },
+  holi: {
+    swatch: '#ff4f9a',
+    fall: {
+      specks: ['#ff4f9a', '#ffb829', '#35c9a5', '#5aa9ff', '#b06bff'],
+      shapes: [],
+      colors: [],
+      speed: 14,
+      sway: 20,
+      special: 'powder',
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['dot'],
+      colors: [
+        '#ff4f9a',
+        '#ffb829',
+        '#35c9a5',
+        '#5aa9ff',
+        '#b06bff',
+        '#ffe14a',
+      ],
+      size: 4,
+    },
+    corner: 'rangoli',
+    haze: '255,80,160',
+    ink: '#ffc2de',
+  },
+  earthday: {
+    swatch: '#3b9dff',
+    fall: {
+      specks: ['#7fd8ff', '#ffffff', '#8fe3a6'],
+      shapes: ['blade', 'leaf'],
+      colors: ['#35c96b', '#1f9c7f', '#8fe3a6'],
+      speed: 26,
+      sway: 30,
+    },
+    pile: {
+      kind: 'grass',
+      shapes: [],
+      colors: ['#ffffff', '#7fd8ff', '#ffe08a'],
+      size: 6,
+    },
+    corner: 'vine',
+    haze: '60,150,255',
+    ink: '#a9d8ff',
+  },
+  labourday: {
+    swatch: '#e0342b',
+    fall: {
+      specks: ['#ff6a5c', '#ffd36b', '#ffffff'],
+      shapes: ['paper', 'glint'],
+      colors: ['#ff4b3e', '#ffb829', '#ffd36b'],
+      speed: 38,
+      sway: 22,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['paper', 'paper', 'glint'],
+      colors: ['#ff4b3e', '#e0342b', '#ffb829', '#ffd36b'],
+      size: 5,
+    },
+    corner: 'wheat',
+    haze: '255,80,50',
+    ink: '#ffcf8f',
+  },
+  mothersday: {
+    swatch: '#ff8fb5',
+    fall: {
+      specks: ['#ffc4d8', '#ffffff', '#ff8fb5'],
+      shapes: ['marigold', 'petal', 'petal'],
+      colors: ['#ff7fa8', '#ff5c93', '#ffc4d8'],
+      speed: 24,
+      sway: 26,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['marigold', 'petal', 'petal'],
+      colors: ['#ff7fa8', '#ff5c93', '#ffc4d8', '#ffe3ee'],
+      size: 6,
+    },
+    corner: 'hearts',
+    haze: '255,120,170',
+    ink: '#ffc4d8',
+  },
+  childrensday: {
+    swatch: '#5ac8fa',
+    fall: {
+      specks: ['#ffd36b', '#7fd8ff', '#ff8fb5'],
+      shapes: ['balloon', 'balloon', 'paper'],
+      colors: ['#ff5c6c', '#ffb829', '#35c9a5', '#5aa9ff', '#b06bff'],
+      speed: -30,
+      sway: 16,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['paper', 'paper', 'star'],
+      colors: ['#ff5c6c', '#ffb829', '#35c9a5', '#5aa9ff', '#b06bff'],
+      size: 5,
+    },
+    corner: 'burst',
+    haze: '90,180,255',
+    ink: '#bfe6ff',
+  },
+  dragonboat: {
+    swatch: '#4bbf9a',
+    fall: {
+      specks: ['#8fe3a6', '#ffffff', '#7fd8ff'],
+      shapes: ['blade', 'blade', 'zongzi'],
+      colors: ['#2e9f62', '#57c184', '#1f7f5a'],
+      speed: 28,
+      sway: 26,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['zongzi', 'blade', 'blade'],
+      colors: ['#2e9f62', '#57c184', '#1f7f5a', '#8fbf5a'],
+      size: 7,
+    },
+    corner: 'waves',
+    haze: '40,170,190',
+    ink: '#a9ecff',
+  },
+  fathersday: {
+    swatch: '#7da2ff',
+    fall: {
+      specks: ['#7da2ff', '#ffffff', '#bcd0ff'],
+      shapes: ['star', 'glint'],
+      colors: ['#7da2ff', '#bcd0ff', '#ffffff'],
+      speed: 5,
+      sway: 8,
+      twinkle: true,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['star', 'glint', 'dot'],
+      colors: ['#7da2ff', '#5a82f0', '#bcd0ff', '#ffffff'],
+      size: 4.4,
+    },
+    corner: 'burst',
+    haze: '90,130,255',
+    ink: '#c9d8ff',
+  },
+  solstice: {
+    swatch: '#ffb000',
+    fall: {
+      specks: ['#ffe08a', '#ffffff', '#ffb829'],
+      shapes: ['glint', 'note'],
+      colors: ['#ffd84a', '#ffb829', '#ff8a3d'],
+      speed: -16,
+      sway: 14,
+      twinkle: true,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['glint', 'dot', 'note'],
+      colors: ['#ffd84a', '#ffb829', '#ff8a3d', '#fff2c4'],
+      size: 4.6,
+    },
+    corner: 'halo',
+    haze: '255,180,40',
+    ink: '#ffe0a0',
+  },
+  tanabata: {
+    swatch: '#8fb4ff',
+    fall: {
+      specks: ['#bcd0ff', '#ffffff', '#ffe08a'],
+      shapes: ['strip', 'strip', 'star'],
+      colors: ['#5aa9ff', '#ff6b6b', '#ffd84a', '#ffffff', '#b06bff'],
+      speed: 22,
+      sway: 30,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['blade', 'blade', 'star'],
+      colors: ['#2e9f62', '#57c184', '#8fe3a6', '#ffd84a'],
+      size: 5.6,
+    },
+    corner: 'halo',
+    haze: '110,150,255',
+    ink: '#c9d8ff',
+  },
+  qixi: {
+    swatch: '#d58bff',
+    fall: {
+      specks: ['#ffc4e6', '#ffffff', '#bda8ff'],
+      shapes: ['star', 'glint'],
+      colors: ['#ff9ad1', '#bda8ff', '#ffffff'],
+      speed: 5,
+      sway: 8,
+      twinkle: true,
+      special: 'magpies',
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['glint', 'dot', 'star'],
+      colors: ['#ff9ad1', '#bda8ff', '#ffffff', '#ffd9ee'],
+      size: 4.2,
+    },
+    corner: 'halo',
+    haze: '200,120,255',
+    ink: '#e6ccff',
+  },
+  teachersday: {
+    swatch: '#9ad0ff',
+    fall: {
+      specks: ['#ffe08a', '#ffffff', '#9ad0ff'],
+      shapes: ['star', 'paper'],
+      colors: ['#ffd84a', '#9ad0ff', '#ffffff'],
+      speed: 30,
+      sway: 22,
+    },
+    pile: {
+      kind: 'pieces',
+      shapes: ['star', 'paper', 'paper'],
+      colors: ['#ffd84a', '#9ad0ff', '#ffffff', '#5aa9ff'],
+      size: 5,
+    },
+    corner: 'vine',
+    haze: '120,180,255',
+    ink: '#cfe8ff',
+  },
+  dayofdead: {
+    swatch: '#e45bd0',
+    fall: {
+      specks: ['#ffb829', '#e45bd0', '#ffe08a'],
+      shapes: ['marigold', 'petal'],
+      colors: ['#ff9d2e', '#ffc24a', '#ff7a1a'],
+      speed: 24,
+      sway: 22,
+    },
+    pile: {
+      kind: 'lamps',
+      shapes: ['marigold', 'marigold', 'paper'],
+      colors: ['#ff9d2e', '#ffc24a', '#e45bd0', '#35c9a5', '#8052ff'],
+      size: 5.4,
+    },
+    corner: 'rangoli',
+    haze: '230,90,200',
+    ink: '#ffc88a',
   },
 }
