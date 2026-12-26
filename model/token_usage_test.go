@@ -85,22 +85,50 @@ func TestTokenUsageBackfillRunsOnce(t *testing.T) {
 	})
 }
 
-func TestDeleteRequestLogsBeforeKeepsOtherLogs(t *testing.T) {
-	runTokenUsageTest(t, func(t *testing.T) {
-		for _, logType := range []int{LogTypeConsume, LogTypeError, LogTypeRefund, LogTypeTopup, LogTypeManage, LogTypeSystem, LogTypeLogin} {
-			for _, at := range []int64{10, 20, 100} {
-				require.NoError(t, LOG_DB.Create(&Log{UserId: 5, TokenId: 1, Type: logType, CreatedAt: at}).Error)
-			}
-		}
-		deleted, err := DeleteRequestLogsBefore(context.Background(), 100, 4)
-		require.NoError(t, err)
-		require.EqualValues(t, 6, deleted)
-		var requests, others int64
-		require.NoError(t, LOG_DB.Model(&Log{}).Where("type IN ?", requestLogTypes).Count(&requests).Error)
-		require.NoError(t, LOG_DB.Model(&Log{}).Where("type NOT IN ?", requestLogTypes).Count(&others).Error)
-		require.EqualValues(t, 3, requests)
-		require.EqualValues(t, 12, others)
-	})
+// The daily task and the cleanup an administrator starts both delete only the
+// logs of requests; refunds, top-ups and the other logs never go.
+func TestLogCleanupDeletesRequestLogsOnly(t *testing.T) {
+	cleanups := map[string]func(context.Context, int64, int) (int64, error){
+		"daily":  DeleteRequestLogsBefore,
+		"manual": DeleteOldLogBatch,
+	}
+	for name, cleanup := range cleanups {
+		t.Run(name, func(t *testing.T) {
+			runTokenUsageTest(t, func(t *testing.T) {
+				// How many of the logs written at 10, 20 and 100 stay.
+				kept := map[int]int64{
+					LogTypeConsume: 1, LogTypeError: 1,
+					LogTypeRefund: 3, LogTypeTopup: 3, LogTypeManage: 3, LogTypeSystem: 3, LogTypeLogin: 3,
+				}
+				for logType := range kept {
+					for _, at := range []int64{10, 20, 100} {
+						require.NoError(t, LOG_DB.Create(&Log{UserId: 5, TokenId: 1, Type: logType, CreatedAt: at}).Error)
+					}
+				}
+				old, err := CountOldLog(context.Background(), 100)
+				require.NoError(t, err)
+				require.EqualValues(t, 4, old)
+
+				deleted := int64(0)
+				for deleted < old {
+					batch, err := cleanup(context.Background(), 100, 3)
+					require.NoError(t, err)
+					require.Positive(t, batch)
+					deleted += batch
+				}
+
+				require.Equal(t, old, deleted)
+				old, err = CountOldLog(context.Background(), 100)
+				require.NoError(t, err)
+				require.Zero(t, old)
+				for logType, want := range kept {
+					var count int64
+					require.NoError(t, LOG_DB.Model(&Log{}).Where("type = ?", logType).Count(&count).Error)
+					require.Equal(t, want, count, "log type %d", logType)
+				}
+			})
+		})
+	}
 }
 
 func TestLogFilterByTokenId(t *testing.T) {

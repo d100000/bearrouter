@@ -239,7 +239,7 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
                     </FormControl>
                     <FormDescription>
                       {t(
-                        'Older request logs are deleted once a day and cannot be restored. Top-up, sign-in and management logs stay. 0 keeps everything.'
+                        'Older request logs are deleted once a day and cannot be restored. Refund, top-up, sign-in and management logs and user data stay. 0 keeps everything.'
                       )}
                     </FormDescription>
                     <FormMessage />

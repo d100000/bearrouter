@@ -138,10 +138,12 @@ test('confirming a history cleanup starts the task and shows its progress in tha
   const cleanup = screen.getByRole('group', { name: 'Clean history logs' })
 
   await user.click(within(cleanup).getByRole('button', { name: 'Clean logs' }))
+  const confirmation = await screen.findByRole('alertdialog')
+  expect(confirmation).toHaveTextContent(
+    'This will permanently remove the request logs created before'
+  )
   await user.click(
-    within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Delete logs',
-    })
+    within(confirmation).getByRole('button', { name: 'Delete logs' })
   )
 
   await waitFor(() =>

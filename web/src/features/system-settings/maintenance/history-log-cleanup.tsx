@@ -74,8 +74,8 @@ function isActiveLogCleanupTask(task: LogCleanupTask | null) {
 }
 
 /**
- * The history log module of the log maintenance page. It deletes the logs
- * created before a chosen time as a background task and shows its progress.
+ * The history log module of the log maintenance page. It deletes the request
+ * logs created before a chosen time as a background task and shows its progress.
  */
 export function HistoryLogCleanup() {
   const { t } = useTranslation()
@@ -211,7 +211,9 @@ export function HistoryLogCleanup() {
           {t('Clean history logs')}
         </h4>
         <p className='text-muted-foreground mt-1 text-xs'>
-          {t('Remove all log entries created before the selected timestamp.')}
+          {t(
+            'Remove the request logs created before the selected timestamp. Refund, top-up, sign-in and management logs and user data stay.'
+          )}
         </p>
       </div>
       <DateTimePicker value={purgeDate} onChange={setPurgeDate} />
@@ -267,11 +269,11 @@ export function HistoryLogCleanup() {
             <AlertDialogDescription>
               {formattedPurgeDate
                 ? t(
-                    'This will permanently remove all log entries created before {{date}}.',
+                    'This will permanently remove the request logs created before {{date}}.',
                     { date: formattedPurgeDate }
                   )
                 : t(
-                    'This will permanently remove log entries before the selected timestamp.'
+                    'This will permanently remove the request logs created before the selected timestamp.'
                   )}{' '}
               {t('This action cannot be undone.')}
             </AlertDialogDescription>

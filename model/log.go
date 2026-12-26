@@ -760,49 +760,39 @@ func SumUsedToken(logType int, startTimestamp int64, endTimestamp int64, modelNa
 	return token
 }
 
-// requestLogTypes are the logs of single requests. Top-ups, sign-ins and
-// management records are kept apart from them.
-var requestLogTypes = []int{LogTypeConsume, LogTypeError, LogTypeRefund}
+// requestLogTypes are the logs of requests, successful or failed. Refunds are
+// money records like top-ups, so they are not part of them. Cleaning up logs
+// deletes only these types.
+var requestLogTypes = []int{LogTypeConsume, LogTypeError}
 
-// DeleteRequestLogsBefore removes the logs of requests before a time, limit at
+func requestLogsBefore(ctx context.Context, targetTimestamp int64) *gorm.DB {
+	return LOG_DB.WithContext(ctx).Model(&Log{}).Where("created_at < ? AND type IN ?", targetTimestamp, requestLogTypes)
+}
+
+// DeleteRequestLogsBefore removes all logs of requests before a time, limit at
 // a time, and returns how many it deleted.
-func DeleteRequestLogsBefore(ctx context.Context, before int64, limit int) (int64, error) {
-	expired := func() *gorm.DB {
-		return LOG_DB.WithContext(ctx).Model(&Log{}).Where("created_at < ? AND type IN ?", before, requestLogTypes)
-	}
-	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
-		// One mutation rewrites the data parts once; batches would do it each time.
-		var total int64
-		if err := expired().Count(&total).Error; err != nil || total == 0 {
-			return 0, err
-		}
-		return total, LOG_DB.WithContext(ctx).Exec("ALTER TABLE logs DELETE WHERE created_at < ? AND type IN ? SETTINGS mutations_sync = 1", before, requestLogTypes).Error
-	}
+func DeleteRequestLogsBefore(ctx context.Context, targetTimestamp int64, limit int) (int64, error) {
 	deleted := int64(0)
 	for {
-		var ids []int
-		if err := expired().Order("created_at, id").Limit(limit).Pluck("id", &ids).Error; err != nil {
+		batch, err := DeleteOldLogBatch(ctx, targetTimestamp, limit)
+		deleted += batch
+		if err != nil || batch == 0 {
 			return deleted, err
-		}
-		if len(ids) == 0 {
-			return deleted, nil
-		}
-		result := LOG_DB.WithContext(ctx).Where("id IN ?", ids).Delete(&Log{})
-		deleted += result.RowsAffected
-		if result.Error != nil {
-			return deleted, result.Error
 		}
 	}
 }
 
+// CountOldLog counts the logs of requests before a time.
 func CountOldLog(ctx context.Context, targetTimestamp int64) (int64, error) {
 	var total int64
-	if err := LOG_DB.WithContext(ctx).Model(&Log{}).Where("created_at < ?", targetTimestamp).Count(&total).Error; err != nil {
+	if err := requestLogsBefore(ctx, targetTimestamp).Count(&total).Error; err != nil {
 		return 0, err
 	}
 	return total, nil
 }
 
+// DeleteOldLogBatch removes up to limit logs of requests before a time, oldest
+// first, and returns how many it deleted.
 func DeleteOldLogBatch(ctx context.Context, targetTimestamp int64, limit int) (int64, error) {
 	if limit <= 0 {
 		limit = 100
@@ -824,15 +814,23 @@ func DeleteOldLogBatch(ctx context.Context, targetTimestamp int64, limit int) (i
 			return 0, nil
 		}
 		if err := LOG_DB.WithContext(ctx).Exec(
-			"ALTER TABLE logs DELETE WHERE created_at < ? SETTINGS mutations_sync = 1",
-			targetTimestamp,
+			"ALTER TABLE logs DELETE WHERE created_at < ? AND type IN ? SETTINGS mutations_sync = 1",
+			targetTimestamp, requestLogTypes,
 		).Error; err != nil {
 			return 0, err
 		}
 		return total, nil
 	}
 
-	result := LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).Limit(limit).Delete(&Log{})
+	// PostgreSQL and SQLite have no DELETE ... LIMIT, so pick the rows first.
+	var ids []int
+	if err := requestLogsBefore(ctx, targetTimestamp).Order("created_at, id").Limit(limit).Pluck("id", &ids).Error; err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	result := LOG_DB.WithContext(ctx).Where("id IN ?", ids).Delete(&Log{})
 	if nil != result.Error {
 		return 0, result.Error
 	}
