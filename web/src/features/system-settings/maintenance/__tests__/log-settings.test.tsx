@@ -44,6 +44,7 @@ function Fixture() {
             LogConsumeEnabled: true,
             'log_setting.user_export_enabled': true,
             'log_setting.max_range_days': 30,
+            'log_setting.retention_months': 3,
             'system_task_setting.retention_days': 30,
           }}
         />

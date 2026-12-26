@@ -16,23 +16,24 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
-import { ParticleField } from '@/components/particle-field'
 import { useHolidayScene } from '@/features/holiday'
+import { ORBIT_DUST } from '@/lib/orbit-dust'
 
-import { dustBrain } from '../lib/brain-dust'
 import { ParticleRenderer, type ParticleFrame } from '../lib/particle-renderer'
+import { MAX_ROUTES, ROUTE_POINTS } from '../lib/particle-shaders'
 import {
+  createFigure,
   createParticleTargets,
+  dustBear,
+  getForms,
   getRestingScroll,
-  getScreenOffset,
-  getStage,
 } from '../lib/particle-targets'
 import { PointerTrail, TRAIL_LENGTH } from '../lib/pointer-trail'
 
-const PARTICLE_COUNT = 8000
-const SMALL_SCREEN_COUNT = 4200
+const PARTICLE_COUNT = 5000
+const SMALL_SCREEN_COUNT = 3000
 /** Sharper than this costs a lot and shows little on moving lines. */
 const MAX_PIXEL_RATIO = 1.25
 /** The swarm comes together over this long after the page opens. */
@@ -42,27 +43,87 @@ const SLOW_FRAME_SECONDS = 1 / 32
 const SLOW_FRAME_LIMIT = 45
 /** Screens faster than 60 Hz skip frames: twice the work shows nothing new. */
 const MIN_FRAME_MS = 14
+/** A formation that nobody touches only sways: half the frames will do. */
+const CALM_FRAME_MS = 30
+const CALM_AFTER_MS = 3000
 
-type FormationRef = RefObject<HTMLElement | null>
+/** Middle of the bear down its stage, and half its width, in stage heights. */
+const BEAR_LEVEL = 0.44
+const BEAR_SIZE = 0.27
+
+type PlaceRef = RefObject<HTMLElement | null>
 
 type ParticleSceneProps = {
-  /** Empty boxes in the page where the formations appear. */
-  brainRef: FormationRef
-  bulbRef: FormationRef
-  closingRef: FormationRef
+  /** The stages of the first and the last bear on the page. */
+  openingRef: PlaceRef
+  closingRef: PlaceRef
+  /** The map whose `data-route` paths the blocks follow. */
+  routesRef: PlaceRef
+  /** The element whose text the blocks write. */
+  figureRef: PlaceRef
+  /** Called when the browser cannot draw the blocks. */
+  onUnsupported: () => void
 }
 
-/** A box on the page, in pixels from the top left corner of the page. */
+/** A place for a formation, in pixels from the top left of the page. */
 type Box = { x: number; y: number; size: number }
 
-function measureBox(element: HTMLElement | null): Box | null {
+function measureBox(element: HTMLElement | null) {
   const rect = element?.getBoundingClientRect()
   if (!rect || rect.width === 0) return null
   return {
     x: rect.left + rect.width / 2,
-    y: rect.top + window.scrollY + rect.height / 2,
-    size: Math.min(rect.width, rect.height) / 2,
+    top: rect.top + window.scrollY,
+    width: rect.width,
+    height: rect.height,
   }
+}
+
+function measureBear(stage: HTMLElement | null): Box | null {
+  const box = measureBox(stage)
+  return (
+    box && {
+      x: box.x,
+      y: box.top + box.height * BEAR_LEVEL,
+      size: box.height * BEAR_SIZE,
+    }
+  )
+}
+
+/** The largest size at which a figure fits its element. */
+function measureFigure(
+  element: HTMLElement | null,
+  aspect: number
+): Box | null {
+  const box = measureBox(element)
+  if (!box || aspect === 0) return null
+  return {
+    x: box.x,
+    y: box.top + box.height / 2,
+    size: Math.min(box.width, box.height * aspect) / 2,
+  }
+}
+
+/** Points along every visible route, in pixels of the page. */
+type Routes = { y: number; points: DOMPoint[] }
+
+function measureRoutes(map: HTMLElement | null): Routes | null {
+  const paths = [
+    ...(map?.querySelectorAll<SVGPathElement>('path[data-route]') ?? []),
+  ].filter((path) => path.getBoundingClientRect().width > 0)
+  if (paths.length === 0) return null
+  const points = paths.slice(0, MAX_ROUTES).flatMap((path) => {
+    const toScreen = path.getScreenCTM() ?? undefined
+    const step = path.getTotalLength() / (ROUTE_POINTS - 1)
+    return Array.from({ length: ROUTE_POINTS }, (_, index) => {
+      const point = path
+        .getPointAtLength(index * step)
+        .matrixTransform(toScreen)
+      return new DOMPoint(point.x, point.y + window.scrollY)
+    })
+  })
+  const heights = points.map((point) => point.y)
+  return { y: (Math.min(...heights) + Math.max(...heights)) / 2, points }
 }
 
 /** Place of a box in the units of the drawing: half screen heights. */
@@ -71,24 +132,24 @@ function placeBox(box: Box | null, width: number, height: number) {
   const half = height / 2
   return {
     x: (box.x - width / 2) / half,
-    y: -getScreenOffset(box.y, window.scrollY, height) / half,
-    size: (box.size / half) * 0.94,
+    y: (half - box.y + window.scrollY) / half,
+    size: box.size / half,
   }
 }
 
 /**
- * The particles behind the home page: a brain next to the headline that flies
- * over and becomes a light bulb next to the first steps, then leaves the page
- * to its text and gathers again at the end. The pointer turns the formation
- * and leaves a wake in it. Nothing is drawn while no formation is near. A
- * holiday theme dusts the brain with its colours.
+ * The blocks behind the home page. Each part of the slogan has its formation:
+ * they gather to the brand's bear, burst over the screen, run along the routes
+ * to the models, burst again, write what a plan saves, and are the bear once
+ * more at the end. The pointer turns the bear and leaves a wake in
+ * it. Nothing is drawn while no formation is near. A holiday theme dusts the
+ * bear with its colours.
  */
 export function ParticleScene(props: ParticleSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [unsupported, setUnsupported] = useState(false)
-  const { brainRef, bulbRef, closingRef } = props
+  const { openingRef, routesRef, figureRef, closingRef, onUnsupported } = props
   const { theme, parts } = useHolidayScene()
-  const dust = parts.includes('pile') ? theme : null
+  const dust = theme && parts.includes('pile') ? ORBIT_DUST[theme] : null
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -98,10 +159,10 @@ export function ParticleScene(props: ParticleSceneProps) {
     const targets = createParticleTargets(count)
     const renderer = ParticleRenderer.create(
       canvas,
-      dust ? dustBrain(targets, dust) : targets
+      dust ? dustBear(targets, dust) : targets
     )
     if (!renderer) {
-      setUnsupported(true)
+      onUnsupported()
       return
     }
 
@@ -110,12 +171,14 @@ export function ParticleScene(props: ParticleSceneProps) {
     const frame: ParticleFrame = {
       seconds: 0,
       scroll: 0,
-      visible: 1,
-      brain: { x: 0, y: 0, size: 0, form: 0 },
-      bulb: { x: 0, y: 0, size: 0, form: 0 },
+      bear: { x: 0, y: 0, size: 0, form: 0 },
+      figure: { x: 0, y: 0, size: 0, form: 0 },
+      route: 0,
+      routes: new Float32Array(0),
       yaw: 0,
       pitch: 0,
       still: false,
+      trailCount: 0,
       trail: new Float32Array(TRAIL_LENGTH * 3),
       trailSpeed: new Float32Array(TRAIL_LENGTH * 2),
     }
@@ -126,64 +189,85 @@ export function ParticleScene(props: ParticleSceneProps) {
     let request = 0
     let last = 0
     let slowFrames = 0
-    let brainBox: Box | null = null
-    let bulbBox: Box | null = null
+    let openingBox: Box | null = null
+    let routes: Routes | null = null
+    let figureBox: Box | null = null
+    let figureText = ''
+    let figureAspect = 0
+    let touched = 0
     let closingBox: Box | null = null
+
+    // The text changes with the language, the plans and the loaded fonts.
+    const writeFigure = () => {
+      const element = figureRef.current
+      const text = element?.textContent ?? ''
+      if (!element || text === figureText) return
+      figureText = text
+      const family = getComputedStyle(element).fontFamily
+      const figure = createFigure(text, family, targets.count)
+      figureAspect = figure?.aspect ?? 0
+      if (figure) renderer.setFigure(figure.places)
+    }
 
     // Boxes are measured when the layout changes, not on every frame.
     const measure = () => {
-      brainBox = measureBox(brainRef.current)
-      bulbBox = measureBox(bulbRef.current)
-      closingBox = measureBox(closingRef.current)
+      writeFigure()
+      openingBox = measureBear(openingRef.current)
+      routes = measureRoutes(routesRef.current)
+      figureBox = measureFigure(figureRef.current, figureAspect)
+      closingBox = measureBear(closingRef.current)
     }
 
-    const readStage = () => {
-      const rest = (box: Box | null) => box && getRestingScroll(box.y, height)
-      return getStage(
-        {
-          opening: rest(brainBox) ?? 0,
-          bulb: rest(bulbBox),
-          closing: rest(closingBox),
-        },
-        window.scrollY,
-        height
+    const readForms = () => {
+      const stops = [openingBox, routes, figureBox, closingBox].map(
+        (place) => place && getRestingScroll(place.y, height)
       )
+      return getForms(stops, window.scrollY, height)
     }
 
     const placeFormations = (follow: number) => {
-      const stage = readStage()
+      const [opening, route, figure, closing] = readForms()
       const entrance = frame.still
         ? 1
         : Math.min(1, frame.seconds / ENTRANCE_SECONDS)
       const near = (from: number, to: number) => from + (to - from) * follow
-      frame.brain = {
-        ...placeBox(stage.closing ? closingBox : brainBox, width, height),
-        // Without motion the shapes cross-fade in place instead of flying over.
-        form: near(
-          frame.brain.form,
-          stage.brain * entrance * (frame.still ? 1 - stage.bulb : 1)
-        ),
+      // One bear at a time: the page is long enough to move it unseen.
+      const bearBox = closing > opening ? closingBox : openingBox
+      frame.bear = {
+        ...placeBox(bearBox, width, height),
+        form: near(frame.bear.form, Math.max(opening, closing) * entrance),
       }
-      frame.bulb = {
-        ...placeBox(bulbBox, width, height),
-        form: near(frame.bulb.form, stage.bulb * entrance),
+      frame.figure = {
+        ...placeBox(figureBox, width, height),
+        form: near(frame.figure.form, figure * entrance),
       }
-      frame.visible = near(frame.visible, stage.visible)
+      frame.route = near(frame.route, route * entrance)
       frame.scroll = window.scrollY / height
+
+      const half = height / 2
+      const points = routes?.points ?? []
+      if (frame.routes.length !== points.length * 2) {
+        frame.routes = new Float32Array(points.length * 2)
+      }
+      for (const [index, point] of points.entries()) {
+        frame.routes[index * 2] = (point.x - width / 2) / half
+        frame.routes[index * 2 + 1] = (half - point.y + window.scrollY) / half
+      }
     }
 
     const drawStill = () => {
       frame.still = true
       frame.yaw = 0
       frame.pitch = 0
-      frame.trail.fill(0)
+      frame.trailCount = 0
       placeFormations(1)
       renderer.draw(frame, count)
     }
 
     const tick = (now: number) => {
       request = requestAnimationFrame(tick)
-      if (now - last < MIN_FRAME_MS) return
+      const calm = now - touched > CALM_AFTER_MS && frame.route < 0.01
+      if (now - last < (calm ? CALM_FRAME_MS : MIN_FRAME_MS)) return
       const elapsed = Math.min((now - last) / 1000, 0.1)
       last = now
       frame.seconds += elapsed
@@ -192,21 +276,15 @@ export function ParticleScene(props: ParticleSceneProps) {
       const ease = 1 - Math.exp(-elapsed * 2.6)
       pointer.turnX += (pointer.x - pointer.turnX) * ease
       pointer.turnY += (pointer.y - pointer.turnY) * ease
-      frame.yaw = 0.34 * Math.sin(frame.seconds * 0.23) + pointer.turnX * 0.42
-      frame.pitch = 0.05 * Math.sin(frame.seconds * 0.31) - pointer.turnY * 0.24
+      // The bear looks towards the pointer.
+      frame.yaw = 0.2 * Math.sin(frame.seconds * 0.4) - pointer.turnX * 0.5
+      frame.pitch = 0.05 * Math.sin(frame.seconds * 0.31) - pointer.turnY * 0.3
       trail.advance(elapsed)
-      trail.write(frame.trail, frame.trailSpeed)
+      frame.trailCount = trail.write(frame.trail, frame.trailSpeed)
       renderer.draw(frame, count)
 
-      // Only text is left on the screen: rest until the next scroll.
-      if (frame.visible < 0.01 && readStage().visible === 0) {
-        cancelAnimationFrame(request)
-        request = 0
-        return
-      }
-
       // A machine that cannot keep up gets fewer pixels, then fewer particles.
-      slowFrames = elapsed > SLOW_FRAME_SECONDS ? slowFrames + 1 : 0
+      slowFrames = !calm && elapsed > SLOW_FRAME_SECONDS ? slowFrames + 1 : 0
       if (slowFrames > SLOW_FRAME_LIMIT) {
         slowFrames = 0
         if (ratio > 1) {
@@ -229,6 +307,7 @@ export function ParticleScene(props: ParticleSceneProps) {
       frame.still = false
       if (document.hidden) return
       last = performance.now()
+      touched = last
       request = requestAnimationFrame(tick)
     }
 
@@ -242,8 +321,8 @@ export function ParticleScene(props: ParticleSceneProps) {
     }
 
     const handleScroll = () => {
+      touched = performance.now()
       if (reducedMotion.matches) drawStill()
-      else if (request === 0 && readStage().visible > 0) update()
     }
 
     const handleLayout = () => {
@@ -253,6 +332,7 @@ export function ParticleScene(props: ParticleSceneProps) {
 
     const handlePointerMove = (event: PointerEvent) => {
       if (height === 0 || reducedMotion.matches) return
+      touched = performance.now()
       pointer.x = (event.clientX / width) * 2 - 1
       pointer.y = 1 - (event.clientY / height) * 2
       const seconds = (event.timeStamp - pointer.time) / 1000
@@ -268,9 +348,16 @@ export function ParticleScene(props: ParticleSceneProps) {
 
     const handleContextLost = () => {
       cancelAnimationFrame(request)
-      setUnsupported(true)
+      onUnsupported()
     }
 
+    // Letters drawn before their font arrived have the wrong shape.
+    let open = true
+    void document.fonts?.ready.then(() => {
+      if (!open) return
+      figureText = ''
+      handleLayout()
+    })
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
     // Plans and models arrive later and move what is below them.
@@ -288,6 +375,7 @@ export function ParticleScene(props: ParticleSceneProps) {
     canvas.addEventListener('webglcontextlost', handleContextLost)
 
     return () => {
+      open = false
       cancelAnimationFrame(request)
       observer.disconnect()
       layoutObserver.disconnect()
@@ -303,18 +391,14 @@ export function ParticleScene(props: ParticleSceneProps) {
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       renderer.dispose()
     }
-  }, [brainRef, bulbRef, closingRef, dust])
+  }, [openingRef, routesRef, figureRef, closingRef, onUnsupported, dust])
 
   return (
     <div
       aria-hidden='true'
       className='pointer-events-none fixed inset-0 -z-10 h-lvh'
     >
-      {unsupported ? (
-        <ParticleField variant='ambient' />
-      ) : (
-        <canvas ref={canvasRef} className='block size-full' />
-      )}
+      <canvas ref={canvasRef} className='block size-full' />
     </div>
   )
 }

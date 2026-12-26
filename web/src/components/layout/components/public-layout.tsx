@@ -37,7 +37,7 @@ export function PublicLayout(props: PublicLayoutProps) {
   return (
     <HolidayProvider area='public'>
       {/* Its own stacking context: decoration lies under all of the page. */}
-      <div className='bg-background text-foreground relative isolate min-h-svh overflow-x-clip'>
+      <div className='public-page bg-background text-foreground relative isolate min-h-svh overflow-x-clip'>
         <HolidayFall className='fixed inset-0 -z-5 h-lvh w-full' />
         <PublicHeader
           navContent={props.navContent}

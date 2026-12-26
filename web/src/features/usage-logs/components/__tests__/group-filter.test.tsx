@@ -225,7 +225,7 @@ it('keeps a selected group visible on focus and can clear it without choosing an
 it('keeps the compact input and masks the dropdown together with other sensitive filters', async () => {
   await renderFilter()
   const input = screen.getByRole('combobox', { name: 'Group' })
-  expect(input).toHaveClass('h-10', 'text-sm', 'leading-5')
+  expect(input).toHaveClass('h-9', 'text-sm', 'leading-5')
   await userEvent.click(screen.getByRole('button', { name: /^Hide$/ }))
   await userEvent.click(input)
   const option = await screen.findByRole('option', { name: 'premium' })
@@ -299,4 +299,21 @@ it('keeps historical auto values editable when auto is the only available group'
   await waitFor(() =>
     expect(router.state.location.search).toMatchObject({ group: 'retired' })
   )
+})
+
+it('names the API key the logs are filtered by and drops it on request', async () => {
+  const router = await renderFilter(
+    '/usage-logs/common?tokenId=7&token=my-app&page=3'
+  )
+  expect(screen.getByText('API key: my-app')).toBeVisible()
+
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Show the logs of all API keys' })
+  )
+
+  await waitFor(() =>
+    expect(screen.queryByText('API key: my-app')).not.toBeInTheDocument()
+  )
+  expect(router.state.location.search).not.toHaveProperty('tokenId')
+  expect(router.state.location.search).not.toHaveProperty('token')
 })

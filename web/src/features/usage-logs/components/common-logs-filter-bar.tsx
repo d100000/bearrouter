@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQueryClient, useIsFetching, useQuery } from '@tanstack/react-query'
 import { useNavigate, getRouteApi } from '@tanstack/react-router'
 import type { Table } from '@tanstack/react-table'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, X } from 'lucide-react'
 import { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -89,6 +89,7 @@ function buildSearchSourceKey(values: {
   channel?: unknown
   model?: unknown
   token?: unknown
+  tokenId?: unknown
   group?: unknown
   username?: unknown
   requestId?: unknown
@@ -101,6 +102,7 @@ function buildSearchSourceKey(values: {
     values.channel,
     values.model,
     values.token,
+    values.tokenId,
     values.group,
     values.username,
     values.requestId,
@@ -145,6 +147,7 @@ export function CommonLogsFilterBar<TData>(
       channel: searchParams.channel,
       model: searchParams.model,
       token: searchParams.token,
+      tokenId: searchParams.tokenId,
       group: searchParams.group,
       username: searchParams.username,
       requestId: searchParams.requestId,
@@ -159,6 +162,7 @@ export function CommonLogsFilterBar<TData>(
       channel: searchParams.channel || undefined,
       model: searchParams.model || undefined,
       token: searchParams.token || undefined,
+      tokenId: searchParams.tokenId,
       group: searchParams.group || undefined,
       username: searchParams.username || undefined,
       requestId: searchParams.requestId || undefined,
@@ -175,6 +179,7 @@ export function CommonLogsFilterBar<TData>(
     searchParams.channel,
     searchParams.model,
     searchParams.token,
+    searchParams.tokenId,
     searchParams.group,
     searchParams.username,
     searchParams.requestId,
@@ -194,7 +199,12 @@ export function CommonLogsFilterBar<TData>(
           current.sourceKey === searchState.sourceKey ? current : searchState
         return {
           sourceKey: searchState.sourceKey,
-          filters: { ...base.filters, [field]: value },
+          filters: {
+            ...base.filters,
+            // A typed name searches by name again.
+            ...(field === 'token' && { tokenId: undefined }),
+            [field]: value,
+          },
           logType: base.logType,
         }
       })
@@ -288,7 +298,28 @@ export function CommonLogsFilterBar<TData>(
     'Only used to find historical logs. New records are available in Audit Logs.'
   )
 
-  const statsBar = <CommonLogsStats />
+  const statsBar = (
+    <>
+      {searchParams.tokenId && (
+        <Button
+          variant='secondary'
+          size='sm'
+          aria-label={t('Show the logs of all API keys')}
+          onClick={() =>
+            handleApply({ ...filters, token: undefined, tokenId: undefined })
+          }
+        >
+          {t('API key: {{name}}', {
+            name: sensitiveVisible
+              ? searchParams.token || searchParams.tokenId
+              : '••••',
+          })}
+          <X aria-hidden='true' />
+        </Button>
+      )}
+      <CommonLogsStats />
+    </>
+  )
   const sensitiveToggle = (
     <Tooltip>
       <TooltipTrigger
@@ -344,7 +375,7 @@ export function CommonLogsFilterBar<TData>(
         aria-label={t('Group')}
         emptyText={t('No group found.')}
         placeholder={t('Group')}
-        className='h-10 min-w-0 text-sm leading-5'
+        className='h-9 min-w-0 text-sm leading-5'
         popupClassName={sensitiveInputClass}
         value={filters.group || ''}
         onValueChange={(value) => handleChange('group', value ?? '')}

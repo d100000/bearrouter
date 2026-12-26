@@ -162,7 +162,7 @@ export function TaskPlugins() {
             <div className='shrink-0 border-b'>
               <TabsList
                 variant='line'
-                className='justify-start gap-4 group-data-horizontal/tabs:h-10'
+                className='justify-start gap-4 group-data-horizontal/tabs:h-9'
               >
                 <TabsTrigger value='installed'>{t('Installed')}</TabsTrigger>
                 <TabsTrigger value='marketplace'>

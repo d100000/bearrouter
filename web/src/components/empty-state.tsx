@@ -20,8 +20,8 @@ import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BearMark } from '@/components/bear-mark'
 import { FadeIn } from '@/components/page-transition'
-import { ParticleField } from '@/components/particle-field'
 import {
   Empty,
   EmptyContent,
@@ -33,7 +33,7 @@ import {
 import { cn } from '@/lib/utils'
 
 interface EmptyStateProps {
-  /** Left out, a small still cluster of particles takes its place. */
+  /** Left out, the bear of the brand takes its place. */
   icon?: LucideIcon
   title?: string
   description?: string
@@ -57,9 +57,7 @@ export function EmptyState(props: EmptyStateProps) {
               <Icon className='size-6' />
             </EmptyMedia>
           ) : (
-            <div className='size-24'>
-              <ParticleField variant='cluster' still />
-            </div>
+            <BearMark className='mb-3 size-16' />
           )}
           <EmptyTitle>{props.title ?? t('No Data')}</EmptyTitle>
           {props.description != null && (

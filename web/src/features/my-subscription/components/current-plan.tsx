@@ -16,11 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
-import { localizedField } from '@/features/plans'
+import {
+  getPlanToneClass,
+  PlanPassFace,
+  publicPlansQueryOptions,
+} from '@/features/plans'
 import { formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import { useDisplayLocale } from '../hooks/use-display-locale'
 import { formatDate } from '../lib/format'
@@ -29,47 +35,85 @@ import type { MySubscription } from '../types'
 import { QuotaWindows } from './quota-windows'
 import { Stat, StatRow } from './stat'
 
-/** The plan someone holds: name, status, quota windows and limits. */
+/** The plan someone holds: its card, status, quota windows and limits. */
 export function CurrentPlan(props: { subscription: MySubscription }) {
   const { t } = useTranslation()
-  const { language, locale } = useDisplayLocale()
+  const { locale } = useDisplayLocale()
   const { subscription } = props
   const isExpiring = subscription.days_left <= EXPIRING_DAYS
-  const formatLimit = (limit: number) =>
-    limit > 0 ? formatNumber(limit, locale) : t('Unlimited')
 
   return (
-    <div className='flex flex-col gap-12'>
-      <div className='flex flex-col gap-3'>
-        <p className='type-heading-sm break-words'>
-          {localizedField(subscription.plan, 'title', language)}
-        </p>
-        <div className='text-muted-foreground flex flex-wrap items-center gap-x-6 gap-y-2 text-sm'>
-          <StatusBadge
-            variant={isExpiring ? 'warning' : 'success'}
-            label={isExpiring ? t('Expiring soon') : t('Active')}
-            copyable={false}
-          />
-          <span>{t(PERIOD_NAME_KEYS[subscription.period])}</span>
-          <span className='tabular-nums'>
-            {t('Expires on {{date}} ({{count}} days left)', {
-              date: formatDate(subscription.end_time, locale),
-              count: subscription.days_left,
-            })}
-          </span>
+    <div className='@container'>
+      <div className='grid items-center gap-x-12 gap-y-9 @4xl:grid-cols-[24rem_minmax(0,1fr)]'>
+        <SubscriptionPass subscription={subscription} />
+        <div className='flex min-w-0 flex-col gap-9'>
+          <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-sm'>
+            <StatusBadge
+              variant={isExpiring ? 'warning' : 'success'}
+              label={isExpiring ? t('Expiring soon') : t('Active')}
+              copyable={false}
+            />
+            <span>{t(PERIOD_NAME_KEYS[subscription.period])}</span>
+          </div>
+          <StatRow className='lg:grid-cols-2'>
+            <Stat
+              label={t('Expires')}
+              value={t('{{count}} days left', {
+                count: subscription.days_left,
+              })}
+              hint={formatDate(subscription.end_time, locale)}
+            />
+            <Stat
+              label={t('Requests per minute')}
+              value={
+                subscription.rpm > 0
+                  ? formatNumber(subscription.rpm, locale)
+                  : t('Unlimited')
+              }
+            />
+          </StatRow>
         </div>
       </div>
-      <QuotaWindows windows={subscription.windows} />
-      <StatRow>
-        <Stat
-          label={t('Concurrent requests')}
-          value={formatLimit(subscription.max_concurrency)}
-        />
-        <Stat
-          label={t('Requests per minute')}
-          value={formatLimit(subscription.rpm)}
-        />
-      </StatRow>
+      <div className='mt-12'>
+        <QuotaWindows windows={subscription.windows} />
+      </div>
+    </div>
+  )
+}
+
+/** The card of the plan, with the terms that were bought: the plan on sale may
+ * have changed since. */
+function SubscriptionPass(props: { subscription: MySubscription }) {
+  const { subscription } = props
+  const { plan } = subscription
+  const plans = useQuery(publicPlansQueryOptions).data ?? []
+  const place = plans.findIndex((item) => item.plan.id === plan.id)
+  // A plan no longer on sale takes the colour of its level.
+  const level = plans.filter(
+    (item) => item.plan.level_rank < plan.level_rank
+  ).length
+  const month = subscription.windows.find((window) => window.key === 'month')
+
+  return (
+    <div
+      className={cn(
+        'plan-pass w-full max-w-md',
+        getPlanToneClass(place < 0 ? level : place, plans.length)
+      )}
+    >
+      <PlanPassFace
+        item={{
+          plan: {
+            ...plan,
+            window_month_quota: month?.limit ?? 0,
+            max_concurrency: subscription.max_concurrency,
+          },
+          model_count: subscription.all_models
+            ? undefined
+            : (subscription.models?.length ?? 0),
+        }}
+        period={subscription.period}
+      />
     </div>
   )
 }

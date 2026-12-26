@@ -98,7 +98,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
               {/* The heading cuts long titles off, so the pile is beside it. */}
               <div className='relative w-fit max-w-full'>
                 <HolidayPile kind='text' />
-                <h2 className='truncate text-(length:--page-title-size) leading-tight tracking-[-0.02em]'>
+                <h2 className='truncate text-(length:--page-title-size) leading-tight font-bold tracking-[-0.02em]'>
                   {title}
                 </h2>
               </div>

@@ -84,7 +84,7 @@ export function PaymentMethodPicker(props: {
                   'size-5'
                 )}
               </span>
-              <span className='min-w-0 font-semibold break-words'>
+              <span className='max-w-1/2 shrink-0 font-semibold break-words'>
                 {isBalance ? t('Balance') : t(method.name)}
               </span>{' '}
               <span className='ms-auto min-w-0 text-end text-xs tabular-nums'>

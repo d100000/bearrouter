@@ -41,7 +41,7 @@ export function SubscriptionContent(props: {
   const { subscription } = overview
 
   return (
-    <div className='flex flex-col gap-15 pb-9'>
+    <div className='flex flex-col gap-9 pb-9'>
       {subscription ? (
         <>
           <CurrentPlan subscription={subscription} />
@@ -56,14 +56,7 @@ export function SubscriptionContent(props: {
           </Section>
         </>
       ) : (
-        <Section
-          title={t('Choose a plan')}
-          description={t(
-            'A plan includes a quota that refills on its own. Subscriptions cannot be refunded or downgraded.'
-          )}
-        >
-          <PlanChooser checkout={checkout} period={props.period} />
-        </Section>
+        <PlanChooser variant='section' period={props.period} />
       )}
       <BalanceUsageSection usage={overview.balance_usage} />
       {(overview.vip.available || overview.vip.active) && (

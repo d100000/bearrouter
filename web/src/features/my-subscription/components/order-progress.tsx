@@ -64,9 +64,9 @@ export function OrderProgress(props: {
                 className={cn(
                   'flex size-5 shrink-0 items-center justify-center rounded-full border',
                   step.state === 'current' &&
-                    'border-warning motion-safe:animate-pulse border-2',
+                    'border-primary motion-safe:animate-pulse border-2',
                   step.state === 'done' &&
-                    'bg-foreground text-background border-foreground'
+                    'bg-primary text-primary-foreground border-primary'
                 )}
               >
                 {step.state === 'done' && <Check className='size-3.5' />}

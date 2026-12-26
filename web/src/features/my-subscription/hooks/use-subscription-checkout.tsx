@@ -21,11 +21,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 
 import { Sheet, SheetContent } from '@/components/ui/sheet'
-import {
-  publicPlansQueryOptions,
-  type Plan,
-  type PlanPeriod,
-} from '@/features/plans'
+import { publicPlansQueryOptions, type PlanPeriod } from '@/features/plans'
 import { useMediaQuery } from '@/hooks/use-media-query'
 
 import { UpgradePanel } from '../components/upgrade-panel'
@@ -36,7 +32,6 @@ import type { CreateOrderResult, SubscriptionOverview } from '../types'
 import { useNow } from './use-now'
 
 export type SubscriptionCheckout = {
-  openNew: (plan: Plan, period: PlanPeriod) => void
   openRenew: () => void
   openConvert: () => void
   openUpgrade: () => void
@@ -48,7 +43,7 @@ export type SubscriptionCheckout = {
 }
 
 /**
- * Every way to start a purchase in the console. Upgrades are paid in place,
+ * Every way to change a subscription in the console. Upgrades are paid in place,
  * everything else on the checkout page.
  */
 export function useSubscriptionCheckout(options: {
@@ -106,7 +101,6 @@ export function useSubscriptionCheckout(options: {
     void navigate({ to: '/checkout', search })
 
   return {
-    openNew: (plan, period) => goToCheckout({ plan: plan.id, period }),
     openRenew: () => goToCheckout({ action: 'renew' }),
     openConvert: () => goToCheckout({ action: 'convert' }),
     openUpgrade: () => setIsSheetOpen(true),

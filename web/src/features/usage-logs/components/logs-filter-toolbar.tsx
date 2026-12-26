@@ -85,7 +85,7 @@ export function LogsFilterInput(props: ComponentProps<typeof Input>) {
     <Input
       {...props}
       autoComplete='off'
-      className={cn('h-10 min-w-0 text-sm leading-5', props.className)}
+      className={cn('h-9 min-w-0 text-sm leading-5', props.className)}
     />
   )
 }

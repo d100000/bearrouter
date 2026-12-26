@@ -19,10 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 export { getPublicPlans, publicPlansQueryOptions } from './api'
 export { PlanBadge } from './components/plan-badge'
 export { PlanCards, type PlanCardsProps } from './components/plan-cards'
-export { PlanPass } from './components/plan-pass'
+export { PlanPass, PlanPassFace } from './components/plan-pass'
 export { PlanPattern } from './components/plan-pattern'
 export { PlanPeriodSwitch } from './components/plan-period-switch'
+export { PlanQuotaDeal } from './components/plan-quota-deal'
 export { PlanSegments } from './components/plan-segments'
+export { type PlansVariant } from './components/plans-desktop'
+export { PlansView, type PlansSearch } from './components/plans-view'
 export {
   SubscriptionBadge,
   type SubscriptionBadgeKind,

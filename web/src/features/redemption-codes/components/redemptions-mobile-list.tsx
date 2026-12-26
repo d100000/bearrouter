@@ -17,9 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { Table as TanstackTable } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { BearMark } from '@/components/bear-mark'
 import { DISABLED_ROW_MOBILE } from '@/components/data-table'
 import { MaskedValueDisplay } from '@/components/masked-value-display'
 import { StatusBadge } from '@/components/status-badge'
@@ -87,8 +87,8 @@ export function RedemptionsMobileList(props: RedemptionsMobileListProps) {
       <div className='rounded-lg border p-8'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              <Database className='size-6' />
+            <EmptyMedia>
+              <BearMark />
             </EmptyMedia>
             <EmptyTitle>{t('No Redemption Codes Found')}</EmptyTitle>
             <EmptyDescription>

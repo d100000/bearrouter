@@ -70,7 +70,7 @@ export function DataTableViewModeToggle(props: DataTableViewModeToggleProps) {
       role='group'
       aria-label={t('View mode')}
       className={cn(
-        'inline-flex h-10 items-center rounded-full border p-1',
+        'inline-flex h-9 items-center rounded-full border p-1',
         props.className
       )}
     >

@@ -20,7 +20,11 @@ import { expect, test } from 'vitest'
 
 import type { PricingModel } from '@/features/pricing/types'
 
-import { countVendors, pickPopularModels } from '../popular-models'
+import {
+  getVendorBadgeKind,
+  listVendors,
+  pickPopularModels,
+} from '../popular-models'
 
 function model(name: string, vendor?: string): PricingModel {
   return { model_name: name, vendor_name: vendor } as PricingModel
@@ -48,7 +52,30 @@ test('a short list is returned whole, in its order', () => {
   expect(pickPopularModels([], 6)).toEqual([])
 })
 
-test('vendors are counted once, and models without one are left out', () => {
-  expect(countVendors([...ordered, model('loose')])).toBe(3)
-  expect(countVendors([])).toBe(0)
+test('vendors are listed once, in order, and models without one are left out', () => {
+  expect(
+    listVendors([model('loose'), ...ordered]).map((vendor) => vendor.name)
+  ).toEqual(['A', 'B', 'C'])
+  expect(listVendors([])).toEqual([])
+})
+
+test('a vendor without an icon of its own takes the one of its first model', () => {
+  const [vendor] = listVendors([{ ...model('a-1', 'A'), icon: 'OpenAI' }])
+  expect(vendor).toMatchObject({ name: 'A', icon: 'OpenAI' })
+})
+
+test('a vendor is marked by the best way to pay for one of its models', () => {
+  const [vendor] = listVendors([
+    model('a-1', 'A'),
+    { ...model('a-2', 'A'), subscription: { eligible: true, plan_ids: [1] } },
+  ])
+
+  expect(getVendorBadgeKind(vendor, null)).toBe('eligible')
+  expect(getVendorBadgeKind(vendor, { plan_id: 2, level_rank: 1 })).toBe(
+    'upgrade'
+  )
+  expect(
+    getVendorBadgeKind(vendor, { plan_id: 1, level_rank: 1, models: ['a-1'] })
+  ).toBe('mine')
+  expect(getVendorBadgeKind({ name: 'A', models: [] }, null)).toBe('balance')
 })

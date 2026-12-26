@@ -16,24 +16,33 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { Ref } from 'react'
+import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
+import { BearOrbit } from '@/components/bear-orbit'
 import { HolidayPile } from '@/features/holiday'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
 import { StartButton } from './start-button'
 
-/** The end of the page mirrors its start: the brain, the name and the slogan. */
-export function Closing(props: { formationRef: Ref<HTMLDivElement> }) {
+/** The end of the page mirrors its start: the bear, the name and the slogan. */
+export function Closing(props: {
+  bearRef: RefObject<HTMLDivElement | null>
+  bearPicture: boolean
+}) {
   const { t } = useTranslation()
   const { systemName } = useSystemConfig()
 
   return (
-    <section className='mx-auto grid min-h-[90svh] w-full max-w-7xl content-center gap-9 px-4 md:px-9 lg:grid-cols-2 lg:items-center lg:gap-24'>
-      <AnimateInView className='flex flex-col items-start'>
-        <p className='type-eyebrow text-warning'>
+    <section className='flex flex-col items-center overflow-x-clip px-4 pb-24 text-center'>
+      <BearOrbit
+        stageRef={props.bearRef}
+        empty={!props.bearPicture}
+        className='h-96 w-screen max-w-7xl md:h-120'
+      />
+      <AnimateInView className='relative flex flex-col items-center'>
+        <p className='type-eyebrow text-primary'>
           {t('Stronger models')}
           <span aria-hidden='true'> · </span>
           {t('Smaller bills')}
@@ -49,12 +58,6 @@ export function Closing(props: { formationRef: Ref<HTMLDivElement> }) {
           <StartButton />
         </div>
       </AnimateInView>
-      {/* Room for the particles, which are drawn behind the page. */}
-      <div
-        ref={props.formationRef}
-        aria-hidden='true'
-        className='h-84 lg:h-[70svh]'
-      />
     </section>
   )
 }

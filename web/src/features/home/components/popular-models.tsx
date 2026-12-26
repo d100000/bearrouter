@@ -17,26 +17,26 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
+import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
 import { HolidayPile } from '@/features/holiday'
-import {
-  getSubscriptionBadgeKind,
-  SubscriptionBadge,
-  type OwnSubscription,
-} from '@/features/plans'
-import type { PricingModel } from '@/features/pricing/types'
+import type { OwnSubscription } from '@/features/plans'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
-import { getLobeIcon } from '@/lib/lobe-icon'
+
+import type { Vendor } from '../lib/popular-models'
+import { RouteMap } from './route-map'
 
 export function PopularModels(props: {
-  models: PricingModel[]
-  /** Every model of the site, not only the ones listed here. */
+  /** The vendors at the end of the route map. */
+  vendors: Vendor[]
   modelCount: number
+  /** Every vendor of the site, not only the ones listed here. */
   vendorCount: number
   ownSubscription: OwnSubscription | null
+  mapRef?: Ref<HTMLDivElement>
 }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -45,14 +45,14 @@ export function PopularModels(props: {
     { label: t('Vendors'), value: props.vendorCount },
   ].filter((figure) => figure.value > 0)
 
-  if (props.models.length === 0) return null
+  if (props.vendors.length === 0) return null
 
   return (
     <section className='mx-auto w-full max-w-7xl px-4 md:px-9'>
-      <AnimateInView threshold={0.05} className='flex flex-col gap-9'>
-        <div className='flex flex-wrap items-end justify-between gap-x-9 gap-y-3'>
+      <AnimateInView threshold={0.05} className='flex flex-col gap-12'>
+        <div className='flex flex-wrap items-end justify-between gap-x-9 gap-y-9'>
           <div className='flex flex-col items-start'>
-            <p className='type-eyebrow text-warning'>{t('Stronger models')}</p>
+            <p className='type-eyebrow text-primary'>{t('Stronger models')}</p>
             <h2 className='type-heading-lg relative mt-6'>
               <HolidayPile kind='text' />
               {t('Always the latest models')}
@@ -63,55 +63,30 @@ export function PopularModels(props: {
               )}
             </p>
           </div>
-          <Link
-            to='/pricing'
-            className='type-eyebrow text-warning py-3 underline-offset-4 hover:underline'
-          >
-            {t('See all models')}
-          </Link>
-        </div>
-        <dl className='flex flex-wrap gap-x-15 gap-y-6'>
-          {figures.map((figure) => (
-            <div key={figure.label} className='flex flex-col-reverse gap-1'>
-              <dt className='type-label'>{figure.label}</dt>
-              <dd className='type-figure tabular-nums'>
-                {formatNumber(figure.value, locale)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <ul className='border-line-strong grid border-t lg:grid-cols-2 lg:gap-x-12'>
-          {props.models.map((model) => {
-            const icon = model.icon || model.vendor_icon
-            return (
-              <li
-                key={model.model_name}
-                className='flex min-h-20 flex-wrap items-center gap-x-4 gap-y-1 border-b py-3'
-              >
-                {icon && (
-                  <span aria-hidden='true' className='shrink-0'>
-                    {getLobeIcon(icon, 24)}
-                  </span>
-                )}
-                <div className='min-w-0 flex-1'>
-                  <p className='text-lg break-words'>{model.model_name}</p>
-                  {model.vendor_name && (
-                    <p className='text-muted-foreground text-sm'>
-                      {model.vendor_name}
-                    </p>
-                  )}
+          <div className='flex flex-col gap-3 lg:items-end'>
+            <dl className='flex flex-wrap gap-x-15 gap-y-6'>
+              {figures.map((figure) => (
+                <div key={figure.label} className='flex flex-col-reverse gap-1'>
+                  <dt className='type-label'>{figure.label}</dt>
+                  <dd className='type-figure tabular-nums'>
+                    {formatNumber(figure.value, locale)}
+                  </dd>
                 </div>
-                <SubscriptionBadge
-                  kind={getSubscriptionBadgeKind(
-                    model.model_name,
-                    model.subscription,
-                    props.ownSubscription
-                  )}
-                />
-              </li>
-            )
-          })}
-        </ul>
+              ))}
+            </dl>
+            <Link
+              to='/pricing'
+              className='type-eyebrow text-warning py-3 underline-offset-4 hover:underline'
+            >
+              {t('See all models')}
+            </Link>
+          </div>
+        </div>
+        <RouteMap
+          mapRef={props.mapRef}
+          vendors={props.vendors}
+          ownSubscription={props.ownSubscription}
+        />
       </AnimateInView>
     </section>
   )

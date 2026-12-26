@@ -18,27 +18,25 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { BearOrbit } from '@/components/bear-orbit'
 import { LanguageSwitcher } from '@/components/language-switcher'
-import { ParticleField } from '@/components/particle-field'
+import { SiteLogo } from '@/components/site-logo'
 import { Skeleton } from '@/components/ui/skeleton'
 import { HolidayFall, HolidayPile, HolidayProvider } from '@/features/holiday'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
-/** A narrow centred column; a few particles in one corner are all the decoration. */
+/** A narrow column; a wide screen shows the bear and the slogan beside it, a
+ * narrow one a small bear above. */
 export function AuthLayout(props: { children: ReactNode }) {
+  const { t } = useTranslation()
   const { systemName, logo, loading } = useSystemConfig()
 
   return (
     <HolidayProvider area='auth'>
-      <div className='relative isolate flex min-h-svh flex-col overflow-hidden'>
+      <div className='public-page relative isolate flex min-h-svh flex-col overflow-hidden'>
         <HolidayFall className='absolute inset-0 -z-5 size-full' />
-        <div
-          aria-hidden='true'
-          className='absolute right-0 bottom-0 hidden h-[46%] w-[34%] md:block'
-        >
-          <ParticleField variant='ambient' />
-        </div>
         <header className='relative flex h-(--public-header-height) items-center justify-between gap-4 px-4 md:px-9'>
           {loading ? (
             <Skeleton className='h-7 w-36' />
@@ -47,19 +45,29 @@ export function AuthLayout(props: { children: ReactNode }) {
               to='/'
               className='flex min-h-11 min-w-0 items-center gap-2.5 text-lg'
             >
-              <img
+              <SiteLogo
                 src={logo}
                 alt=''
-                className='size-7 shrink-0 rounded-full object-cover'
+                className='size-7 shrink-0 rounded-xs object-cover'
               />
               <span className='truncate'>{systemName}</span>
             </Link>
           )}
           <LanguageSwitcher />
         </header>
-        <main className='relative mx-auto flex w-full max-w-[28.25rem] flex-1 flex-col justify-center gap-9 px-4 py-12'>
-          {props.children}
-        </main>
+        <div className='mx-auto grid w-full max-w-7xl flex-1 items-center lg:grid-cols-[28.25rem_1fr] lg:gap-9 lg:px-9'>
+          <main className='relative mx-auto flex w-full max-w-[28.25rem] flex-col justify-center gap-9 px-4 pt-3 pb-12 lg:pt-12'>
+            <BearOrbit className='-mx-4 -mb-3 h-36 lg:hidden' />
+            {props.children}
+          </main>
+          <div className='hidden min-w-0 flex-col items-center pb-(--public-header-height) lg:flex'>
+            <BearOrbit className='h-120 w-full' />
+            <p className='type-heading-xs text-center'>
+              {t('Stronger models.')}{' '}
+              <span className='slogan-accent'>{t('Smaller bills.')}</span>
+            </p>
+          </div>
+        </div>
       </div>
     </HolidayProvider>
   )

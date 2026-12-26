@@ -34,6 +34,8 @@ import { formatDate } from '@/features/my-subscription/lib/format'
 import type { SubscriptionOverview } from '@/features/my-subscription/types'
 import { formatQuotaAsMoney, localizedField } from '@/features/plans'
 
+import { KeyAccess } from './key-access'
+
 const USAGE_DAYS = 30
 
 /** What a regular user checks: what is left, what today cost, until when. */
@@ -47,7 +49,7 @@ export function ActiveOverview(props: { overview: SubscriptionOverview }) {
   const spentToday = today ? today.subscription_quota + today.wallet_quota : 0
 
   return (
-    <div className='flex flex-col gap-15'>
+    <div className='flex flex-col gap-9'>
       {subscription && <QuotaWindows windows={subscription.windows} />}
       <StatRow>
         <Stat
@@ -87,6 +89,7 @@ export function ActiveOverview(props: { overview: SubscriptionOverview }) {
           }
         />
       </StatRow>
+      <KeyAccess />
       <Section
         title={t('Usage in the last 30 days')}
         description={t(

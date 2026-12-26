@@ -1,0 +1,127 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* The look of the brand: the second half of the slogan in violet, and the bear
+ * over its disc of light. */
+
+/* Public pages without the bear start under the same light; the console under
+ * less of it, which ends above the tables. */
+.public-page:not(:has(.bear-orbit))::before,
+.console-page::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -6;
+  height: 36rem;
+  pointer-events: none;
+  background:
+    repeating-radial-gradient(
+      ellipse 58rem 17rem at 82% 0,
+      transparent 0 11.6%,
+      var(--color-brand-orbit) 11.75%,
+      transparent 12%
+    ),
+    radial-gradient(
+      ellipse 52rem 26rem at 82% 0,
+      var(--color-brand-light),
+      transparent
+    );
+  mask-image: radial-gradient(ellipse 60rem 32rem at 82% 0, #000, transparent);
+}
+
+.console-page {
+  position: relative;
+  isolation: isolate;
+}
+.console-page::before {
+  height: 15rem;
+  opacity: 0.6;
+  mask-image: radial-gradient(ellipse 48rem 14rem at 82% 0, #000, transparent);
+}
+
+.slogan-accent {
+  /* Room for the last letter, which tight tracking pushes over the edge. */
+  padding-inline-end: 0.08em;
+  background: linear-gradient(
+    110deg,
+    var(--color-slogan-start),
+    var(--color-slogan-middle) 66%,
+    var(--color-slogan-end)
+  );
+  background-clip: text;
+  color: transparent;
+}
+
+.bear-orbit {
+  /* Adds its light to the blocks, which are drawn behind the page. */
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(
+    ellipse closest-side at 50% 53%,
+    #000 80%,
+    transparent 113%
+  );
+}
+
+/* A round drawing laid flat: the outer box flattens, the canvas turns. The
+ * numbers follow the stage of lib/orbit-art.ts. */
+.bear-orbit-disc {
+  position: absolute;
+  top: 72%;
+  left: 50%;
+  height: 154.8%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scaleY(0.229);
+}
+.bear-orbit-disc > canvas {
+  animation: orbit-turn 160s linear infinite;
+}
+
+.bear-orbit-bear {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  height: 55%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 16px 28px var(--color-bear-glow));
+  transform: translate(-50%, -50%) perspective(900px)
+    translate(calc(var(--look-x, 0) * 18px), calc(var(--look-y, 0) * 12px))
+    rotateY(calc(var(--look-x, 0) * 34deg))
+    rotateX(calc(var(--look-y, 0) * -26deg)) rotate(-7deg);
+  transition: transform 0.35s ease-out;
+  animation: orbit-float 6s ease-in-out infinite;
+}
+
+@keyframes orbit-turn {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes orbit-float {
+  50% {
+    translate: 0 -10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bear-orbit-disc > canvas,
+  .bear-orbit-bear {
+    animation: none;
+  }
+}

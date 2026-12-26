@@ -19,10 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { flexRender, type Table as TanstackTable } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BearMark } from '@/components/bear-mark'
 import {
   DISABLED_ROW_DESKTOP,
   DISABLED_ROW_MOBILE,
@@ -51,9 +51,11 @@ import {
   API_KEY_STATUSES,
   ERROR_MESSAGES,
 } from '../constants'
+import { useApiKeysUsage } from '../hooks/use-api-keys-usage'
 import type { ApiKey } from '../types'
 import { ApiKeyQuotaCell } from './api-key-quota-cell'
 import { ApiKeyActivityCell } from './api-key-timestamp-cell'
+import { ApiKeyRpmCell, ApiKeySpendCell } from './api-key-usage-cell'
 import {
   ApiKeyCell,
   ModelLimitsCell,
@@ -61,6 +63,7 @@ import {
 } from './api-keys-cells'
 import { useApiKeysColumns } from './api-keys-columns'
 import { useApiKeys } from './api-keys-provider'
+import { CreateKeyPrompt } from './create-key-prompt'
 import { DataTableBulkActions } from './data-table-bulk-actions'
 import { DataTableRowActions } from './data-table-row-actions'
 
@@ -68,6 +71,7 @@ const route = getRouteApi('/_authenticated/keys/')
 const API_KEYS_COLUMN_VISIBILITY_STORAGE_KEY = 'api-keys:column-visibility'
 /** Few keys have these limits; the column menu brings them back. */
 const INITIAL_COLUMN_VISIBILITY = { model_limits: false, allow_ips: false }
+const NO_KEYS: ApiKey[] = []
 const API_KEYS_MOBILE_SKELETON_IDS = Array.from(
   { length: 5 },
   (_, index) => `api-key-mobile-skeleton-${index + 1}`
@@ -103,10 +107,12 @@ function ApiKeysMobileSkeleton() {
 function ApiKeysMobileList({
   table,
   isLoading,
+  isFiltered,
   now,
 }: {
   table: TanstackTable<ApiKey>
   isLoading: boolean
+  isFiltered: boolean
   now: number
 }) {
   const { t } = useTranslation()
@@ -119,16 +125,19 @@ function ApiKeysMobileList({
       <div className='rounded-lg border p-8'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              <Database className='size-6' />
+            <EmptyMedia>
+              <BearMark />
             </EmptyMedia>
             <EmptyTitle>{t('No API Keys Found')}</EmptyTitle>
             <EmptyDescription>
-              {t(
-                'No API keys available. Create your first API key to get started.'
-              )}
+              {isFiltered
+                ? t('No records found. Try adjusting your filters.')
+                : t(
+                    'No API keys available. Create your first API key to get started.'
+                  )}
             </EmptyDescription>
           </EmptyHeader>
+          {!isFiltered && <CreateKeyPrompt />}
         </Empty>
       </div>
     )
@@ -186,6 +195,14 @@ function ApiKeysMobileList({
                   )}
               </div>
               <ApiKeyQuotaCell apiKey={apiKey} now={now} variant='card' />
+            </div>
+
+            <div className='flex flex-wrap items-start justify-between gap-x-5 gap-y-1'>
+              <div className='flex items-center gap-1.5'>
+                <span className='text-muted-foreground'>{t('RPM')}</span>
+                <ApiKeyRpmCell apiKey={apiKey} />
+              </div>
+              <ApiKeySpendCell apiKey={apiKey} />
             </div>
 
             <div className='flex flex-wrap items-center gap-x-5 gap-y-1'>
@@ -304,7 +321,8 @@ export function ApiKeysTable() {
     placeholderData: (previousData) => previousData,
   })
 
-  const apiKeys = data?.items || []
+  const isFiltered = shouldSearch || columnFilters.length > 0
+  const apiKeys = useApiKeysUsage(data?.items ?? NO_KEYS)
 
   const { table } = useDataTable({
     data: apiKeys,
@@ -348,9 +366,14 @@ export function ApiKeysTable() {
       isLoading={isLoading}
       isFetching={isFetching}
       emptyTitle={t('No API Keys Found')}
-      emptyDescription={t(
-        'No API keys available. Create your first API key to get started.'
-      )}
+      emptyDescription={
+        isFiltered
+          ? t('No records found. Try adjusting your filters.')
+          : t(
+              'No API keys available. Create your first API key to get started.'
+            )
+      }
+      emptyAction={!isFiltered && <CreateKeyPrompt />}
       skeletonKeyPrefix='api-keys-skeleton'
       applyHeaderSize
       toolbarProps={{
@@ -375,7 +398,12 @@ export function ApiKeysTable() {
         ],
       }}
       mobile={
-        <ApiKeysMobileList table={table} isLoading={isLoading} now={now} />
+        <ApiKeysMobileList
+          table={table}
+          isLoading={isLoading}
+          isFiltered={isFiltered}
+          now={now}
+        />
       }
       getRowClassName={(row) =>
         isDisabledApiKeyRow(row.original) ? DISABLED_ROW_DESKTOP : undefined

@@ -114,7 +114,7 @@ function ReportBody(props: { report: InspectionReport }) {
 
   return (
     <>
-      <p className='text-xl leading-snug font-normal whitespace-pre-line sm:text-2xl'>
+      <p className='text-base leading-snug font-normal whitespace-pre-line sm:text-lg'>
         {props.report.summary}
       </p>
       <QueryContent query={query} className='space-y-12'>

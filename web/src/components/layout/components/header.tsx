@@ -25,7 +25,7 @@ export function Header({ className, children, ...props }: HeaderProps) {
   return (
     <header
       className={cn(
-        'bg-background sticky top-0 z-40 h-(--app-header-height) w-full shrink-0',
+        'sticky top-0 z-40 h-(--app-header-height) w-full shrink-0',
         className
       )}
       {...props}

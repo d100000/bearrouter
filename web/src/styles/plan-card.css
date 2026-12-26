@@ -45,6 +45,19 @@ For commercial licensing, please contact support@quantumnous.com
   );
 }
 
+/* What is bought, under the light of the brand. */
+@media (width >= 48rem) {
+  .checkout-side {
+    background:
+      radial-gradient(
+        ellipse 110% 70% at 85% 0,
+        var(--color-order-light),
+        transparent
+      ),
+      var(--color-order);
+  }
+}
+
 /* A phone shows the checkout on the ground of the chosen plan. */
 @media (width < 48rem) {
   .checkout-lead {

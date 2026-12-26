@@ -20,7 +20,6 @@ import { Check } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { SubscriptionCheckout } from '@/features/my-subscription/hooks/use-subscription-checkout'
 import type { SubscriptionOverview } from '@/features/my-subscription/types'
 import { cn } from '@/lib/utils'
 
@@ -34,7 +33,7 @@ import { PlanStep } from './plan-step'
 import { RequestStep } from './request-step'
 
 const STEP_TITLE_KEYS: Record<OnboardingStep, string> = {
-  key: 'Copy your API key and address',
+  key: 'Get your API key and address',
   plan: 'Choose a plan',
   request: 'Make your first request',
 }
@@ -42,7 +41,6 @@ const STEP_TITLE_KEYS: Record<OnboardingStep, string> = {
 type OnboardingStepsProps = {
   current: OnboardingStep
   overview: SubscriptionOverview
-  checkout: SubscriptionCheckout
   setFlag: (flag: keyof OnboardingFlags) => void
 }
 
@@ -62,7 +60,6 @@ export function OnboardingSteps(props: OnboardingStepsProps) {
     key: <KeyStep onCopied={() => setFlag('keyCopied')} />,
     plan: (
       <PlanStep
-        checkout={props.checkout}
         balance={props.overview.balance}
         onPayAsYouGo={() => setFlag('payAsYouGo')}
       />

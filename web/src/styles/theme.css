@@ -40,13 +40,13 @@ For commercial licensing, please contact support@quantumnous.com
 
   /* Thin strokes lose most of their light on black, more so on a scaled or
      remote screen: a stroke under one pixel is averaged with the background
-     and white type turns grey. Small type is therefore larger than Tailwind's
-     and every weight is one step up. */
-  --text-xs: 0.875rem;
-  --text-xs--line-height: 1.45;
-  --text-sm: 1rem;
-  --text-sm--line-height: 1.45;
-  --text-base: 1.0625rem;
+     and white type turns grey. Every weight is therefore one step up. The
+     sizes are those of common API consoles: 14px to read, 12px for notes. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
   --font-weight-normal: 500;
   --font-weight-medium: 600;
   --font-weight-semibold: 650;
@@ -68,8 +68,16 @@ For commercial licensing, please contact support@quantumnous.com
   --color-plan-3-light: #6b4704;
   --color-plan-3-dark: #291b02;
   /* The half of the checkout that says what is bought, and raised panels. */
-  --color-order: #6a3cf0;
+  --color-order: #08040f;
+  --color-order-light: #4b1fd0;
   --color-raised: #101010;
+  /* The second half of the slogan, and the light under the bear. */
+  --color-slogan-start: #9662ff;
+  --color-slogan-middle: #bf9cff;
+  --color-slogan-end: #f2d5ff;
+  --color-brand-light: rgb(101 43 255 / 42%);
+  --color-brand-orbit: rgb(205 183 255 / 16%);
+  --color-bear-glow: rgb(115 14 255 / 40%);
 
   /* The style has no elevation: every shadow utility draws nothing. */
   --shadow-2xs: 0 0 #0000;
@@ -148,9 +156,9 @@ For commercial licensing, please contact support@quantumnous.com
   color-scheme: dark;
 
   --radius: 1.125rem;
-  --app-header-height: 3.75rem;
-  --page-title-size: 1.6875rem;
-  --table-row-height: 3.5rem;
+  --app-header-height: 3.5rem;
+  --page-title-size: 1.25rem;
+  --table-row-height: 3rem;
   --public-header-height: 4.5rem;
   /* Static build-channel fallback consumed when JS hasn't booted yet. */
   --app-rev: '2k6e8r7p';
@@ -172,12 +180,13 @@ For commercial licensing, please contact support@quantumnous.com
   /* ── Language-dependent type settings (Latin defaults) ────────────────── */
   --type-body-weight: 500;
   --type-body-leading: 1.5;
+  --type-heading-weight: 700;
   --type-heading-leading: 1.1;
-  --type-display-tracking: -0.04em;
+  --type-display-tracking: -0.05em;
   --type-display-max: 7.0625rem;
   --type-caps: uppercase;
   --type-caps-tracking: 0.025em;
-  --type-label-size: 0.9375rem;
+  --type-label-size: 0.8125rem;
   --type-heading-break: normal;
 
   /* ── Semantic colours ─────────────────────────────────────────────────── */
@@ -246,28 +255,31 @@ For commercial licensing, please contact support@quantumnous.com
 
 @media (min-width: 1024px) {
   :root {
-    --page-title-size: 2.25rem;
+    --page-title-size: 1.5rem;
   }
 }
 
-/* Large desktops: everything is in rem, so the whole interface grows with the
- * window instead of leaving small type on a big screen. */
-@media (min-width: 1920px) {
+/* Very wide windows only: everything is in rem, so the whole interface grows
+ * a step. Below that a larger window shows more, as in other consoles. */
+@media (min-width: 2400px) {
   :root {
     font-size: 112.5%;
   }
 }
 
-@media (min-width: 2400px) {
-  :root {
-    font-size: 125%;
+/* Public pages keep the composition of a 1440 x 900 window on every larger
+ * one: all of it grows together. The lower bound is relative, so the reader's
+ * own font size and the browser zoom still count. */
+@media (min-width: 1440px) {
+  :root:has(.public-page) {
+    font-size: clamp(100%, min(100vw / 90, 100svh / 52), 200%);
   }
 }
 
 /* Administration pages carry more per screen. */
 [data-density='compact'] {
-  --page-title-size: 1.6875rem;
-  --table-row-height: 3rem;
+  --page-title-size: 1.25rem;
+  --table-row-height: 2.5rem;
 }
 
 /* Chinese and Japanese glyphs are dense squares: thinner weights blur, tight
@@ -279,8 +291,8 @@ For commercial licensing, please contact support@quantumnous.com
   --type-display-tracking: -0.02em;
   --type-display-max: 6rem;
   --type-caps: none;
-  --type-caps-tracking: 0.08em;
-  --type-label-size: 1rem;
+  --type-caps-tracking: 0.03em;
+  --type-label-size: 0.875rem;
 }
 
 :root:lang(zh-TW) {
@@ -301,8 +313,8 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 /* ── Type scale ───────────────────────────────────────────────────────────
- * Hierarchy comes from size, so large headings are weight 400. The names start
- * with `type-` because tailwind-merge reads unknown `text-*` as a colour. */
+ * Headings are bold and tight, as in the brand kit. The names start with `type-` because
+ * tailwind-merge reads unknown `text-*` as a colour. */
 @utility type-display {
   /* A heading that must fit its column sets the floor and the fluid step. */
   font-size: clamp(
@@ -310,7 +322,7 @@ For commercial licensing, please contact support@quantumnous.com
     var(--type-display-fluid, 7.8vw),
     var(--type-display-max)
   );
-  font-weight: 400;
+  font-weight: var(--type-heading-weight);
   line-height: var(--type-heading-leading);
   letter-spacing: var(--type-display-tracking);
   text-wrap: balance;
@@ -319,8 +331,8 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 @utility type-heading-lg {
-  font-size: clamp(2.25rem, 5.4vw, 4.875rem);
-  font-weight: 400;
+  font-size: clamp(2rem, 4.2vw, 3.75rem);
+  font-weight: var(--type-heading-weight);
   line-height: var(--type-heading-leading);
   letter-spacing: var(--type-display-tracking);
   text-wrap: balance;
@@ -329,15 +341,15 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 @utility type-heading {
-  font-size: 3rem;
-  font-weight: 400;
+  font-size: 2rem;
+  font-weight: var(--type-heading-weight);
   line-height: var(--type-heading-leading);
   letter-spacing: -0.035em;
 }
 
 @utility type-heading-sm {
-  font-size: clamp(2.25rem, 4vw, 2.625rem);
-  font-weight: 400;
+  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
+  font-weight: var(--type-heading-weight);
   line-height: 1.2;
   letter-spacing: var(--type-display-tracking);
   text-wrap: balance;
@@ -346,27 +358,27 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 @utility type-subheading {
-  font-size: 2.25rem;
-  font-weight: 400;
+  font-size: 1.5rem;
+  font-weight: var(--type-heading-weight);
   line-height: 1.2;
 }
 
 @utility type-heading-xs {
-  font-size: 1.6875rem;
-  font-weight: 500;
+  font-size: 1.25rem;
+  font-weight: var(--type-heading-weight);
   line-height: 1.2;
 }
 
 @utility type-heading-2xs {
-  font-size: 1.5rem;
-  font-weight: 500;
+  font-size: 1.125rem;
+  font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.02em;
 }
 
-/* Public-page prose: 18px white. */
+/* Public-page prose. */
 @utility type-body {
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: var(--type-body-weight);
   line-height: var(--type-body-leading);
   text-wrap: pretty;
@@ -383,7 +395,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 /* Table headers, field labels and group names. */
 @utility type-label {
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.04em;
@@ -393,8 +405,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 /* Large figures: balances, percentages, counts. */
 @utility type-figure {
-  font-size: clamp(2.25rem, 4vw, 3rem);
-  font-weight: 400;
+  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
+  font-weight: var(--type-heading-weight);
   line-height: 1.1;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;

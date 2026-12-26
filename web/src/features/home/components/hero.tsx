@@ -17,62 +17,89 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import type { Ref } from 'react'
+import { Check, Sparkle } from 'lucide-react'
+import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BearOrbit } from '@/components/bear-orbit'
+import { Button } from '@/components/ui/button'
 import { HolidayPile } from '@/features/holiday'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { cn } from '@/lib/utils'
 
+import type { Vendor } from '../lib/popular-models'
 import { StartButton } from './start-button'
+import { VendorStrip } from './vendor-strip'
 
-export function Hero(props: { formationRef: Ref<HTMLDivElement> }) {
+export function Hero(props: {
+  vendors: Vendor[]
+  bearRef: RefObject<HTMLDivElement | null>
+  bearPicture: boolean
+}) {
   const { t } = useTranslation()
   const { systemName } = useSystemConfig()
 
   return (
-    <section className='relative mx-auto flex min-h-svh w-full max-w-7xl flex-col px-4 pt-(--public-header-height) md:px-9 lg:flex-row lg:items-center'>
-      <div className='@container relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:pt-0 lg:pb-(--public-header-height)'>
-        {/* The slogan is two sentences, one to a line: the size follows the
-            column. Chinese and Japanese lines are shorter, so larger; French
-            lines are longer, so smaller. */}
-        <h1
-          className={cn(
-            'type-display relative [--type-display-max:6rem] [--type-display-min:2rem]',
-            '[--type-display-fluid:11.5cqi] [:lang(fr)_&]:[--type-display-fluid:9.2cqi] [:lang(ja)_&]:[--type-display-fluid:13cqi] [:lang(zh)_&]:[--type-display-fluid:18cqi]'
-          )}
-        >
-          <HolidayPile kind='text' />
-          <span className='block'>{t('Stronger models.')}</span>{' '}
-          <span className='block'>{t('Smaller bills.')}</span>
-        </h1>
-        <p className='type-eyebrow text-warning mt-9'>
-          {/* A name keeps its own capitals. */}
-          <span className='normal-case'>{systemName}</span>
-          <span aria-hidden='true'> · </span>
-          {t('AI API subscription')}
-        </p>
-        <p className='type-body mt-3 max-w-110'>
-          {t(
-            'One key and one address for every model on this site, at a fixed price. When your quota runs out, you can keep going on your balance.'
-          )}
-        </p>
-        <div className='mt-9 flex flex-wrap items-center gap-x-6 gap-y-3'>
-          <StartButton />
-          <Link
-            to='/plans'
-            className='type-eyebrow hover:text-warning py-3 transition-colors'
+    <section className='flex min-h-svh flex-col overflow-x-clip pt-(--public-header-height)'>
+      <div className='relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 md:px-9 lg:flex-row lg:items-center'>
+        <div className='@container relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:py-15'>
+          <p className='type-eyebrow text-primary flex items-center gap-2'>
+            <Sparkle aria-hidden='true' className='size-4 fill-current' />
+            <span>
+              {/* A name keeps its own capitals. */}
+              <span className='normal-case'>{systemName}</span>
+              <span aria-hidden='true'> · </span>
+              {t('AI API subscription')}
+            </span>
+          </p>
+          {/* The slogan is two sentences, one to a line: the size follows the
+              column. Chinese and Japanese lines are shorter, so larger; French
+              lines are longer, so smaller. */}
+          <h1
+            className={cn(
+              'type-display relative mt-6 [--type-display-max:6rem] [--type-display-min:2rem]',
+              '[--type-display-fluid:12.5cqi] [:lang(fr)_&]:[--type-display-fluid:9.2cqi] [:lang(ja)_&]:[--type-display-fluid:13cqi] [:lang(ru)_&]:[--type-display-fluid:11.8cqi] [:lang(vi)_&]:[--type-display-fluid:11.3cqi] [:lang(zh)_&]:[--type-display-fluid:18cqi]'
+            )}
           >
-            {t('See plans')}
-          </Link>
+            <HolidayPile kind='text' />
+            <span className='block'>{t('Stronger models.')}</span>{' '}
+            <span className='slogan-accent block w-fit'>
+              {t('Smaller bills.')}
+            </span>
+          </h1>
+          <p className='type-body mt-6 max-w-120'>
+            {t(
+              'One key and one address for every model on this site, at a fixed price. When your quota runs out, you can keep going on your balance.'
+            )}
+          </p>
+          <div className='mt-9 flex flex-wrap items-center gap-3'>
+            <StartButton />
+            <Button size='lg' variant='outline' render={<Link to='/plans' />}>
+              {t('See plans')}
+            </Button>
+          </div>
+          <ul className='mt-9 flex flex-col gap-2.5 text-sm'>
+            {[
+              t('Low price and stable, 99.99% average SLA'),
+              t('100% official sources, never faked, checked 24 hours a day'),
+            ].map((promise) => (
+              <li key={promise} className='flex items-start gap-2.5'>
+                <Check
+                  aria-hidden='true'
+                  className='text-primary mt-0.5 size-4 shrink-0'
+                />
+                <span className='min-w-0'>{promise}</span>
+              </li>
+            ))}
+          </ul>
         </div>
+        <BearOrbit
+          stageRef={props.bearRef}
+          empty={!props.bearPicture}
+          className='-mx-4 h-96 md:-mx-9 md:h-120 lg:absolute lg:inset-y-0 lg:left-[40%] lg:mx-0 lg:my-auto lg:h-full lg:max-h-170 lg:w-[74%]'
+        />
       </div>
-      {/* Room for the particles, which are drawn behind the page. */}
-      <div
-        ref={props.formationRef}
-        aria-hidden='true'
-        className='min-h-84 flex-1 lg:absolute lg:top-(--public-header-height) lg:-right-[4%] lg:bottom-0 lg:w-[58%]'
-      />
+      <VendorStrip vendors={props.vendors} />
     </section>
   )
 }

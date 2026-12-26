@@ -32,11 +32,12 @@ import { UserOverview } from '..'
 
 function renderOverview(
   overview: Partial<SubscriptionOverview>,
-  keys: { id: number; name: string; key: string; status: number }[] = []
+  keys: { id: number; name: string; key: string; status: number }[] = [],
+  plans: unknown[] = []
 ) {
   renderPage(() => <UserOverview />, {
     '/api/subscription/overview': makeOverview(overview),
-    '/api/subscription/plans': [],
+    '/api/subscription/plans': plans,
     '/api/subscription/usage/days': [
       {
         day: '2026-12-24',
@@ -74,13 +75,53 @@ it('opens the plans after the default key was copied', async () => {
   ).not.toBeInTheDocument()
 })
 
+it('offers the plan cards in the plan step, without the rest of the plans page', async () => {
+  const user = userEvent.setup()
+  const plans = ['Starter', 'Pro'].map((title, index) => ({
+    plan: {
+      id: index + 1,
+      title,
+      level_rank: index + 1,
+      recommended: title === 'Pro',
+      period_prices: { month: { price: 10 * (index + 1), enabled: true } },
+      window_5h_quota: 1000,
+      window_week_quota: 10_000,
+      window_month_quota: 40_000,
+      max_concurrency: 5,
+      rpm: 60,
+    },
+    models: ['gpt-5'],
+    model_count: 1,
+  }))
+  renderOverview(
+    {},
+    [{ id: 1, name: 'default', key: 'ab****yz', status: 1 }],
+    plans
+  )
+
+  expect(
+    await screen.findByRole('button', { name: 'Create API Key' })
+  ).toBeVisible()
+  await user.click(await screen.findByRole('button', { name: 'Copy key' }))
+  expect(await screen.findByRole('button', { name: 'Get Pro' })).toBeVisible()
+  await user.click(screen.getByRole('tab', { name: 'Starter' }))
+
+  expect(screen.getByRole('region', { name: 'Starter' })).toHaveTextContent(
+    '$10'
+  )
+  expect(screen.queryByText('All plans compared')).not.toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Top up first and pay as you go' })
+  ).toBeVisible()
+})
+
 it('offers to create a key when every key was deleted', async () => {
   renderOverview({
     onboarding: { has_key: false, has_subscription: false, has_request: false },
   })
 
   await userEvent.click(
-    await screen.findByRole('button', { name: 'Create key' })
+    await screen.findByRole('button', { name: 'Create API Key' })
   )
 
   expect(
@@ -88,7 +129,7 @@ it('offers to create a key when every key was deleted', async () => {
   ).toBeVisible()
 })
 
-it("shows today's usage and no buttons to act in normal use", async () => {
+it("shows today's usage and only the way to one more key in normal use", async () => {
   renderOverview({
     subscription: makeSubscription(),
     onboarding: { has_key: true, has_subscription: true, has_request: true },
@@ -98,6 +139,7 @@ it("shows today's usage and no buttons to act in normal use", async () => {
   expect(
     screen.queryByText('Three steps to your first request')
   ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Create API Key' })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Upgrade' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Renew' })).toBeNull()
 })

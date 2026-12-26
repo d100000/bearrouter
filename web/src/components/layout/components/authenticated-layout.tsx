@@ -61,7 +61,10 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
 
   return (
     <SearchProvider>
-      <SidebarProvider defaultOpen={defaultOpen} className='flex-col'>
+      <SidebarProvider
+        defaultOpen={defaultOpen}
+        className='console-page flex-col'
+      >
         <SkipToMain />
         <AppHeader />
         <div className='flex min-h-0 w-full flex-1'>
@@ -73,7 +76,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
               '@container/content',
               'h-[calc(100svh-var(--app-header-height,0px))]',
               // Its own stacking context: decoration lies under the page.
-              'isolate min-h-0 overflow-hidden'
+              'isolate min-h-0 overflow-hidden bg-transparent'
             )}
           >
             <HolidayProvider area={compact ? 'admin' : 'console'}>

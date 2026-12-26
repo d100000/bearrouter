@@ -16,10 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  getSubscriptionBadgeKind,
+  type OwnSubscription,
+  type SubscriptionBadgeKind,
+} from '@/features/plans'
 import type { PricingModel } from '@/features/pricing/types'
 
 /**
- * The models the home page lists, from a list already in recommended order:
+ * The models the example request offers, from a list already in recommended order:
  * the first model of every vendor, then the rest in order, so that one vendor
  * with many models does not fill the list.
  */
@@ -42,7 +47,45 @@ export function pickPopularModels(
   return [...first, ...rest].slice(0, count)
 }
 
-/** How many vendors the models come from; models without one are left out. */
-export function countVendors(models: readonly PricingModel[]): number {
-  return new Set(models.map((model) => model.vendor_name).filter(Boolean)).size
+export type Vendor = { name: string; icon?: string; models: PricingModel[] }
+
+/** The vendors the models come from, in order; models without one are left out. */
+export function listVendors(models: readonly PricingModel[]): Vendor[] {
+  const vendors = new Map<string, Vendor>()
+  for (const model of models) {
+    const name = model.vendor_name
+    if (!name) continue
+    const vendor = vendors.get(name)
+    if (vendor) {
+      vendor.models.push(model)
+      continue
+    }
+    vendors.set(name, {
+      name,
+      icon: model.vendor_icon || model.icon,
+      models: [model],
+    })
+  }
+  return [...vendors.values()]
+}
+
+/** From the best way to pay for a model to the last one. */
+const BADGE_ORDER: SubscriptionBadgeKind[] = [
+  'mine',
+  'eligible',
+  'upgrade',
+  'balance',
+]
+
+/** How a vendor's models are paid for, by the best of them. */
+export function getVendorBadgeKind(
+  vendor: Vendor,
+  own: OwnSubscription | null
+): SubscriptionBadgeKind {
+  const kinds = new Set(
+    vendor.models.map((model) =>
+      getSubscriptionBadgeKind(model.model_name, model.subscription, own)
+    )
+  )
+  return BADGE_ORDER.find((kind) => kinds.has(kind)) ?? 'balance'
 }

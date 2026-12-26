@@ -81,14 +81,19 @@ export class PointerTrail {
     this.points = this.points.filter((point) => point.strength > 0.01)
   }
 
-  /** Fill `places` with x, y, strength and `speeds` with dx, dy per point. */
-  write(places: Float32Array, speeds: Float32Array) {
+  /**
+   * Fill `places` with x, y, strength and `speeds` with dx, dy per point.
+   *
+   * @returns How many points were written.
+   */
+  write(places: Float32Array, speeds: Float32Array): number {
     places.fill(0)
     speeds.fill(0)
     for (const [index, point] of this.points.entries()) {
       places.set([point.x, point.y, point.strength], index * 3)
       speeds.set([point.dx, point.dy], index * 2)
     }
+    return this.points.length
   }
 
   private add(point: TrailPoint) {

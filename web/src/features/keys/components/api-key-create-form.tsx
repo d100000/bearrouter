@@ -33,6 +33,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -131,6 +132,11 @@ function CreateFormFields(
               <FormControl>
                 <Input {...field} maxLength={50} autoComplete='off' />
               </FormControl>
+              <FormDescription>
+                {t(
+                  'Any name works. One key per app shows what each app spends.'
+                )}
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

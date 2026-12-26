@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { Row, Table } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -39,6 +38,7 @@ For commercial licensing, please contact support@quantumnous.com
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BearMark } from '@/components/bear-mark'
 import {
   Empty,
   EmptyDescription,
@@ -163,8 +163,8 @@ export function DataTableCardGrid<TData>(props: DataTableCardGridProps<TData>) {
       <div className='p-6'>
         <Empty className='border-none p-0'>
           <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              {props.emptyIcon ?? <Database className='size-6' />}
+            <EmptyMedia variant={props.emptyIcon ? 'icon' : 'default'}>
+              {props.emptyIcon ?? <BearMark />}
             </EmptyMedia>
             <EmptyTitle>{resolvedEmptyTitle}</EmptyTitle>
             <EmptyDescription>{resolvedEmptyDescription}</EmptyDescription>

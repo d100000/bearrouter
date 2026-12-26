@@ -332,6 +332,7 @@ func MembershipTables() []any {
 		&UserModelRatio{},
 		&SubscriptionCommission{},
 		&SubscriptionUsageDay{},
+		&TokenUsageDay{},
 		&UsageFact{},
 		&UsageSource{},
 		&RankingHeat{},

@@ -24,25 +24,26 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
-  PlanCards,
+  PlansView,
   publicPlansQueryOptions,
   type PlanPeriod,
+  type PlansSearch,
+  type PlansVariant,
 } from '@/features/plans'
 
-import type { SubscriptionCheckout } from '../hooks/use-subscription-checkout'
-
 type PlanChooserProps = {
-  checkout: SubscriptionCheckout
-  /** Billing period to start with. */
+  /** Billing period to start with; a month unless a link asks for another. */
   period?: PlanPeriod
-  compact?: boolean
+  variant: PlansVariant
 }
 
-/** The plans on sale; choosing one opens its checkout. */
+/** The plans on sale, as on the plans page; buying one opens its checkout. */
 export function PlanChooser(props: PlanChooserProps) {
   const { t } = useTranslation()
   const query = useQuery(publicPlansQueryOptions)
-  const [period, setPeriod] = useState<PlanPeriod>(props.period ?? 'month')
+  const [choice, setChoice] = useState<PlansSearch>({
+    period: props.period ?? 'month',
+  })
 
   if (query.isPending) return <Skeleton className='h-80 w-full' />
   if (query.isError) {
@@ -62,12 +63,11 @@ export function PlanChooser(props: PlanChooserProps) {
     )
   }
   return (
-    <PlanCards
+    <PlansView
       plans={query.data}
-      period={period}
-      onPeriodChange={setPeriod}
-      onSelect={props.checkout.openNew}
-      compact={props.compact}
+      value={choice}
+      onChange={setChoice}
+      variant={props.variant}
     />
   )
 }

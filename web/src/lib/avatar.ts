@@ -30,7 +30,8 @@ function hashString(value: string): number {
 
 export function getUserAvatarStyle(name: string): UserAvatarStyle {
   const hash = hashString(name)
-  const hue = hash % 360
+  // From blue over the violet of the brand to pink.
+  const hue = 215 + (hash % 120)
   const saturation = 54 + (hash % 8)
   // Light enough for black letters in every hue; white fails on yellow.
   const lightness = 69 + ((hash >> 4) % 8)

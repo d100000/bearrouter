@@ -23,6 +23,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 @import './theme.css';
 @import './plan-card.css';
+@import './brand.css';
 
 @layer base {
   :root {
@@ -41,7 +42,7 @@ For commercial licensing, please contact support@quantumnous.com
 
   @media (min-width: 640px) {
     :root {
-      --dialog-padding: 2.25rem;
+      --dialog-padding: 1.5rem;
     }
   }
 }
@@ -117,7 +118,7 @@ For commercial licensing, please contact support@quantumnous.com
   body {
     @apply bg-background text-foreground min-h-svh w-full;
     font-family: var(--font-body);
-    font-size: 1rem;
+    font-size: var(--text-sm);
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
     /* No `antialiased`: on macOS it thins light text on black. */

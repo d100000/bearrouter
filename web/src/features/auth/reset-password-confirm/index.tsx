@@ -33,7 +33,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
 
-import { AuthLayout } from '../auth-layout'
+import { AuthHeading, AuthLayout } from '../auth-layout'
 
 export type ResetPasswordSearchParams = {
   email?: string
@@ -113,14 +113,13 @@ export function ResetPasswordConfirm({
   return (
     <AuthLayout>
       <div className='w-full space-y-8'>
-        <div className='space-y-2'>
-          <h2 className='type-heading-sm'>{t('Reset password')}</h2>
-          <p className='text-muted-foreground text-sm'>
+        <AuthHeading title={t('Reset password')}>
+          <p>
             {newPassword
               ? t('auth.resetPasswordConfirm.success')
               : t('auth.resetPasswordConfirm.description')}
           </p>
-        </div>
+        </AuthHeading>
 
         <div className='space-y-4'>
           {!isValidResetLink && (

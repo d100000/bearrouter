@@ -34,8 +34,9 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { PLAN_PERIODS, PlanQuotaDeal } from '@/features/plans'
 import { getCurrencyLabel } from '@/lib/currency'
-import { getEditableQuotaStep } from '@/lib/format'
+import { getEditableQuotaStep, parseQuotaFromDollars } from '@/lib/format'
 
 import { LocalizedFields, PeriodPriceFields } from '../admin-ui'
 import { useSubscriptionModels } from '../hooks/use-admin-plans'
@@ -112,6 +113,19 @@ function SwitchField(props: {
   )
 }
 
+/** The discount visitors will read, from the prices and quota as typed. */
+function QuotaDeals() {
+  const { watch } = useFormContext<PlanFormValues>()
+  const [prices, amount] = watch(['period_prices', 'window_month_amount'])
+  const plan = {
+    period_prices: prices,
+    window_month_quota: parseQuotaFromDollars(Number(amount) || 0),
+  }
+  return PLAN_PERIODS.map((period) => (
+    <PlanQuotaDeal key={period} plan={plan} period={period} />
+  ))
+}
+
 /** Name, position and price: what a visitor sees when choosing a plan. */
 export function PlanOfferFields() {
   const { t } = useTranslation()
@@ -152,6 +166,7 @@ export function PlanOfferFields() {
       <SideDrawerSection>
         <h3 className='text-base font-normal'>{t('Price')}</h3>
         <PeriodPriceFields />
+        <QuotaDeals />
         <NumberField
           name='commission_ratio'
           label={t('Referral commission (%)')}

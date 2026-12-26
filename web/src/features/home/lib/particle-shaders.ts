@@ -18,6 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { TRAIL_LENGTH } from './pointer-trail'
 
+/** Routes the shader can follow, and the points it knows of each. */
+export const MAX_ROUTES = 8
+export const ROUTE_POINTS = 16
+
 /** Distance from the viewer to the page, in half screen heights. */
 const CAMERA = 3.2
 
@@ -26,13 +30,11 @@ precision highp float;
 
 in vec3 aCorner;
 in vec3 aEdge;
-in vec3 aBrain;
-in vec3 aBrainNormal;
-in vec3 aBrainColor;
-in float aBrainSize;
-in vec3 aBulb;
-in vec3 aBulbNormal;
-in vec3 aBulbColor;
+in vec3 aBear;
+in vec3 aNormal;
+in vec3 aColor;
+in float aSize;
+in vec3 aFigure;
 in vec3 aField;
 in float aLoose;
 in vec4 aRandom;
@@ -42,12 +44,14 @@ uniform float uAspect;
 uniform float uPixels;     // half the screen height in device pixels
 uniform float uRatio;      // device pixels per CSS pixel
 uniform float uScroll;     // screens scrolled
-uniform float uVisible;    // brightness of the whole swarm
-uniform vec2 uForm;        // how complete the brain and the bulb are
-uniform vec3 uBrainPlace;  // x, y, size
-uniform vec3 uBulbPlace;
+uniform vec3 uForm;        // how complete the bear, the routes and the figure are
+uniform vec3 uBearPlace;   // x, y, size
+uniform vec3 uFigurePlace;
+uniform int uRouteCount;
+uniform vec2 uRoutes[${MAX_ROUTES * ROUTE_POINTS}];
 uniform vec2 uTurn;        // yaw and pitch
 uniform bool uStill;
+uniform int uTrailCount;
 uniform vec3 uTrail[${TRAIL_LENGTH}];
 uniform vec2 uTrailSpeed[${TRAIL_LENGTH}];
 
@@ -74,71 +78,88 @@ float stagger(float form, float delay) {
   return t * t * (3.0 - 2.0 * t);
 }
 
+// A place on the block's own route, spread a little to its sides.
+vec3 followRoute(float along) {
+  int route = int(aRandom.y * float(uRouteCount)) * ${ROUTE_POINTS};
+  float place = along * ${(ROUTE_POINTS - 1).toFixed(1)};
+  int point = min(int(place), ${ROUTE_POINTS - 2});
+  vec2 from = uRoutes[route + point];
+  vec2 to = uRoutes[route + point + 1];
+  vec2 way = normalize(to - from + 1e-5);
+  float side = (fract(aRandom.x * 7.0) - 0.5) * 0.045 * sin(along * 3.1416);
+  return vec3(mix(from, to, place - float(point)) + vec2(-way.y, way.x) * side, 0.0);
+}
+
 void main() {
-  float brain = stagger(uForm.x, aRandom.x) * (1.0 - aLoose);
-  float bulb = stagger(uForm.y, aRandom.x) * (1.0 - aLoose);
+  // How much each formation holds the block: the bear, a route, the figure.
+  vec3 hold = vec3(
+    stagger(uForm.x, aRandom.x),
+    uRouteCount > 0 ? stagger(uForm.y, aRandom.x) : 0.0,
+    stagger(uForm.z, aRandom.x)
+  );
   if (uStill) {
-    brain = uForm.x >= uForm.y ? 1.0 - aLoose : 0.0;
-    bulb = 1.0 - aLoose - brain;
+    float strongest = max(uForm.x, max(uForm.y, uForm.z));
+    hold = strongest <= 0.0 ? vec3(0.0)
+      : uForm.x == strongest ? vec3(1.0, 0.0, 0.0)
+      : uForm.y == strongest ? vec3(0.0, 1.0, 0.0)
+      : vec3(0.0, 0.0, 1.0);
   }
-  float formed = max(brain, bulb);
+  hold *= 1.0 - aLoose;
+  hold /= max(1.0, hold.x + hold.y + hold.z);
+  float formed = hold.x + hold.y + hold.z;
+  float loose = 1.0 - formed;
 
-  // Loose field: slow drift, nearer particles scroll faster.
+  // Burst: all over the screen at every depth, drifting slowly. Nearer blocks
+  // scroll faster and come back at the other edge.
   float near = aField.z * 0.5 + 0.5;
-  vec3 field = vec3(
-    aField.x * (uAspect + 0.5),
-    aField.y * 2.1 + aLoose * uScroll * (0.08 + 0.16 * near),
-    aLoose > 0.5 ? mix(-0.6, 2.1, near * near) : mix(-1.6, 1.3, near)
-  );
+  near *= near;
+  float depthAt = mix(-1.5, 1.7, near);
   vec4 phase = aRandom * 6.2832;
-  field += 0.09 * vec3(
-    sin(uTime * 0.21 + phase.x),
-    sin(uTime * 0.17 + phase.y),
-    cos(uTime * 0.13 + phase.z)
+  vec2 spread = vec2(
+    aField.x * (uAspect + 0.1),
+    mod(aField.y * 1.15 + uScroll * (0.12 + 0.5 * near) + 1.15, 2.3) - 1.15
+  );
+  spread += 0.05 * sin(vec2(uTime * 0.21, uTime * 0.17) + phase.xy);
+  vec3 field = vec3(
+    spread * (${CAMERA.toFixed(1)} - depthAt) / ${CAMERA.toFixed(1)},
+    depthAt
   );
 
-  // The swarm gathers from around its formation and comes apart there, so it
-  // never crosses the text; only the few loose ones float over the page.
-  if (aLoose < 0.5) {
-    vec3 home = uForm.y > 0.0 ? uBulbPlace : uBrainPlace;
-    field = vec3(home.xy, 0.0) + (field * vec3(0.55, 0.5, 0.6)) * home.z;
-  }
+  // The bear breathes a little and turns with time and the pointer; its head
+  // leans to one side, as in the mark.
+  vec3 jitter = 0.016 * sin(vec3(uTime * 0.8) + phase.xyz);
+  vec3 bearAt = aBear * (1.0 + 0.012 * sin(uTime * 0.9)) + jitter;
+  vec3 normal = aNormal;
+  bearAt.xy = turn(0.12) * bearAt.xy;
+  normal.xy = turn(0.12) * normal.xy;
+  bearAt = orient(bearAt, uTurn.x, uTurn.y);
+  float facing = orient(normal, uTurn.x, uTurn.y).z;
+  bearAt = bearAt * uBearPlace.z + vec3(uBearPlace.xy, 0.0);
 
-  // Formations breathe a little and turn with time and the pointer.
-  float breathe = 1.0 + 0.012 * sin(uTime * 0.9);
-  vec3 jitter = 0.012 * sin(vec3(uTime * 0.8) + phase.xyz);
-  vec3 brainAt = orient(aBrain * breathe + jitter, uTurn.x + 0.72, uTurn.y);
-  vec3 bulbAt = orient(aBulb * breathe + jitter, uTurn.x * 1.6 + uTime * 0.12, uTurn.y);
-  vec3 brainNormal = orient(aBrainNormal, uTurn.x + 0.72, uTurn.y);
-  vec3 bulbNormal = orient(aBulbNormal, uTurn.x * 1.6 + uTime * 0.12, uTurn.y);
-  brainAt = brainAt * uBrainPlace.z + vec3(uBrainPlace.xy, 0.0);
-  bulbAt = bulbAt * uBulbPlace.z + vec3(uBulbPlace.xy, 0.0);
+  // Requests on their way to a model, each at its own pace.
+  float along = fract(aRandom.z + uTime * (0.07 + 0.09 * aRandom.w));
+  vec3 routeAt = uRouteCount > 0 ? followRoute(along) : bearAt;
 
-  vec3 center = mix(mix(field, brainAt, brain), bulbAt, bulb);
-  // Travel along an arc between two places.
-  float travel = uStill
-    ? 0.0
-    : 4.0 * max(formed * (1.0 - formed), bulb * (1.0 - bulb));
-  center += travel * 0.22 * vec3(
-    sin(phase.y + uTime * 0.6),
-    cos(phase.z + uTime * 0.5),
-    sin(phase.w + uTime * 0.4)
-  );
+  vec3 figureAt = orient(aFigure + jitter * 0.4, uTurn.x * 0.8, uTurn.y * 0.8);
+  figureAt = figureAt * uFigurePlace.z + vec3(uFigurePlace.xy, 0.0);
 
-  // Which shape a particle belongs to: 0 brain, 1 bulb.
-  float kind = uForm.y > 0.0 ? clamp(bulb + 1.0 - brain, 0.0, 1.0) : 0.0;
-  float facing = mix(brainNormal.z, bulbNormal.z, kind);
+  vec3 center = field * loose
+    + bearAt * hold.x + routeAt * hold.y + figureAt * hold.z;
+  // Coming apart is a burst: out from the middle and towards the viewer.
+  float burst = uStill ? 0.0 : 4.0 * formed * loose * (1.0 - aLoose);
+  center.z += burst * aRandom.y * 0.9;
+  center.xy += burst * 0.3 * vec2(cos(phase.w), sin(phase.w)) * aRandom.z;
 
-  // Coming apart, most of the swarm goes out and the rest drifts away.
-  float fieldAlpha = aRandom.w < 0.3 ? 0.5 : 0.0;
-  float shapeAlpha = 0.95 * smoothstep(-0.2, 0.5, facing);
-  // The bulb is glass: bright at the outline, clear in the middle.
-  if (kind > 0.5 && length(aBulb.xz) > 0.2 && aBulb.y > -0.3) {
-    shapeAlpha *= mix(1.0, 0.5, smoothstep(0.35, 0.95, facing));
-  }
-  float alpha = mix(fieldAlpha, shapeAlpha, smoothstep(0.0, 0.45, formed));
-  alpha = mix(alpha, 0.42, aLoose) * uVisible;
-  if (uStill && aLoose < 0.5) alpha *= max(uForm.x, uForm.y);
+  // In a burst and on the routes some of the blocks go out: fewer say more.
+  float traveller = aRandom.w < 0.3 ? 1.0 : 0.0;
+  // A narrow screen gets fewer, so that its text stays easy to read.
+  float scattered = aRandom.w < clamp(0.19 * uAspect, 0.12, 0.3) ? 1.0 : 0.0;
+  float ends = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.94, along);
+  float alpha = loose * max(aLoose * 0.5, scattered * mix(0.3, 0.8, near))
+    + hold.x * 0.95 * smoothstep(-0.2, 0.4, facing)
+    + hold.y * 0.95 * traveller * ends
+    + hold.z * 0.95;
+  if (uStill && aLoose < 0.5) alpha *= max(uForm.x, max(uForm.y, uForm.z));
   // Too faint to see: no further work and nothing to draw.
   if (alpha < 0.05) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -150,8 +171,8 @@ void main() {
   float hover = 0.0;
   vec2 push = vec2(0.0);
   for (int i = 0; i < ${TRAIL_LENGTH}; i++) {
+    if (i >= uTrailCount) break;
     float strength = uTrail[i].z;
-    if (strength <= 0.0) continue;
     vec2 away = seen - uTrail[i].xy;
     float reach = strength * exp(-dot(away, away) / 0.05);
     hover += reach;
@@ -161,20 +182,18 @@ void main() {
   center.xy += push / max(1.0, length(push) / 0.16);
   center.z += hover * 0.3;
 
-  // Facing away from the viewer: small and faint, so the shape reads as solid.
+  // Facing away from the viewer: small and faint, so the bear reads as solid.
   float front = smoothstep(-0.1, 0.75, facing);
-  float shapeSize = mix(aBrainSize, 0.85, kind)
-    * mix(0.42, 1.0, front) * (0.8 + 0.4 * aRandom.y);
-  float place = mix(uBrainPlace.z, uBulbPlace.z, kind);
-  float size = mix(
-    0.007 + 0.011 * aRandom.y * aRandom.y,
-    0.0138 * place * shapeSize,
-    formed
-  );
-  size = mix(size, 0.014 + 0.02 * aRandom.z, aLoose) * (1.0 + 1.9 * hover);
+  float varied = aRandom.y * aRandom.y;
+  float size = loose * (0.006 + 0.02 * varied * aRandom.y)
+    + hold.x * 0.026 * uBearPlace.z * aSize
+      * mix(0.45, 1.0, front) * (0.8 + 0.4 * aRandom.y)
+    + hold.y * (0.005 + 0.008 * varied)
+    + hold.z * 0.0185 * uFigurePlace.z * (0.75 + 0.5 * aRandom.y);
+  size = mix(size, 0.014 + 0.02 * aRandom.z, aLoose) * (1.0 + 1.6 * hover);
 
   float tumble = uStill ? 0.0 : uTime * (aRandom.z - 0.5);
-  float settled = formed * 0.85;
+  float settled = (hold.x + hold.z) * 0.85;
   float yaw = mix(phase.z + tumble, uTurn.x * 0.6 + (aRandom.z - 0.5) * 1.4, settled);
   float roll = mix(phase.w + tumble * 0.7, (aRandom.w - 0.5) * 0.7, settled);
   vec3 corner = aCorner;
@@ -190,9 +209,16 @@ void main() {
     depth
   );
 
-  vAlpha = min(1.0, alpha + hover * 0.6 * uVisible);
+  vAlpha = min(1.0, alpha + hover * 0.6);
 
-  vColor = mix(aBrainColor, aBulbColor, bulb);
+  // Away from the bear the dark blocks of its screen light up. The figure runs
+  // from the light half of the slogan to the dark one, with sparks of amber.
+  vec3 lit = max(aColor, vec3(0.5, 0.32, 0.9));
+  float height = clamp(aFigure.y * 2.0 + 0.5, 0.0, 1.0);
+  vec3 figure = aRandom.w < 0.2
+    ? vec3(1.0, 0.78, 0.2)
+    : mix(vec3(0.5, 0.27, 1.0), vec3(0.93, 0.82, 1.0), height);
+  vColor = aColor * hold.x + lit * (loose + hold.y) + figure * hold.z;
   vColor = mix(vColor, vec3(0.97, 0.95, 1.0), hover * 0.45);
   vEdge = aEdge;
   float pixels = size * uPixels * ${CAMERA.toFixed(1)} / depth;
@@ -251,21 +277,16 @@ void main() {
 `
 
 export const FINISH_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-in vec2 vPlace;
+precision mediump float;
+in highp vec2 vPlace;
 uniform sampler2D uImage;
 uniform sampler2D uGlow;
 uniform sampler2D uWideGlow;
-uniform float uGrain;
 out vec4 color;
 void main() {
   vec3 light = texture(uImage, vPlace).rgb;
   light += texture(uGlow, vPlace).rgb * 0.3;
   light += texture(uWideGlow, vPlace).rgb * 0.42;
-  float grain = fract(
-    sin(dot(gl_FragCoord.xy + uGrain, vec2(12.9898, 78.233))) * 43758.5453
-  );
-  light *= 0.93 + 0.14 * grain;
   // Keep the hue where many lines overlap instead of clipping to yellow.
   light /= max(1.0, max(light.r, max(light.g, light.b)));
   color = vec4(light, 1.0);

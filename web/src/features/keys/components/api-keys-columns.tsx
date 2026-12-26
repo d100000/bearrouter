@@ -39,6 +39,7 @@ import {
   ApiKeyActivityCell,
   ApiKeyTimestampCell,
 } from './api-key-timestamp-cell'
+import { ApiKeyRpmCell, ApiKeySpendCell } from './api-key-usage-cell'
 import {
   ApiKeyCell,
   IpRestrictionsCell,
@@ -112,7 +113,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         cell: ({ row }) => (
           <span className='font-medium'>{row.getValue('name')}</span>
         ),
-        size: 140,
+        size: 105,
         meta: { mobileTitle: true },
       },
       {
@@ -127,12 +128,12 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
               label={t(statusConfig.label)}
               variant={statusConfig.variant}
               copyable={false}
-              className='-ml-1.5'
+              className='-ml-1.5 min-w-max'
             />
           )
         },
         filterFn: (row, id, value) => value.includes(String(row.getValue(id))),
-        size: 100,
+        size: 76,
         meta: { mobileBadge: true },
       },
       {
@@ -141,15 +142,29 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         header: t('API Key'),
         cell: ({ row }) => <ApiKeyCell apiKey={row.original} />,
         enableSorting: false,
-        size: 240,
+        size: 195,
+      },
+      {
+        id: 'rpm',
+        header: t('RPM'),
+        cell: ({ row }) => <ApiKeyRpmCell apiKey={row.original} />,
+        enableSorting: false,
+        size: 56,
+      },
+      {
+        id: 'spend',
+        header: `${t('Usage')} (${quotaUnit})`,
+        cell: ({ row }) => <ApiKeySpendCell apiKey={row.original} />,
+        enableSorting: false,
+        size: 112,
       },
       {
         id: 'quota',
         accessorKey: 'remain_quota',
         header: `${t('Quota')} (${quotaUnit})`,
         cell: ({ row }) => <ApiKeyQuotaCell apiKey={row.original} now={now} />,
-        size: 205,
-        minSize: 205,
+        size: 165,
+        minSize: 165,
       },
       {
         id: 'group',
@@ -193,9 +208,11 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         accessorKey: 'created_time',
         header: t('Time'),
         cell: ({ row }) => (
-          <ApiKeyActivityCell apiKey={row.original} now={now} />
+          <div className='min-w-28'>
+            <ApiKeyActivityCell apiKey={row.original} now={now} />
+          </div>
         ),
-        size: 215,
+        size: 168,
         meta: { mobileHidden: true },
       },
       {
@@ -209,7 +226,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
                 label={t('Never')}
                 variant='neutral'
                 copyable={false}
-                className='-ml-1.5'
+                className='-ml-1.5 min-w-max'
               />
             )
           }
@@ -227,13 +244,14 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
             />
           )
         },
-        size: 130,
+        size: 84,
         meta: { mobileHidden: true },
       },
       {
         id: 'actions',
         header: () => t('Actions'),
         cell: ({ row }) => <DataTableRowActions row={row} />,
+        size: 160,
         meta: { pinned: 'right' as const },
       },
     ]

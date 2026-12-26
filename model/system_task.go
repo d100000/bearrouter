@@ -26,6 +26,8 @@ const (
 	SystemTaskTypeAsyncTaskPoll  = "async_task_poll"
 	SystemTaskTypeChannelBalance = "channel_balance"
 	SystemTaskTypeCleanup        = "system_task_cleanup"
+	// SystemTaskTypeLogRetention deletes request logs past their retention.
+	SystemTaskTypeLogRetention = "log_retention"
 	// SystemTaskTypeAffiliateCommission pays inviters for what their invitees consumed.
 	SystemTaskTypeAffiliateCommission = "affiliate_commission"
 	// SystemTaskTypeInspection writes the daily inspection report.

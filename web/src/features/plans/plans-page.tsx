@@ -25,40 +25,24 @@ import { PublicLayout } from '@/components/layout'
 import { Footer } from '@/components/layout/components/footer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
-import { useMediaQuery } from '@/hooks/use-media-query'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { publicPlansQueryOptions } from './api'
-import { PlansDesktop } from './components/plans-desktop'
-import { PlansPhone } from './components/plans-phone'
-import { getPlanChoice } from './lib/choice'
-import type { PlanPeriod } from './types'
+import { PlansView, type PlansSearch } from './components/plans-view'
 
-/** The choice lives in the address, so going back from the checkout keeps it. */
-export type PlansSearch = { plan?: number; period?: PlanPeriod }
+export type { PlansSearch }
 
 export function PlansPage(props: {
+  /** The choice lives in the address, so going back from the checkout keeps it. */
   search: PlansSearch
   onSearchChange: (search: PlansSearch) => void
 }) {
   const { t } = useTranslation()
-  const isPhone = useMediaQuery('(max-width: 767px)')
   const signedIn = useAuthStore((state) => Boolean(state.auth.user))
   const plansQuery = useQuery(publicPlansQueryOptions)
   // The model list also says which plan the signed-in user holds.
   const { ownSubscription } = usePricingData()
   const plans = plansQuery.data ?? []
-  const current = {
-    currentPlanId: signedIn ? ownSubscription?.plan_id : undefined,
-    currentRank: signedIn ? ownSubscription?.level_rank : undefined,
-  }
-  const choice = getPlanChoice({
-    plans,
-    planId: props.search.plan,
-    period: props.search.period,
-    ...current,
-  })
-  const View = isPhone ? PlansPhone : PlansDesktop
 
   return (
     <PublicLayout showMainContainer={false}>
@@ -76,23 +60,19 @@ export function PlansPage(props: {
         {plansQuery.isError && (
           <ErrorState onRetry={() => void plansQuery.refetch()} />
         )}
-        {plansQuery.isSuccess && !choice && (
+        {plansQuery.isSuccess && plans.length === 0 && (
           <EmptyState
             title={t('No plans on sale yet')}
             description={t('You can already use every model on your balance.')}
           />
         )}
-        {choice && (
-          <View
+        {plans.length > 0 && (
+          <PlansView
             plans={plans}
-            choice={choice}
-            currentPlanId={current.currentPlanId}
-            onPlanChange={(plan) =>
-              props.onSearchChange({ plan, period: choice.period })
-            }
-            onPeriodChange={(period) =>
-              props.onSearchChange({ plan: choice.item.plan.id, period })
-            }
+            value={props.search}
+            onChange={props.onSearchChange}
+            currentPlanId={signedIn ? ownSubscription?.plan_id : undefined}
+            currentRank={signedIn ? ownSubscription?.level_rank : undefined}
           />
         )}
       </main>

@@ -20,6 +20,7 @@ import { api } from '@/lib/api'
 
 import type {
   ApiKey,
+  ApiKeyUsage,
   ApiResponse,
   GetApiKeysParams,
   GetApiKeysResponse,
@@ -58,6 +59,14 @@ export async function searchApiKeys(
 // Get single API key by ID
 export async function getApiKey(id: number): Promise<ApiResponse<ApiKey>> {
   const res = await api.get(`/api/token/${id}`)
+  return res.data
+}
+
+// Requests per minute and charges of the given keys
+export async function getApiKeysUsage(
+  ids: number[]
+): Promise<ApiResponse<ApiKeyUsage[]>> {
+  const res = await api.get(`/api/token/usage?ids=${ids.join(',')}`)
   return res.data
 }
 

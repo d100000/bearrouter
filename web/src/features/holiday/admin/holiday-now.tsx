@@ -76,7 +76,7 @@ export function HolidayNow(props: {
                   date: formatWallClock(props.time, locale),
                 })}
           </p>
-          <p className='flex items-center gap-3 text-2xl leading-tight font-normal sm:text-3xl'>
+          <p className='flex items-center gap-3 text-xl leading-tight font-normal sm:text-2xl'>
             <HolidayDot theme={theme} />
             {t(getStyleLabel(theme))}
           </p>

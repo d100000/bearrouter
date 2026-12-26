@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Link as RouterLink } from '@tanstack/react-router'
 import type { Row } from '@tanstack/react-table'
 import {
   Trash2,
@@ -27,6 +28,7 @@ import {
   Copy,
   Link,
   Loader2,
+  ScrollText,
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -60,6 +62,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { updateApiKeyStatus } from '../api'
 import { API_KEY_STATUS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import { buildAstrLinkImportUrl, getAstrLinkModelGroups } from '../lib'
+import { getKeyLogsSearch } from '../lib/key-logs'
 import { apiKeySchema } from '../types'
 import { useApiKeys } from './api-keys-provider'
 
@@ -307,6 +310,29 @@ export function DataTableRowActions<TData>({
           <Edit />
         </TooltipTrigger>
         <TooltipContent>{t('Edit')}</TooltipContent>
+      </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              nativeButton={false}
+              aria-label={t('View logs')}
+              render={
+                <RouterLink
+                  to='/usage-logs/$section'
+                  params={{ section: 'common' }}
+                  search={getKeyLogsSearch(apiKey, status?.log_max_range_days)}
+                />
+              }
+            />
+          }
+        >
+          <ScrollText />
+        </TooltipTrigger>
+        <TooltipContent>{t('View logs')}</TooltipContent>
       </Tooltip>
 
       <DataTableRowActionMenu

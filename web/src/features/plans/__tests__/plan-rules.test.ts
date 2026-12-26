@@ -27,7 +27,7 @@ import { localizedField, pickLocalized } from '../lib/localized'
 import {
   getBestQuotaSaving,
   getPeriodSavingPercent,
-  getQuotaValueTimes,
+  getQuotaSaving,
 } from '../lib/pricing'
 import { resolvePlanSelection } from '../lib/selection'
 import type { Plan } from '../types'
@@ -102,21 +102,35 @@ describe('getPeriodSavingPercent', () => {
   })
 })
 
-describe('getQuotaValueTimes', () => {
+describe('getQuotaSaving', () => {
   // 500000 quota units are one US dollar.
-  const worth36 = plan({ window_month_quota: 500000 * 36 })
+  const worth36 = plan({
+    window_month_quota: 500000 * 36,
+    period_prices: {
+      month: { price: 9.9, enabled: true },
+      year: { price: 94.8, enabled: true },
+      quarter: { price: 26.7, enabled: false },
+    },
+  })
 
-  it('compares the monthly quota with the price of one month', () => {
-    expect(getQuotaValueTimes(worth36, 'month')).toBe(3.6)
-    expect(getQuotaValueTimes(worth36, 'quarter')).toBe(4)
+  it('compares the monthly quota with the price of one month of the period', () => {
+    // $36 for $9.9 is 27.5% of its worth, $36 for $7.9 is 21.9%.
+    expect(getQuotaSaving(worth36, 'month')).toEqual({
+      percent: 72,
+      tenths: 2.8,
+    })
+    expect(getQuotaSaving(worth36, 'year')).toEqual({
+      percent: 78,
+      tenths: 2.2,
+    })
   })
 
   it('says nothing for an unlimited quota, a period not on sale, or a quota worth no more than the price', () => {
-    expect(getQuotaValueTimes(plan({}), 'month')).toBe(0)
-    expect(getQuotaValueTimes(worth36, 'year')).toBe(0)
+    expect(getQuotaSaving(plan({}), 'month')).toBeNull()
+    expect(getQuotaSaving(worth36, 'quarter')).toBeNull()
     expect(
-      getQuotaValueTimes(plan({ window_month_quota: 500000 * 10 }), 'month')
-    ).toBe(0)
+      getQuotaSaving(plan({ window_month_quota: 500000 * 9 }), 'month')
+    ).toBeNull()
   })
 })
 

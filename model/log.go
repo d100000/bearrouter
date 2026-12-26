@@ -478,6 +478,7 @@ type LogFilter struct {
 	ModelName         string
 	Username          string
 	TokenName         string
+	TokenId           int
 	Channel           int
 	Group             string
 	RequestId         string
@@ -497,6 +498,9 @@ func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
 	}
 	if f.TokenName != "" {
 		tx = tx.Where("logs.token_name = ?", f.TokenName)
+	}
+	if f.TokenId != 0 {
+		tx = tx.Where("logs.token_id = ?", f.TokenId)
 	}
 	if f.RequestId != "" {
 		tx = tx.Where("logs.request_id = ?", f.RequestId)
@@ -685,23 +689,23 @@ type Stat struct {
 	Tpm   int `json:"tpm"`
 }
 
-func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelName string, username string, tokenName string, channel int, group string) (stat Stat, err error) {
-	logs, err := applyExplicitLogTextFilter(LOG_DB, "logs.username", username)
-	if err != nil {
-		return stat, err
-	}
-	return sumUsedQuota(logs, startTimestamp, endTimestamp, modelName, tokenName, channel, group)
+// SumUsedQuota sums the charges of the logs matching filter. Only consumption
+// counts, whatever type the filter asks for.
+func SumUsedQuota(filter LogFilter) (Stat, error) {
+	return sumUsedQuota(LOG_DB, filter)
 }
 
-func SumUserUsedQuota(userId int, startTimestamp, endTimestamp int64, modelName, tokenName string, channel int, group string) (Stat, error) {
+// SumUserUsedQuota is SumUsedQuota for one user's own logs.
+func SumUserUsedQuota(userId int, filter LogFilter) (Stat, error) {
 	if userId <= 0 {
 		return Stat{}, common.NewMessage("Invalid user ID")
 	}
-	return sumUsedQuota(LOG_DB.Where("logs.user_id = ?", userId), startTimestamp, endTimestamp, modelName, tokenName, channel, group)
+	return sumUsedQuota(LOG_DB.Where("logs.user_id = ?", userId), filter)
 }
 
-func sumUsedQuota(logs *gorm.DB, startTimestamp, endTimestamp int64, modelName, tokenName string, channel int, group string) (stat Stat, err error) {
-	filter := LogFilter{Type: LogTypeConsume, ModelName: modelName, TokenName: tokenName, Channel: channel, Group: group}
+func sumUsedQuota(logs *gorm.DB, filter LogFilter) (stat Stat, err error) {
+	startTimestamp, endTimestamp := filter.StartTimestamp, filter.EndTimestamp
+	filter.Type, filter.StartTimestamp, filter.EndTimestamp = LogTypeConsume, 0, 0
 	logs, err = filter.apply(logs.Table("logs"))
 	if err != nil {
 		return stat, err
@@ -754,6 +758,41 @@ func SumUsedToken(logType int, startTimestamp int64, endTimestamp int64, modelNa
 	}
 	tx.Where("type = ?", LogTypeConsume).Scan(&token)
 	return token
+}
+
+// requestLogTypes are the logs of single requests. Top-ups, sign-ins and
+// management records are kept apart from them.
+var requestLogTypes = []int{LogTypeConsume, LogTypeError, LogTypeRefund}
+
+// DeleteRequestLogsBefore removes the logs of requests before a time, limit at
+// a time, and returns how many it deleted.
+func DeleteRequestLogsBefore(ctx context.Context, before int64, limit int) (int64, error) {
+	expired := func() *gorm.DB {
+		return LOG_DB.WithContext(ctx).Model(&Log{}).Where("created_at < ? AND type IN ?", before, requestLogTypes)
+	}
+	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
+		// One mutation rewrites the data parts once; batches would do it each time.
+		var total int64
+		if err := expired().Count(&total).Error; err != nil || total == 0 {
+			return 0, err
+		}
+		return total, LOG_DB.WithContext(ctx).Exec("ALTER TABLE logs DELETE WHERE created_at < ? AND type IN ? SETTINGS mutations_sync = 1", before, requestLogTypes).Error
+	}
+	deleted := int64(0)
+	for {
+		var ids []int
+		if err := expired().Order("created_at, id").Limit(limit).Pluck("id", &ids).Error; err != nil {
+			return deleted, err
+		}
+		if len(ids) == 0 {
+			return deleted, nil
+		}
+		result := LOG_DB.WithContext(ctx).Where("id IN ?", ids).Delete(&Log{})
+		deleted += result.RowsAffected
+		if result.Error != nil {
+			return deleted, result.Error
+		}
+	}
 }
 
 func CountOldLog(ctx context.Context, targetTimestamp int64) (int64, error) {

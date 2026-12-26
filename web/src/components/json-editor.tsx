@@ -259,7 +259,7 @@ export function JsonEditor({
                     aria-label='Delete row'
                     onClick={() => handleDeleteRow(row.id)}
                     disabled={disabled}
-                    className='h-10 w-10'
+                    className='h-9 w-9'
                   >
                     <Trash2 className='h-4 w-4' aria-hidden='true' />
                   </Button>

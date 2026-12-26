@@ -39,7 +39,9 @@ export function CheckoutStep(props: {
   return (
     <section className='flex flex-col gap-3'>
       <h2 className='flex items-baseline gap-3 text-base font-semibold'>
-        <span className='tabular-nums'>{props.number}</span>
+        <span className='type-eyebrow text-primary tabular-nums'>
+          0{props.number}
+        </span>
         {props.title}
       </h2>
       {props.children}
@@ -110,12 +112,12 @@ export function PeriodPicker(props: {
       onValueChange={(value) => props.onChange(value as PlanPeriod)}
       disabled={props.disabled}
       aria-label={t('Billing period')}
-      className='auto-cols-fr grid-flow-col gap-3'
+      className='flex flex-wrap gap-3'
     >
       {props.options.map((option) => (
         <Label
           key={option.period}
-          className='border-line-strong has-data-checked:border-foreground has-data-checked:ring-foreground has-focus-visible:ring-ring relative flex min-w-0 flex-col items-start gap-1.5 rounded-md border p-3 text-sm has-focus-visible:ring-2 has-data-checked:ring-1'
+          className='border-line-strong has-data-checked:border-primary has-data-checked:ring-primary has-data-checked:bg-primary/15 has-focus-visible:ring-ring relative flex min-w-fit flex-1 basis-0 flex-col items-start gap-1.5 rounded-md border p-3 text-sm has-focus-visible:ring-2 has-data-checked:ring-1'
         >
           <RadioGroupItem
             value={option.period}

@@ -19,26 +19,30 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   BLUR_FRAGMENT_SHADER,
   FINISH_FRAGMENT_SHADER,
+  ROUTE_POINTS,
   SCREEN_VERTEX_SHADER,
   SWARM_FRAGMENT_SHADER,
   SWARM_VERTEX_SHADER,
 } from './particle-shaders'
 import type { ParticleTargets } from './particle-targets'
 
-/** Where a formation sits: center and size in half screen heights. */
-export type FormationPlace = { x: number; y: number; size: number }
-
 export type ParticleFrame = {
   seconds: number
   scroll: number
-  /** Brightness of the whole swarm. */
-  visible: number
-  brain: FormationPlace & { form: number }
-  bulb: FormationPlace & { form: number }
+  /** Where the bear sits, in half screen heights, and how complete it is. */
+  bear: { x: number; y: number; size: number; form: number }
+  /** The same for the figure. */
+  figure: { x: number; y: number; size: number; form: number }
+  /** How many blocks are on the routes. */
+  route: number
+  /** x and y of the points of every route, in the same units. */
+  routes: Float32Array
   yaw: number
   pitch: number
   /** Reduced motion: formations fade instead of flying apart. */
   still: boolean
+  /** Points of the wake that still act; the rest is skipped. */
+  trailCount: number
   trail: Float32Array
   trailSpeed: Float32Array
 }
@@ -50,48 +54,32 @@ type Surface = {
   height: number
 }
 
-/** Corners of a square pyramid with its tip up. */
-const TIP = [0, 1, 0]
-const BASE = [
-  [-0.85, -0.6, 0.85],
-  [0.85, -0.6, 0.85],
-  [0.85, -0.6, -0.85],
-  [-0.85, -0.6, -0.85],
+/** Corners of a pyramid with three sides: the least that reads as a solid. */
+const CORNERS = [
+  [0, 1.05, 0],
+  [-0.95, -0.55, 0.55],
+  [0.95, -0.55, 0.55],
+  [0, -0.55, -1.1],
 ]
-/** Distances to the three sides; a constant 1 hides the side it belongs to. */
-const SIDE_EDGES = [
+const FACES = [
+  [0, 1, 2],
+  [0, 2, 3],
+  [0, 3, 1],
+  [1, 3, 2],
+]
+/** Distances to the three edges of a face, at each of its corners. */
+const EDGES = [
   [1, 0, 0],
   [0, 1, 0],
   [0, 0, 1],
 ]
-/** Half of the base: the diagonal lies opposite its second corner. */
-const BASE_EDGES = [
-  [1, 1, 0],
-  [0, 1, 0],
-  [0, 1, 1],
-]
 
 /** x, y, z and the edge distances of every corner. */
-function createPyramid(): Float32Array {
-  const values: number[] = []
-  for (let side = 0; side < 4; side += 1) {
-    const corners = [TIP, BASE[side], BASE[(side + 1) % 4]]
-    for (const [index, corner] of corners.entries()) {
-      values.push(...corner, ...SIDE_EDGES[index])
-    }
-  }
-  for (const half of [
-    [0, 1, 2],
-    [2, 3, 0],
-  ]) {
-    for (const [index, corner] of half.entries()) {
-      values.push(...BASE[corner], ...BASE_EDGES[index])
-    }
-  }
-  return new Float32Array(values)
-}
-
-const PYRAMID = createPyramid()
+const PYRAMID = new Float32Array(
+  FACES.flatMap((face) =>
+    face.flatMap((corner, index) => [...CORNERS[corner], ...EDGES[index]])
+  )
+)
 const PYRAMID_CORNERS = PYRAMID.length / 6
 
 /**
@@ -105,6 +93,7 @@ export class ParticleRenderer {
   private readonly swarmVertices: WebGLVertexArrayObject
   private readonly screenVertices: WebGLVertexArrayObject
   private readonly uniforms = new Map<string, WebGLUniformLocation | null>()
+  private readonly figureBuffer: WebGLBuffer
   private surfaces: Surface[] = []
   private ratio = 1
 
@@ -120,6 +109,7 @@ export class ParticleRenderer {
     )
     this.swarmVertices = gl.createVertexArray()
     this.screenVertices = gl.createVertexArray()
+    this.figureBuffer = gl.createBuffer()
     this.uploadSwarm()
   }
 
@@ -140,6 +130,13 @@ export class ParticleRenderer {
     } catch {
       return null
     }
+  }
+
+  /** Places the blocks of the figure, x, y and z of each. */
+  setFigure(places: Float32Array) {
+    const gl = this.gl
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.figureBuffer)
+    gl.bufferData(gl.ARRAY_BUFFER, places, gl.STATIC_DRAW)
   }
 
   resize(width: number, height: number, ratio: number) {
@@ -165,7 +162,7 @@ export class ParticleRenderer {
     this.drawBlur(glowSwap, glow, 0, 1)
     this.drawBlur(glow, wideSwap, 1, 0)
     this.drawBlur(wideSwap, wide, 0, 1)
-    this.drawFinish(scene, glow, wide, frame.still ? 0 : frame.seconds)
+    this.drawFinish(scene, glow, wide)
   }
 
   dispose() {
@@ -210,13 +207,10 @@ export class ParticleRenderer {
     }
     const targets = this.targets
     for (const [name, size, data] of [
-      ['aBrain', 3, targets.brain],
-      ['aBrainNormal', 3, targets.brainNormal],
-      ['aBrainColor', 3, targets.brainColor],
-      ['aBrainSize', 1, targets.brainSize],
-      ['aBulb', 3, targets.bulb],
-      ['aBulbNormal', 3, targets.bulbNormal],
-      ['aBulbColor', 3, targets.bulbColor],
+      ['aBear', 3, targets.bear],
+      ['aNormal', 3, targets.normal],
+      ['aColor', 3, targets.color],
+      ['aSize', 1, targets.size],
       ['aField', 3, targets.field],
       ['aLoose', 1, targets.loose],
       ['aRandom', 4, targets.random],
@@ -228,6 +222,11 @@ export class ParticleRenderer {
       gl.vertexAttribPointer(place, size, gl.FLOAT, false, 0, 0)
       gl.vertexAttribDivisor(place, 1)
     }
+    this.setFigure(new Float32Array(targets.count * 3))
+    const figure = gl.getAttribLocation(this.swarm, 'aFigure')
+    gl.enableVertexAttribArray(figure)
+    gl.vertexAttribPointer(figure, 3, gl.FLOAT, false, 0, 0)
+    gl.vertexAttribDivisor(figure, 1)
     gl.bindVertexArray(null)
   }
 
@@ -289,26 +288,34 @@ export class ParticleRenderer {
     gl.uniform1f(this.uniform(program, 'uPixels'), target.height / 2)
     gl.uniform1f(this.uniform(program, 'uRatio'), this.ratio)
     gl.uniform1f(this.uniform(program, 'uScroll'), frame.scroll)
-    gl.uniform1f(this.uniform(program, 'uVisible'), frame.visible)
-    gl.uniform2f(
+    gl.uniform3f(
       this.uniform(program, 'uForm'),
-      frame.brain.form,
-      frame.bulb.form
+      frame.bear.form,
+      frame.route,
+      frame.figure.form
     )
     gl.uniform3f(
-      this.uniform(program, 'uBrainPlace'),
-      frame.brain.x,
-      frame.brain.y,
-      frame.brain.size
+      this.uniform(program, 'uBearPlace'),
+      frame.bear.x,
+      frame.bear.y,
+      frame.bear.size
     )
     gl.uniform3f(
-      this.uniform(program, 'uBulbPlace'),
-      frame.bulb.x,
-      frame.bulb.y,
-      frame.bulb.size
+      this.uniform(program, 'uFigurePlace'),
+      frame.figure.x,
+      frame.figure.y,
+      frame.figure.size
     )
+    gl.uniform1i(
+      this.uniform(program, 'uRouteCount'),
+      frame.routes.length / 2 / ROUTE_POINTS
+    )
+    if (frame.routes.length > 0) {
+      gl.uniform2fv(this.uniform(program, 'uRoutes'), frame.routes)
+    }
     gl.uniform2f(this.uniform(program, 'uTurn'), frame.yaw, frame.pitch)
     gl.uniform1i(this.uniform(program, 'uStill'), frame.still ? 1 : 0)
+    gl.uniform1i(this.uniform(program, 'uTrailCount'), frame.trailCount)
     gl.uniform3fv(this.uniform(program, 'uTrail'), frame.trail)
     gl.uniform2fv(this.uniform(program, 'uTrailSpeed'), frame.trailSpeed)
     gl.bindVertexArray(this.swarmVertices)
@@ -327,12 +334,7 @@ export class ParticleRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
-  private drawFinish(
-    scene: Surface,
-    glow: Surface,
-    wide: Surface,
-    seconds: number
-  ) {
+  private drawFinish(scene: Surface, glow: Surface, wide: Surface) {
     const gl = this.gl
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, scene.width, scene.height)
@@ -343,7 +345,6 @@ export class ParticleRenderer {
     }
     gl.uniform1i(this.uniform(this.finish, 'uGlow'), 1)
     gl.uniform1i(this.uniform(this.finish, 'uWideGlow'), 2)
-    gl.uniform1f(this.uniform(this.finish, 'uGrain'), (seconds * 24) % 61)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 }

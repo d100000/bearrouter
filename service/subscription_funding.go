@@ -235,7 +235,7 @@ func UseWalletFunding(info *relaycommon.RelayInfo) *types.NewAPIError {
 func recordMidjourneyUsage(task *model.Midjourney, quota int) {
 	model.RecordUsage(model.UsageRecord{
 		At: common.GetTimestamp(), UserId: task.UserId, Source: BillingSourceWallet,
-		ModelName: CovertMjpActionToModelName(task.Action), ChannelId: task.GetBillingChannelId(), Quota: int64(quota),
+		ModelName: CovertMjpActionToModelName(task.Action), ChannelId: task.GetBillingChannelId(), Quota: int64(quota), TokenId: task.TokenId,
 	})
 }
 
@@ -275,7 +275,7 @@ func recordRequestUsage(info *relaycommon.RelayInfo, events []model.OverviewAtte
 func recordTaskUsageDelta(task *model.Task, delta int) {
 	record := model.UsageRecord{
 		At: common.GetTimestamp(), UserId: task.UserId, Source: BillingSourceWallet, ModelName: taskModelName(task),
-		ChannelId: task.ChannelId, Quota: int64(delta),
+		ChannelId: task.ChannelId, Quota: int64(delta), TokenId: task.PrivateData.TokenId,
 	}
 	if taskIsSubscription(task) {
 		record.Source = BillingSourceSubscription

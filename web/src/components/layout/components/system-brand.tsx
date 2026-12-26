@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { SiteLogo } from '@/components/site-logo'
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -66,7 +67,11 @@ export function SystemBrand(props: SystemBrandProps) {
         )}
       >
         <div className='flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-xs'>
-          <img src={logo} alt={t('Logo')} className='size-full object-cover' />
+          <SiteLogo
+            src={logo}
+            alt={t('Logo')}
+            className='size-full object-cover'
+          />
         </div>
         <span className='max-w-[12rem] truncate'>{name}</span>
       </Link>
@@ -82,7 +87,7 @@ export function SystemBrand(props: SystemBrandProps) {
           render={<div />}
         >
           <div className='flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg'>
-            <img
+            <SiteLogo
               src={logo}
               alt={t('Logo')}
               className='size-full rounded-lg object-cover'

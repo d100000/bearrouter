@@ -71,7 +71,7 @@ export function Referral() {
       <SectionPageLayout>
         <SectionPageLayout.Title>{t('Referral')}</SectionPageLayout.Title>
         <SectionPageLayout.Content>
-          <div className='mx-auto flex w-full max-w-320 flex-col gap-15 pb-9'>
+          <div className='mx-auto flex w-full max-w-320 flex-col gap-9 pb-9'>
             <Section
               title={t('Invite people, earn commission')}
               description={t(

@@ -16,41 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
-import { CopyButton } from '@/components/copy-button'
-import { HolidayCorner, HolidayPile } from '@/features/holiday'
-import { useStatus } from '@/hooks/use-status'
+import { HolidayPile } from '@/features/holiday'
+import type { PricingModel } from '@/features/pricing/types'
 
-/** Stands in until the model list is known. */
-const PLACEHOLDER_MODEL = 'your-model'
+import { RequestExample } from './request-example'
 
-function getExampleRequest(baseUrl: string, model: string): string {
-  return `curl ${baseUrl}/v1/chat/completions \\
-  -H "Authorization: Bearer $API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": "${model}",
-    "messages": [{"role": "user", "content": "Hello"}]
-  }'`
-}
-
-export function SetupSteps(props: {
-  exampleModel?: string
-  formationRef: Ref<HTMLDivElement>
-}) {
+/** How to start: three steps beside a request that is ready to copy. */
+export function SetupSteps(props: { models: PricingModel[] }) {
   const { t } = useTranslation()
-  const { status } = useStatus()
-  const serverAddress =
-    typeof status?.server_address === 'string' ? status.server_address : ''
-  const baseUrl = (serverAddress || window.location.origin).replace(/\/+$/, '')
-  const example = getExampleRequest(
-    baseUrl,
-    props.exampleModel ?? PLACEHOLDER_MODEL
-  )
-
   const steps = [
     {
       title: t('Create an account'),
@@ -65,20 +41,14 @@ export function SetupSteps(props: {
     {
       title: t('Paste both into your client'),
       text: t(
-        'Any client that lets you set an OpenAI-compatible address works. Or try the request below first.'
+        'Any client that lets you set an OpenAI-compatible address works. Or try the example request first.'
       ),
     },
   ]
 
   return (
-    <section className='mx-auto grid min-h-svh w-full max-w-7xl content-center gap-9 px-4 py-15 md:px-9 lg:grid-cols-[1fr_33rem] lg:items-center lg:gap-24'>
-      {/* Room for the particles, which are drawn behind the page. */}
-      <div
-        ref={props.formationRef}
-        aria-hidden='true'
-        className='h-84 lg:h-[76svh]'
-      />
-      <div className='flex min-w-0 flex-col gap-12'>
+    <section className='mx-auto grid w-full max-w-7xl gap-12 px-4 md:px-9 lg:grid-cols-[1fr_36rem] lg:items-center lg:gap-18'>
+      <div className='flex min-w-0 flex-col gap-9'>
         <AnimateInView>
           <h2 className='type-heading-sm relative'>
             <HolidayPile kind='text' />
@@ -95,30 +65,21 @@ export function SetupSteps(props: {
             >
               <span
                 aria-hidden='true'
-                className='type-eyebrow text-warning w-6 shrink-0 pt-1.5 tabular-nums'
+                className='type-eyebrow text-primary w-6 shrink-0 pt-1.5 tabular-nums'
               >
                 0{index + 1}
               </span>
               <div className='flex min-w-0 flex-col gap-1'>
-                <h3 className='text-xl'>{step.title}</h3>
+                <h3 className='text-xl font-semibold'>{step.title}</h3>
                 <p className='text-base'>{step.text}</p>
               </div>
             </AnimateInView>
           ))}
         </ol>
-        <AnimateInView className='bg-background relative isolate rounded-lg border'>
-          <HolidayPile kind='box' />
-          <HolidayCorner />
-          <CopyButton
-            value={example}
-            aria-label={t('Copy the example request')}
-            className='absolute top-1.5 right-1.5'
-          />
-          <pre className='overflow-x-auto p-6 pt-14 font-mono text-xs leading-relaxed sm:pt-6'>
-            <code>{example}</code>
-          </pre>
-        </AnimateInView>
       </div>
+      <AnimateInView className='min-w-0'>
+        <RequestExample models={props.models} />
+      </AnimateInView>
     </section>
   )
 }

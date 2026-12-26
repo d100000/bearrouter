@@ -75,7 +75,6 @@ export function UserOverview() {
               <OnboardingSteps
                 current={state.current}
                 overview={overview}
-                checkout={checkout}
                 setFlag={setFlag}
               />
             )}

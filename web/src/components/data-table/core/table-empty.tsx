@@ -16,9 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Database } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { BearMark } from '@/components/bear-mark'
 import {
   Empty,
   EmptyDescription,
@@ -45,7 +45,7 @@ interface TableEmptyProps {
   description?: string
   /**
    * Custom icon component
-   * @default Database icon
+   * @default the bear of the brand
    */
   icon?: React.ReactNode
   /**
@@ -74,8 +74,8 @@ export function TableEmpty({
       <TableCell colSpan={colSpan} className='h-100 p-0'>
         <Empty>
           <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              {icon || <Database className='size-6' />}
+            <EmptyMedia variant={icon ? 'icon' : 'default'}>
+              {icon || <BearMark />}
             </EmptyMedia>
             <EmptyTitle>{resolvedTitle}</EmptyTitle>
             <EmptyDescription>{resolvedDescription}</EmptyDescription>

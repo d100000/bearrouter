@@ -25,6 +25,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
+import { PlanQuotaDeal, type PlanPeriod } from '@/features/plans'
 import {
   PlanModels,
   PlanPerks,
@@ -36,7 +37,7 @@ import { useDisplayLocale } from '../hooks/use-display-locale'
 import type { Offer } from '../lib/offer'
 
 /** What the money buys, beside the payment where there is room for it. */
-export function CheckoutContents(props: { offer: Offer }) {
+export function CheckoutContents(props: { offer: Offer; period: PlanPeriod }) {
   const { t } = useTranslation()
   const { item, description } = props.offer
 
@@ -54,6 +55,7 @@ export function CheckoutContents(props: { offer: Offer }) {
   }
   return (
     <div className='flex flex-col gap-6 max-md:hidden'>
+      <PlanQuotaDeal plan={item.plan} period={props.period} />
       <PlanWindows plan={item.plan} />
       <PlanPerks plan={item.plan} />
       <Accordion className='border-foreground/40 border-y'>

@@ -312,6 +312,16 @@ async function renderKeysPage(
 ) {
   let currentKey = { ...key, status, ...overrides }
   vi.mocked(api.get).mockImplementation(async (url) => {
+    if (url.startsWith('/api/token/usage')) {
+      return {
+        data: {
+          success: true,
+          data: [
+            { token_id: 7, rpm: 12, quota_today: 750000, quota_30d: 21000000 },
+          ],
+        },
+      }
+    }
     if (url.startsWith('/api/token/')) {
       return {
         data: { success: true, data: { items: [currentKey], total: 1 } },
@@ -377,6 +387,20 @@ it('combines creation and last use while keeping expiry, models and IP restricti
   })
   expect(quotaHeader).not.toHaveClass('pr-8')
   expect(quotaTrigger.closest('td')).not.toHaveClass('pr-8')
+})
+
+it('shows the rate, today and 30 days of each key and leads to its logs', async () => {
+  await renderKeysPage()
+
+  expect(await screen.findByText('12')).toBeInTheDocument()
+  expect(
+    screen.getByRole('cell', { name: /Today\s*1\.5\s*30 days\s*42/ })
+  ).toBeInTheDocument()
+  const logs = new URL(
+    screen.getByRole<HTMLAnchorElement>('button', { name: 'View logs' }).href
+  )
+  expect(logs.pathname).toBe('/usage-logs/common')
+  expect(logs.searchParams.get('tokenId')).toBe('7')
 })
 
 it('restores dates hidden by the old default and preserves unrelated column preferences', async () => {

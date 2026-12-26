@@ -49,8 +49,8 @@ export function FigureRow(props: {
             className={cn(
               'mt-1.5 leading-tight font-normal break-words',
               props.size === 'small'
-                ? 'text-xl sm:text-2xl'
-                : 'text-2xl sm:text-4xl',
+                ? 'text-lg sm:text-xl'
+                : 'text-xl sm:text-3xl',
               item.negative && 'text-destructive'
             )}
           >

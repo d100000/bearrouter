@@ -103,7 +103,7 @@ export type DataTablePageProps<TData> = {
   emptyDescription?: string
 
   /**
-   * Empty-state icon override (desktop only; mobile uses default Database icon).
+   * Empty-state icon override (desktop only; mobile shows the bear).
    */
   emptyIcon?: React.ReactNode
 

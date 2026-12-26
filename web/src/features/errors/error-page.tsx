@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ReactNode } from 'react'
 
+import { BearOrbit } from '@/components/bear-orbit'
 import { cn } from '@/lib/utils'
 
 type ErrorPageProps = {
@@ -30,7 +31,7 @@ type ErrorPageProps = {
   className?: string
 }
 
-/** One big figure, one sentence and a way out. */
+/** The bear, one big figure, one sentence and a way out. */
 export function ErrorPage(props: ErrorPageProps) {
   return (
     <div
@@ -39,6 +40,7 @@ export function ErrorPage(props: ErrorPageProps) {
         props.className
       )}
     >
+      <BearOrbit className='h-72 w-full max-w-160' />
       {props.code && <h1 className='type-display'>{props.code}</h1>}
       <div className='flex flex-col gap-3'>
         <p className='type-heading-2xs'>{props.title}</p>

@@ -156,7 +156,7 @@ export function PublicHeader(props: PublicHeaderProps) {
       </>
     )
   }
-  if (loading) authContent = <Skeleton className='h-10 w-24 rounded-full' />
+  if (loading) authContent = <Skeleton className='h-9 w-24 rounded-full' />
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20)

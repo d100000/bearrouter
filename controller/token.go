@@ -160,6 +160,30 @@ func SearchTokens(c *gin.Context) {
 	common.ApiSuccess(c, pageInfo)
 }
 
+// maxTokenUsageIds is the largest page of the key list.
+const maxTokenUsageIds = 100
+
+// GetTokensUsage returns the current use of the caller's API keys named in ids.
+func GetTokensUsage(c *gin.Context) {
+	values := strings.Split(c.Query("ids"), ",")
+	if len(values) > maxTokenUsageIds {
+		common.ApiErrorT(c, "At most {{max}} API keys can be requested at once", map[string]any{"max": maxTokenUsageIds})
+		return
+	}
+	ids := make([]int, 0, len(values))
+	for _, value := range values {
+		if id, err := strconv.Atoi(value); err == nil && id > 0 {
+			ids = append(ids, id)
+		}
+	}
+	usage, err := model.GetTokenUsage(c.GetInt("id"), ids)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, usage)
+}
+
 func GetToken(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	userId := c.GetInt("id")

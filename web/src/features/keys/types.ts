@@ -49,7 +49,18 @@ export const apiKeySchema = z.object({
   allow_user_quota_query: z.boolean().optional().default(false),
 })
 
-export type ApiKey = z.infer<typeof apiKeySchema>
+export type ApiKey = z.infer<typeof apiKeySchema> & {
+  /** Added by the key list once its usage has loaded. */
+  usage?: ApiKeyUsage
+}
+
+/** Current use of a key; amounts are in quota units. */
+export type ApiKeyUsage = {
+  token_id: number
+  rpm: number
+  quota_today: number
+  quota_30d: number
+}
 
 // ============================================================================
 // API Request/Response Types

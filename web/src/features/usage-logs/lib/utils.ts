@@ -193,7 +193,10 @@ export function buildApiParams(config: {
     page_size: pageSize,
     ...(searchParams.type ? { type: processType(searchParams.type) } : {}),
     ...(searchParams.model ? { model_name: String(searchParams.model) } : {}),
-    ...(searchParams.token ? { token_name: String(searchParams.token) } : {}),
+    ...(searchParams.token && !searchParams.tokenId
+      ? { token_name: String(searchParams.token) }
+      : {}),
+    ...(searchParams.tokenId ? { token_id: Number(searchParams.tokenId) } : {}),
     ...(searchParams.group ? { group: String(searchParams.group) } : {}),
     ...(isAdmin && searchParams.channel
       ? { channel: Number(searchParams.channel) || 0 }
@@ -223,7 +226,8 @@ export function buildApiParams(config: {
           params.model_name = String(value)
           break
         case 'token_name':
-          params.token_name = String(value)
+          // A renamed key keeps its ID, but its older logs have the old name.
+          if (!searchParams.tokenId) params.token_name = String(value)
           break
         case 'group':
           params.group = String(value)

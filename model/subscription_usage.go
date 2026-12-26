@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -98,11 +99,13 @@ type usageDayKey struct {
 var usageBuffer = struct {
 	sync.Mutex
 	days    map[usageDayKey]*SubscriptionUsageDay
+	tokens  map[tokenUsageKey]*TokenUsageDay
 	facts   map[UsageFact]*UsageFact
 	sources map[UsageSource]struct{}
 	flush   sync.Mutex
 }{
 	days:    map[usageDayKey]*SubscriptionUsageDay{},
+	tokens:  map[tokenUsageKey]*TokenUsageDay{},
 	facts:   map[UsageFact]*UsageFact{},
 	sources: map[UsageSource]struct{}{},
 }
@@ -157,6 +160,17 @@ func RecordUsage(record UsageRecord) {
 	fact.CostUnknown += record.CostUnknown
 
 	if record.TokenId > 0 {
+		tokenKey := tokenUsageKey{record.TokenId, day.Day}
+		token := usageBuffer.tokens[tokenKey]
+		if token == nil {
+			token = &TokenUsageDay{TokenId: record.TokenId, Day: day.Day, UserId: record.UserId}
+			usageBuffer.tokens[tokenKey] = token
+		}
+		token.Requests += record.Requests
+		token.Quota += record.Quota
+	}
+	// A later correction is no new use of the key.
+	if record.TokenId > 0 && record.Requests > 0 {
 		usageBuffer.sources[UsageSource{Day: day.Day, UserId: record.UserId, Kind: usageSourceKey, Value: fmt.Sprint(record.TokenId)}] = struct{}{}
 	}
 	if record.ClientIP != "" {
@@ -229,8 +243,9 @@ func FlushUsage() error {
 	defer usageBuffer.flush.Unlock()
 
 	usageBuffer.Lock()
-	days, facts, sources := usageBuffer.days, usageBuffer.facts, usageBuffer.sources
+	days, tokens, facts, sources := usageBuffer.days, usageBuffer.tokens, usageBuffer.facts, usageBuffer.sources
 	usageBuffer.days = map[usageDayKey]*SubscriptionUsageDay{}
+	usageBuffer.tokens = map[tokenUsageKey]*TokenUsageDay{}
 	usageBuffer.facts = map[UsageFact]*UsageFact{}
 	usageBuffer.sources = map[UsageSource]struct{}{}
 	usageBuffer.Unlock()
@@ -245,6 +260,13 @@ func FlushUsage() error {
 	// Two nodes that update the same rows in the same order cannot deadlock.
 	slices.SortFunc(dayRows, func(a, b SubscriptionUsageDay) int {
 		return strings.Compare(fmt.Sprintf("%s-%012d", a.Day, a.UserId), fmt.Sprintf("%s-%012d", b.Day, b.UserId))
+	})
+	tokenRows := make([]TokenUsageDay, 0, len(tokens))
+	for _, row := range tokens {
+		tokenRows = append(tokenRows, *row)
+	}
+	slices.SortFunc(tokenRows, func(a, b TokenUsageDay) int {
+		return cmp.Or(strings.Compare(a.Day, b.Day), cmp.Compare(a.TokenId, b.TokenId))
 	})
 	factRows := make([]UsageFact, 0, len(facts))
 	for _, row := range facts {
@@ -273,6 +295,11 @@ func FlushUsage() error {
 				return err
 			}
 		}
+		for index := range tokenRows {
+			if err := upsertTokenUsage(tx, &tokenRows[index]); err != nil {
+				return err
+			}
+		}
 		for index := range factRows {
 			row := &factRows[index]
 			if err := tx.Clauses(clause.OnConflict{
@@ -290,7 +317,7 @@ func FlushUsage() error {
 		return tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(&sourceRows, 200).Error
 	})
 	if err != nil {
-		restoreUsage(days, facts, sources)
+		restoreUsage(days, tokens, facts, sources)
 	}
 	return err
 }
@@ -308,7 +335,7 @@ func usageAdditions(table string, added, maxima map[string]any) clause.Set {
 	return clause.Assignments(assignments)
 }
 
-func restoreUsage(days map[usageDayKey]*SubscriptionUsageDay, facts map[UsageFact]*UsageFact, sources map[UsageSource]struct{}) {
+func restoreUsage(days map[usageDayKey]*SubscriptionUsageDay, tokens map[tokenUsageKey]*TokenUsageDay, facts map[UsageFact]*UsageFact, sources map[UsageSource]struct{}) {
 	usageBuffer.Lock()
 	defer usageBuffer.Unlock()
 	for key, row := range days {
@@ -329,6 +356,15 @@ func restoreUsage(days map[usageDayKey]*SubscriptionUsageDay, facts map[UsageFac
 		current.HitsMonth += row.HitsMonth
 		current.PeakConcurrency = max(current.PeakConcurrency, row.PeakConcurrency)
 		current.LastRequestAt = max(current.LastRequestAt, row.LastRequestAt)
+	}
+	for key, row := range tokens {
+		current := usageBuffer.tokens[key]
+		if current == nil {
+			usageBuffer.tokens[key] = row
+			continue
+		}
+		current.Requests += row.Requests
+		current.Quota += row.Quota
 	}
 	for key, row := range facts {
 		current := usageBuffer.facts[key]
@@ -399,6 +435,9 @@ func CleanupUsage(now int64) (int64, error) {
 		return 0, result.Error
 	}
 	if err := DB.Where("day < ?", cutoff).Delete(&UsageFact{}).Error; err != nil {
+		return result.RowsAffected, err
+	}
+	if err := cleanupTokenUsage(now); err != nil {
 		return result.RowsAffected, err
 	}
 	// The number of keys and addresses is only shown for the current month.

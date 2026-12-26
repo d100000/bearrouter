@@ -66,7 +66,7 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
     <tbody
       data-slot='table-body'
       className={cn(
-        '[&>tr]:h-(--table-row-height,3.5rem) [&_tr:last-child]:border-0',
+        '[&>tr]:h-(--table-row-height,3rem) [&_tr:last-child]:border-0',
         className
       )}
       {...props}
@@ -102,7 +102,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot='table-head'
       className={cn(
-        'type-label h-12 px-3 text-left align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0',
+        'type-label h-10 px-3 text-left align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0',
         className
       )}
       {...props}

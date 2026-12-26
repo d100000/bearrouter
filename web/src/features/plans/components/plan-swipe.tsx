@@ -34,6 +34,7 @@ import {
 import { getPlanToneClass } from '../lib/tone'
 import type { PlanPeriod, PublicPlan } from '../types'
 import { PlanPattern } from './plan-pattern'
+import { PlanQuotaDiscount } from './plan-quota-deal'
 
 /** The swipe has ended when the list has not moved for this long. */
 const SETTLE_MS = 120
@@ -133,12 +134,13 @@ export function PlanSwipe(props: {
                 {t('/ month')}
               </span>
             </span>
-            <span className='relative text-sm font-normal'>
+            <span className='relative flex flex-wrap items-center gap-2.5 text-sm font-normal'>
               {month > 0
                 ? t('{{amount}} of quota a month', {
                     amount: formatQuotaAsMoney(month, { locale }),
                   })
                 : t('Unlimited')}
+              <PlanQuotaDiscount plan={plan} period={props.period} />
             </span>
           </Label>
         )

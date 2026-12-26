@@ -144,7 +144,7 @@ export function CheckoutPurchase(props: {
               onChange={(value) => choose(Number(value), target.period)}
             />
           )}
-          <CheckoutContents offer={offer} />
+          <CheckoutContents offer={offer} period={target.period} />
         </>
       }
     >

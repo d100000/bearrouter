@@ -24,6 +24,7 @@ func RegisterScheduledSystemTasks() {
 	service.RegisterSystemTaskHandler(midjourneyPollHandler{})
 	service.RegisterSystemTaskHandler(asyncTaskPollHandler{})
 	service.RegisterSystemTaskHandler(systemTaskCleanupHandler{})
+	service.RegisterSystemTaskHandler(logRetentionHandler{})
 }
 
 // systemTaskCleanupHandler deletes, once a day, the finished system tasks
@@ -41,6 +42,35 @@ func (systemTaskCleanupHandler) NewPayload() any { return nil }
 func (systemTaskCleanupHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
 	days := max(operation_setting.GetSystemTaskSetting().RetentionDays, 1)
 	deleted, err := model.DeleteFinishedSystemTasks(ctx, common.GetTimestamp()-int64(days)*24*60*60)
+	status := model.SystemTaskStatusSucceeded
+	if err != nil {
+		status = model.SystemTaskStatusFailed
+	}
+	finishSystemTaskHandler(task, runnerID, status, map[string]int64{"deleted_count": deleted}, err)
+}
+
+// logRetentionHandler deletes, once a day, the logs of requests older than the
+// configured retention.
+type logRetentionHandler struct{}
+
+const logRetentionBatchSize = 500
+
+func (logRetentionHandler) Type() string { return model.SystemTaskTypeLogRetention }
+
+func (logRetentionHandler) Enabled() bool {
+	return operation_setting.GetLogSetting().RetentionMonths > 0
+}
+
+func (logRetentionHandler) Interval() time.Duration { return 24 * time.Hour }
+
+func (logRetentionHandler) NewPayload() any { return nil }
+
+func (logRetentionHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
+	deleted, err := int64(0), error(nil)
+	// The setting may have been turned off since the task was created.
+	if months := operation_setting.GetLogSetting().RetentionMonths; months > 0 {
+		deleted, err = model.DeleteRequestLogsBefore(ctx, time.Now().AddDate(0, -months, 0).Unix(), logRetentionBatchSize)
+	}
 	status := model.SystemTaskStatusSucceeded
 	if err != nil {
 		status = model.SystemTaskStatusFailed

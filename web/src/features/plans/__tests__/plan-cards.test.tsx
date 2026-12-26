@@ -90,19 +90,15 @@ it('offers a renewal of the held plan and no way down', () => {
   ).toBeVisible()
 })
 
-it('states how many times its price the monthly quota of a plan is worth', () => {
+it('states what the monthly quota costs and the discount it comes to', () => {
   const starter = publicPlan(1, 'Starter', false)
   starter.plan.window_month_quota = 500000 * 36
   render(<PlanCards plans={[starter, plans[1]]} />)
 
+  expect(screen.getByRole('region', { name: 'Starter' })).toHaveTextContent(
+    '$10 a month buys $36 of quota-72%'
+  )
   expect(
-    within(screen.getByRole('region', { name: 'Starter' })).getByText(
-      'Monthly quota: 3.6× the monthly price'
-    )
-  ).toBeVisible()
-  expect(
-    within(screen.getByRole('region', { name: 'Pro' })).queryByText(
-      /the monthly price/
-    )
+    within(screen.getByRole('region', { name: 'Pro' })).queryByText(/buys/)
   ).toBeNull()
 })

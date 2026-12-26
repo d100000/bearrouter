@@ -27,12 +27,25 @@ import { cn } from '@/lib/utils'
 
 import { localizedField } from '../lib/localized'
 import { formatQuotaAsMoney, PLAN_PERIOD_LABEL_KEYS } from '../lib/pricing'
-import type { PlanPeriod, PublicPlan } from '../types'
+import type { Plan, PlanPeriod, PlanSummary, PublicPlan } from '../types'
 import { PlanPattern } from './plan-pattern'
+import { PlanQuotaDiscount } from './plan-quota-deal'
+
+/** What a card shows: a plan on sale, or the terms someone has bought. */
+export type PlanPassItem = {
+  plan: PlanSummary &
+    Pick<Plan, 'window_month_quota' | 'max_concurrency'> & {
+      recommended?: boolean
+      /** Left out for terms already bought: only an offer has a discount. */
+      period_prices?: Plan['period_prices']
+    }
+  /** Left out when every model is included. */
+  model_count?: number
+}
 
 /** The front of a plan card. */
 export function PlanPassFace(props: {
-  item: PublicPlan
+  item: PlanPassItem
   period: PlanPeriod
   isCurrent?: boolean
 }) {
@@ -54,7 +67,10 @@ export function PlanPassFace(props: {
     },
     {
       label: t('Models included'),
-      value: formatNumber(props.item.model_count, locale),
+      value:
+        props.item.model_count === undefined
+          ? t('All')
+          : formatNumber(props.item.model_count, locale),
     },
     {
       label: t('Concurrent requests'),
@@ -74,8 +90,17 @@ export function PlanPassFace(props: {
           {mark || t(PLAN_PERIOD_LABEL_KEYS[props.period])}
         </span>
       </p>
-      <p className='relative text-[clamp(2.25rem,5vw,3.5rem)] leading-tight font-normal tracking-tight break-words'>
-        {localizedField(plan, 'title', language)}
+      <p className='relative flex flex-wrap items-center gap-x-3 text-[clamp(2.25rem,5vw,3.5rem)] leading-tight font-normal tracking-tight'>
+        <span className='min-w-0 break-words'>
+          {localizedField(plan, 'title', language)}
+        </span>
+        {plan.period_prices && (
+          <PlanQuotaDiscount
+            plan={{ ...plan, period_prices: plan.period_prices }}
+            period={props.period}
+            className='text-sm tracking-normal'
+          />
+        )}
       </p>
       <dl className='relative flex items-end justify-between gap-3'>
         {facts.map((fact) => (

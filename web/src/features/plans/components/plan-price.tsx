@@ -20,16 +20,15 @@ import { useTranslation } from 'react-i18next'
 
 import { toIntlLocale } from '@/i18n/languages'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
-import { formatNumber } from '@/lib/format'
 
 import {
   getPeriodSavingPercent,
   getPlanPrice,
-  getQuotaValueTimes,
   PLAN_PERIOD_MONTHS,
   PLAN_PERIOD_UNIT_KEYS,
 } from '../lib/pricing'
 import type { Plan, PlanPeriod } from '../types'
+import { PlanQuotaDeal } from './plan-quota-deal'
 
 /** Price of one plan and period, with what a longer period saves. */
 export function PlanPriceDisplay(props: { plan: Plan; period: PlanPeriod }) {
@@ -37,7 +36,6 @@ export function PlanPriceDisplay(props: { plan: Plan; period: PlanPeriod }) {
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const price = getPlanPrice(props.plan, props.period)
   const saving = getPeriodSavingPercent(props.plan, props.period)
-  const quotaTimes = getQuotaValueTimes(props.plan, props.period)
   const months = PLAN_PERIOD_MONTHS[props.period]
 
   if (price === null) {
@@ -70,15 +68,7 @@ export function PlanPriceDisplay(props: { plan: Plan; period: PlanPeriod }) {
           )}
         </p>
       )}
-      {quotaTimes > 0 && (
-        <p className='text-warning mt-1 text-xs tabular-nums'>
-          {t('Monthly quota: {{times}}× the monthly price', {
-            times: formatNumber(quotaTimes, locale, {
-              maximumFractionDigits: 1,
-            }),
-          })}
-        </p>
-      )}
+      <PlanQuotaDeal plan={props.plan} period={props.period} className='mt-2' />
     </div>
   )
 }

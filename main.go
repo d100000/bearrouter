@@ -384,7 +384,6 @@ func InitResources() error {
 		return err
 	}
 	model.StartOverviewProjector()
-	model.StartUsageRollup()
 	service.StartChannelLimitLeaseWorker()
 	service.StartTaskChannelLimitWorker()
 	controller.StartSupplierValidationWorker()
@@ -440,6 +439,10 @@ func InitResources() error {
 		return err
 	}
 	model.RecordSchedulingCapacityMigration(schedulingCapacityMigration)
+	if common.IsMasterNode {
+		model.StartTokenUsageBackfill()
+	}
+	model.StartUsageRollup()
 
 	// Initialize Redis
 	err = common.InitRedisClient()

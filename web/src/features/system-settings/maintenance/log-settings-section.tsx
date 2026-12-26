@@ -53,6 +53,7 @@ const logSettingsSchema = z.object({
   log_setting: z.object({
     user_export_enabled: z.boolean(),
     max_range_days: z.number().int().min(1),
+    retention_months: z.number().int().min(0).max(120),
   }),
   system_task_setting: z.object({
     retention_days: z.number().int().min(1),
@@ -66,6 +67,7 @@ type LogSettingsSectionProps = {
     LogConsumeEnabled: boolean
     'log_setting.user_export_enabled': boolean
     'log_setting.max_range_days': number
+    'log_setting.retention_months': number
     'system_task_setting.retention_days': number
   }
 }
@@ -83,6 +85,7 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
         user_export_enabled:
           props.defaultValues['log_setting.user_export_enabled'],
         max_range_days: props.defaultValues['log_setting.max_range_days'],
+        retention_months: props.defaultValues['log_setting.retention_months'],
       },
       system_task_setting: {
         retention_days:
@@ -108,6 +111,7 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
         values.log_setting.user_export_enabled,
       ],
       ['log_setting.max_range_days', values.log_setting.max_range_days],
+      ['log_setting.retention_months', values.log_setting.retention_months],
       [
         'system_task_setting.retention_days',
         values.system_task_setting.retention_days,
@@ -212,6 +216,30 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
                     <FormDescription>
                       {t(
                         'The longest time range a user can view at once in the logs and on the dashboard, and the longest range any export can cover.'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name='log_setting.retention_months'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Keep request logs for (months)')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        min={0}
+                        max={120}
+                        step={1}
+                        {...safeNumberFieldProps(field)}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Older request logs are deleted once a day and cannot be restored. Top-up, sign-in and management logs stay. 0 keeps everything.'
                       )}
                     </FormDescription>
                     <FormMessage />

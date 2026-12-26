@@ -302,3 +302,29 @@ it('hands over the address and the key when a new plan is paid', async () => {
   expect(await screen.findByText('Pro is active')).toBeVisible()
   expect(await screen.findByText('sk-abc***xyz')).toBeInTheDocument()
 })
+
+it('offers the plan cards to someone without a subscription', async () => {
+  renderSubscription({
+    answers: { '/api/subscription/overview': makeOverview() },
+  })
+
+  await userEvent.click(await screen.findByRole('tab', { name: 'Max' }))
+  const chosen = screen.getByRole('region', { name: 'Max' })
+  expect(chosen).toHaveTextContent('$200')
+  expect(
+    within(chosen).getByRole('tab', { name: 'Pay monthly' })
+  ).toHaveAttribute('aria-selected', 'true')
+  await userEvent.click(within(chosen).getByRole('tab', { name: /yearly/ }))
+
+  expect(chosen).toHaveTextContent('$2,000')
+  expect(within(chosen).getByRole('button', { name: 'Get Max' })).toBeVisible()
+})
+
+it('shows the held plan as a card with the terms that were bought', async () => {
+  renderSubscription({ subscription: { models: ['a', 'b', 'c'] } })
+
+  const models = await screen.findByText('Models included')
+  expect(models.nextElementSibling).toHaveTextContent('3')
+  expect(screen.getByText('Pro')).toBeVisible()
+  expect(screen.getByText('20 days left')).toBeVisible()
+})

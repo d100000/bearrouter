@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
@@ -32,6 +32,7 @@ import { getModuleAccessFromStatus } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
+  Assurance,
   Closing,
   Hero,
   HomePlans,
@@ -40,7 +41,7 @@ import {
   SetupSteps,
 } from './components'
 import { useHomePageContent } from './hooks'
-import { countVendors, pickPopularModels } from './lib/popular-models'
+import { listVendors, pickPopularModels } from './lib/popular-models'
 
 export function Home() {
   const { i18n, t } = useTranslation()
@@ -139,49 +140,63 @@ export function Home() {
   )
 }
 
-const POPULAR_MODEL_COUNT = 6
+/** Vendors at the end of the route map, and models in the example request. */
+const ROUTE_COUNT = 5
+/** Names that fit the strip under the first screen. */
+const STRIP_VENDOR_COUNT = 6
 
-/** What this is, how to start, what it costs, which models it has. */
+/** What this is, which models it has, what it costs, how to start. */
 function LandingPage() {
   const { status } = useStatus()
-  const brainRef = useRef<HTMLDivElement>(null)
-  const bulbRef = useRef<HTMLDivElement>(null)
+  const openingRef = useRef<HTMLDivElement>(null)
+  const routesRef = useRef<HTMLDivElement>(null)
+  const figureRef = useRef<HTMLParagraphElement>(null)
   const closingRef = useRef<HTMLDivElement>(null)
+  const [withoutBlocks, setWithoutBlocks] = useState(false)
+  const showPicture = useCallback(() => setWithoutBlocks(true), [])
   const signedIn = useAuthStore((state) => Boolean(state.auth.user))
   const access = getModuleAccessFromStatus(status, 'pricing')
   const { models, modelOrder, ownSubscription } = usePricingData(
     access.enabled && (signedIn || !access.requireAuth)
   )
-  const popularModels = useMemo(
-    () =>
-      pickPopularModels(
-        sortModels(models, SORT_OPTIONS.RECOMMENDED, modelOrder),
-        POPULAR_MODEL_COUNT
-      ),
+  const ordered = useMemo(
+    () => sortModels(models, SORT_OPTIONS.RECOMMENDED, modelOrder),
     [modelOrder, models]
   )
-  const vendorCount = useMemo(() => countVendors(models), [models])
+  const popularModels = useMemo(
+    () => pickPopularModels(ordered, ROUTE_COUNT),
+    [ordered]
+  )
+  const vendors = useMemo(() => listVendors(ordered), [ordered])
 
   return (
-    <main className='flex flex-col gap-24 lg:gap-36'>
+    <main className='brand-page flex flex-col gap-24'>
       <ParticleScene
-        brainRef={brainRef}
-        bulbRef={bulbRef}
+        openingRef={openingRef}
+        routesRef={routesRef}
+        figureRef={figureRef}
         closingRef={closingRef}
+        onUnsupported={showPicture}
       />
-      <Hero formationRef={brainRef} />
-      <SetupSteps
-        exampleModel={popularModels[0]?.model_name}
-        formationRef={bulbRef}
+      <Hero
+        vendors={vendors.slice(0, STRIP_VENDOR_COUNT)}
+        bearRef={openingRef}
+        bearPicture={withoutBlocks}
       />
-      <HomePlans />
       <PopularModels
-        models={popularModels}
+        vendors={vendors.slice(0, ROUTE_COUNT)}
         modelCount={models.length}
-        vendorCount={vendorCount}
+        vendorCount={vendors.length}
         ownSubscription={ownSubscription}
+        mapRef={routesRef}
       />
-      <Closing formationRef={closingRef} />
+      <Assurance />
+      <HomePlans figureRef={figureRef} figureText={withoutBlocks} />
+      {/* One model of each vendor: the choice shows their icons. */}
+      <SetupSteps
+        models={popularModels.slice(0, Math.max(1, vendors.length))}
+      />
+      <Closing bearRef={closingRef} bearPicture={withoutBlocks} />
     </main>
   )
 }

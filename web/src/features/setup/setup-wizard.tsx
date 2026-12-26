@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 import { ErrorState } from '@/components/error-state'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { LoadingState } from '@/components/loading-state'
+import { SiteLogo } from '@/components/site-logo'
 import {
   Card,
   CardContent,
@@ -283,7 +284,7 @@ export function SetupWizard() {
   }
 
   return (
-    <div className='relative min-h-svh py-15'>
+    <div className='public-page relative isolate min-h-svh py-15'>
       <div className='absolute top-4 right-4 sm:top-6 sm:right-6'>
         <LanguageSwitcher />
       </div>
@@ -291,12 +292,12 @@ export function SetupWizard() {
         <div className='flex flex-col items-start gap-3'>
           <div className='relative h-12 w-12'>
             {systemConfigLoading ? (
-              <Skeleton className='absolute inset-0 rounded-full' />
+              <Skeleton className='absolute inset-0 rounded-md' />
             ) : (
-              <img
+              <SiteLogo
                 src={logo}
                 alt={t('System logo')}
-                className='h-12 w-12 rounded-full object-cover'
+                className='h-12 w-12 rounded-md object-cover'
               />
             )}
           </div>

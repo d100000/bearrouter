@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ReactNode } from 'react'
 
+import { BearOrbit } from '@/components/bear-orbit'
 import { SystemBrand } from '@/components/layout/components/system-brand'
 import { PlanPattern } from '@/features/plans'
 import { cn } from '@/lib/utils'
@@ -36,23 +37,24 @@ export function CheckoutFrame(props: {
   return (
     <div
       className={cn(
-        'checkout-lead md:bg-background flex min-h-svh flex-col md:grid md:grid-cols-2',
+        'public-page checkout-lead md:bg-background flex min-h-svh flex-col md:grid md:grid-cols-2',
         props.toneClassName
       )}
     >
-      <header className='md:bg-order relative overflow-hidden px-4 pt-3 pb-12 md:px-9 md:pt-6 md:pb-15 lg:px-15'>
+      <header className='checkout-side relative overflow-hidden px-4 pt-3 pb-12 md:sticky md:top-0 md:flex md:min-h-svh md:flex-col md:self-start md:px-9 md:pt-6 md:pb-0 lg:px-15'>
         <PlanPattern
           seed={4111}
           count={42}
-          className='mask-l-from-25% mask-l-to-80% md:[--plan-edge:var(--foreground)]'
+          className='mask-l-from-25% mask-l-to-80% md:mask-b-from-20% md:mask-b-to-60%'
         />
-        <div className='relative mx-auto flex max-w-lg flex-col gap-6 md:me-0 md:gap-9'>
+        <div className='relative mx-auto flex w-full max-w-lg flex-col gap-6 md:me-0 md:gap-9'>
           <div className='-ms-1.5 flex items-center justify-between gap-3'>
             <SystemBrand variant='inline' />
             {props.action}
           </div>
           {props.lead}
         </div>
+        <BearOrbit className='-mx-9 mt-auto max-h-72 min-h-48 flex-1 max-md:hidden lg:-mx-15' />
       </header>
       <main className='max-md:bg-raised max-md:border-line-strong max-md:animate-in max-md:slide-in-from-bottom-24 relative -mt-6 px-4 pt-3 pb-9 max-md:grow max-md:rounded-t-xl max-md:border-t max-md:duration-300 md:mt-0 md:px-9 md:pt-15 lg:px-15'>
         <div
@@ -74,7 +76,7 @@ export function CheckoutHeadline(props: {
   return (
     <div className='flex flex-col gap-1.5'>
       <h1 className='text-base font-semibold break-words'>{props.subject}</h1>
-      <p className='type-heading-lg tabular-nums'>{props.amount}</p>
+      <div className='type-heading-lg tabular-nums'>{props.amount}</div>
       {props.note && <p className='text-sm text-pretty'>{props.note}</p>}
     </div>
   )

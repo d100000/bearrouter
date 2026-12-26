@@ -25,29 +25,31 @@ import { ParticleScene } from '../particle-scene'
 describe('particle scene', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  test('falls back to the simple particles without WebGL 2', () => {
-    const contexts = vi
-      .spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockReturnValue(null)
-    const { container } = render(
+  test('reports a browser without WebGL 2, so that the picture can stand in', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const onUnsupported = vi.fn()
+    render(
       <ParticleScene
-        brainRef={createRef()}
-        bulbRef={createRef()}
+        openingRef={createRef()}
+        routesRef={createRef()}
+        figureRef={createRef()}
         closingRef={createRef()}
+        onUnsupported={onUnsupported}
       />
     )
 
-    expect(contexts.mock.calls.map(([kind]) => kind)).toEqual(['webgl2', '2d'])
-    expect(container.querySelectorAll('canvas')).toHaveLength(1)
+    expect(onUnsupported).toHaveBeenCalledOnce()
   })
 
   test('stays out of the way of the pointer and of screen readers', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     const { container } = render(
       <ParticleScene
-        brainRef={createRef()}
-        bulbRef={createRef()}
+        openingRef={createRef()}
+        routesRef={createRef()}
+        figureRef={createRef()}
         closingRef={createRef()}
+        onUnsupported={() => {}}
       />
     )
 

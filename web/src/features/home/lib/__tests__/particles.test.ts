@@ -16,28 +16,29 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
+  createFigure,
   createParticleTargets,
-  getScreenOffset,
-  getStage,
+  dustBear,
+  getForms,
+  getRestingScroll,
 } from '../particle-targets'
 import { PointerTrail, TRAIL_LENGTH } from '../pointer-trail'
 
 describe('particle targets', () => {
-  test('gives every particle a finite place near each formation', () => {
+  test('gives every block a finite place in and around the bear', () => {
     const targets = createParticleTargets(1200)
 
     for (const [name, values, size] of [
-      ['brain', targets.brain, 3],
-      ['bulb', targets.bulb, 3],
+      ['bear', targets.bear, 3],
       ['field', targets.field, 3],
       ['random', targets.random, 4],
     ] as const) {
       expect(values, name).toHaveLength(1200 * size)
       expect(
-        values.every((value) => Math.abs(value) <= 1.6),
+        values.every((value) => Math.abs(value) <= 1.3),
         name
       ).toBe(true)
     }
@@ -47,66 +48,119 @@ describe('particle targets', () => {
     expect(createParticleTargets(300)).toEqual(createParticleTargets(300))
   })
 
-  test('gives the brain two sides of about the same weight', () => {
-    const { brain, count } = createParticleTargets(2000)
+  test('gives the bear two ears of about the same weight above its head', () => {
+    const { bear, count } = createParticleTargets(3000)
     let left = 0
+    let right = 0
     for (let index = 0; index < count; index += 1) {
-      if (brain[index * 3] < 0) left += 1
+      if (bear[index * 3 + 1] < 0.95) continue
+      if (bear[index * 3] < 0) left += 1
+      else right += 1
     }
 
-    expect(left / count).toBeCloseTo(0.5, 1)
+    expect(left).toBeGreaterThan(100)
+    expect(left / (left + right)).toBeCloseTo(0.5, 1)
+  })
+
+  test('shows the prompt in white on the left and the cursor in amber on the right', () => {
+    const { bear, color, count } = createParticleTargets(3000)
+    const sides = { white: [] as number[], amber: [] as number[] }
+    for (let index = 0; index < count; index += 1) {
+      const [red, , blue] = color.slice(index * 3, index * 3 + 3)
+      if (red < 1) continue
+      // Amber sparks turn up all over the shell too; the cursor is in front.
+      if (bear[index * 3 + 2] < 0.6) continue
+      sides[blue === 1 ? 'white' : 'amber'].push(bear[index * 3])
+    }
+
+    expect(Math.max(...sides.white)).toBeLessThan(0)
+    expect(Math.min(...sides.amber)).toBeGreaterThan(0)
+  })
+
+  test('dusts only the sides of the bear that face up', () => {
+    const count = 3000
+    const plain = createParticleTargets(count)
+    const dusted = dustBear(createParticleTargets(count), ['0 255 0'])
+    let covered = 0
+    for (let index = 0; index < count; index += 1) {
+      if (dusted.color[index * 3 + 1] !== 1) continue
+      if (plain.color[index * 3 + 1] === 1) continue
+      covered += 1
+      expect(plain.normal[index * 3 + 1]).toBeGreaterThan(0.3)
+    }
+
+    expect(covered).toBeGreaterThan(50)
   })
 })
 
-describe('formation on the page', () => {
-  test('sits on its box at the top of the page even when the box is low', () => {
-    expect(getScreenOffset(600, 0, 800)).toBe(200)
+describe('formations along the page', () => {
+  test('needs no scrolling for a bear on the first screen', () => {
+    expect(getRestingScroll(600, 800)).toBe(0)
+    expect(getRestingScroll(1600, 800)).toBe(1200)
   })
 
-  test('sits in the middle once a box further down has been scrolled there', () => {
-    expect(getScreenOffset(1600, 1200, 800)).toBe(0)
-  })
-})
+  const stops = [0, 1000, 1800, 4000]
 
-describe('stage of the home page', () => {
-  const stops = { opening: 0, bulb: 900, closing: 3600 }
-
-  test('starts as a whole brain', () => {
-    expect(getStage(stops, 0, 900)).toEqual({
-      brain: 1,
-      bulb: 0,
-      visible: 1,
-      closing: false,
-    })
+  test('has every formation whole at its own stop, and no other', () => {
+    expect(getForms(stops, 0, 900)).toEqual([1, 0, 0, 0])
+    expect(getForms(stops, 1000, 900)).toEqual([0, 1, 0, 0])
+    expect(getForms(stops, 1800, 900)).toEqual([0, 0, 1, 0])
+    expect(getForms(stops, 4000, 900)).toEqual([0, 0, 0, 1])
   })
 
-  test('turns the brain straight into the bulb, without coming apart', () => {
-    const between = getStage(stops, 450, 900)
-    expect(between.brain).toBe(1)
-    expect(between.bulb).toBeGreaterThan(0)
-    expect(between.bulb).toBeLessThan(1)
-    expect(getStage(stops, 900, 900)).toMatchObject({ bulb: 1, visible: 1 })
-  })
-
-  test('is gone where the page is only text', () => {
-    for (const scroll of [1650, 2250, 2900]) {
-      expect(getStage(stops, scroll, 900).visible, String(scroll)).toBe(0)
+  test('bursts half way between two formations', () => {
+    for (const scroll of [500, 1400, 2900]) {
+      expect(getForms(stops, scroll, 900), String(scroll)).toEqual([0, 0, 0, 0])
     }
   })
 
-  test('gathers the brain again at the end of the page', () => {
-    expect(getStage(stops, 3600, 900)).toEqual({
-      brain: 1,
-      bulb: 0,
-      visible: 1,
-      closing: true,
-    })
+  test('stays burst over the plans, however long they are', () => {
+    for (const scroll of [2500, 3000, 3400]) {
+      expect(getForms(stops, scroll, 900), String(scroll)).toEqual([0, 0, 0, 0])
+    }
   })
 
-  test('lets the brain leave on its own when there is no bulb', () => {
-    const alone = { opening: 0, bulb: null, closing: null }
-    expect(getStage(alone, 0, 900)).toMatchObject({ brain: 1, visible: 1 })
-    expect(getStage(alone, 900, 900)).toMatchObject({ brain: 0, visible: 0 })
+  test('leaves out the formations that a page lacks', () => {
+    expect(getForms([0, null, null, 3000], 0, 900)).toEqual([1, 0, 0, 0])
+    expect(getForms([0, null, null, null], 900, 900)).toEqual([0, 0, 0, 0])
+  })
+})
+
+describe('figure', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  test('puts every block on a letter', () => {
+    // A text whose left half is ink.
+    const width = 40
+    const height = 20
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let pixel = 0; pixel < width * height; pixel += 1) {
+      data[pixel * 4 + 3] = pixel % width < width / 2 ? 255 : 0
+    }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      measureText: () => ({
+        width,
+        actualBoundingBoxAscent: height,
+        actualBoundingBoxDescent: 0,
+      }),
+      fillText: () => {},
+      getImageData: () => ({ data }),
+    } as unknown as CanvasRenderingContext2D)
+
+    const figure = createFigure('-80%', 'Inter', 200)
+    expect(figure?.aspect).toBe(2)
+    expect(figure?.places).toHaveLength(600)
+    for (let index = 0; index < 200; index += 1) {
+      expect(figure?.places[index * 3]).toBeLessThan(0)
+      expect(Math.abs(figure?.places[index * 3 + 1] ?? 1)).toBeLessThanOrEqual(
+        0.5
+      )
+    }
+  })
+
+  test('is left out when there is no text or no canvas', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    expect(createFigure('-80%', 'Inter', 200)).toBeNull()
   })
 })
 
