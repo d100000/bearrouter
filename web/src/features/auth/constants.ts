@@ -65,8 +65,9 @@ export const OTP_REGEX = /^\d{6}$/
 // Countdown Constants
 // ============================================================================
 
-export const EMAIL_VERIFICATION_COUNTDOWN = 30 // seconds
-export const PASSWORD_RESET_COUNTDOWN = 30 // seconds
+// The default interval between two emails to one address.
+export const EMAIL_VERIFICATION_COUNTDOWN = 60 // seconds
+export const PASSWORD_RESET_COUNTDOWN = 60 // seconds
 
 // ============================================================================
 // OAuth Constants

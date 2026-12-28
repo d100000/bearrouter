@@ -278,9 +278,13 @@ func Register(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid input {{error}}", map[string]any{"error": err.Error()})
 		return
 	}
-	// The question is used up here, so every later error needs a new one.
-	if !passSignupVerification(c, request.signupVerificationInput) {
-		return
+	// With email verification on, the visitor passed the human check before the
+	// code was sent, and the code is checked below. Otherwise the check is used
+	// up here, so every later error needs a new one.
+	if !requireEmail {
+		if _, ok := passHumanCheck(c, middleware.TurnstileSignup, request.signupVerificationInput); !ok {
+			return
+		}
 	}
 	verifiedEmail := ""
 	if requireEmail {
@@ -289,7 +293,10 @@ func Register(c *gin.Context) {
 			return
 		}
 		if !common.VerifyCodeWithKey(user.Email, user.VerificationCode, common.EmailVerificationPurpose) {
-			common.ApiErrorT(c, "Verification code is incorrect or has expired")
+			// No question slows down guessing here, so wrong codes count.
+			if !countAuthFailure(c, model.AuthCooldownRegister) {
+				common.ApiErrorT(c, "Verification code is incorrect or has expired")
+			}
 			return
 		}
 		if err := model.EnsureEmailAvailable(user.Email, 0); err != nil {
@@ -316,6 +323,11 @@ func Register(c *gin.Context) {
 	if requireEmail && !common.ConsumeCodeWithKey(verifiedEmail, user.VerificationCode, common.EmailVerificationPurpose) {
 		common.ApiErrorT(c, "Verification code is incorrect or has expired")
 		return
+	}
+	if requireEmail {
+		if err := model.MarkSignupEmailUsed(verifiedEmail); err != nil {
+			common.SysError(common.LogText("failed to record an account email: %s", err.Error()))
+		}
 	}
 	affCode := user.AffCode // this code is the inviter's code, not the user's own code
 	inviterId, _ := model.GetUserIdByAffCode(affCode)
@@ -1479,15 +1491,6 @@ func UpdateUserSetting(c *gin.Context) {
 		}
 	}
 
-	// 如果是邮件类型，验证邮箱地址
-	if req.QuotaWarningType == dto.NotifyTypeEmail && req.NotificationEmail != "" {
-		// 验证邮箱格式
-		if !strings.Contains(req.NotificationEmail, "@") {
-			common.ApiErrorT(c, "Invalid email address")
-			return
-		}
-	}
-
 	// 如果是Bark类型，验证Bark URL
 	if req.QuotaWarningType == dto.NotifyTypeBark {
 		if req.BarkUrl == "" {
@@ -1537,6 +1540,12 @@ func UpdateUserSetting(c *gin.Context) {
 	// 从已保存的设置出发，语言、侧边栏、扣费策略等不由此表单管理的字段保持不变；
 	// 请求未携带的开关也保持原值
 	settings := user.GetSetting()
+	// 通知邮箱须先由本人确认。升级前保存的地址允许原样保留，但确认前不会向它发信
+	if email := model.NormalizeEmail(req.NotificationEmail); req.QuotaWarningType == dto.NotifyTypeEmail && email != "" &&
+		email != settings.NotificationEmailVerified && email != model.NormalizeEmail(user.Email) && req.NotificationEmail != settings.NotificationEmail {
+		common.ApiErrorStatus(c, http.StatusOK, common.NewMessage("Confirm this email address before you save it."), gin.H{"code": "notification_email_unverified"})
+		return
+	}
 	settings.NotifyType = req.QuotaWarningType
 	settings.QuotaWarningThreshold = req.QuotaWarningThreshold
 	settings.AcceptUnsetRatioModel = req.AcceptUnsetModelRatioModel

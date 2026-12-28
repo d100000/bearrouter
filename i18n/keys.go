@@ -72,25 +72,35 @@ const (
 
 	MsgEmailVerificationSubject  = "email.verification.subject"
 	MsgEmailVerificationGreeting = "email.verification.greeting"
-	MsgEmailVerificationCode     = "email.verification.code"
 	MsgEmailVerificationValidity = "email.verification.validity"
 
 	MsgEmailPasswordResetSubject      = "email.password_reset.subject"
 	MsgEmailPasswordResetGreeting     = "email.password_reset.greeting"
-	MsgEmailPasswordResetLink         = "email.password_reset.link"
+	MsgEmailPasswordResetButton       = "email.password_reset.button"
 	MsgEmailPasswordResetLinkFallback = "email.password_reset.link_fallback"
 	MsgEmailPasswordResetValidity     = "email.password_reset.validity"
 
 	MsgEmailBindingSubject     = "email.binding.subject"
 	MsgEmailBindingNewIntro    = "email.binding.new_intro"
 	MsgEmailBindingOldIntro    = "email.binding.old_intro"
-	MsgEmailBindingCode        = "email.binding.code"
 	MsgEmailBindingNewValidity = "email.binding.new_validity"
 	MsgEmailBindingOldValidity = "email.binding.old_validity"
 
 	MsgEmailSecurityNoticeSubject = "email.security_notice.subject"
 	MsgEmailSecurityNoticeChanged = "email.security_notice.changed"
 	MsgEmailSecurityNoticeAdvice  = "email.security_notice.advice"
+
+	MsgEmailNotificationSubject = "email.notification.subject"
+	MsgEmailNotificationIntro   = "email.notification.intro"
+
+	MsgEmailGuardSubject  = "email.guard.subject"
+	MsgEmailGuardUnused   = "email.guard.codes_unused"
+	MsgEmailGuardVolume   = "email.guard.volume"
+	MsgEmailGuardEnforced = "email.guard.enforced"
+	MsgEmailGuardObserved = "email.guard.observed"
+
+	MsgEmailTestSubject = "email.test.subject"
+	MsgEmailTestBody    = "email.test.body"
 
 	MsgSecurityEventPasswordUpdated      = "email.security_event.password_updated"
 	MsgSecurityEventEmailChangeRequested = "email.security_event.email_change_requested"
@@ -108,6 +118,8 @@ const (
 	MsgSubscriptionWindowExhausted = "subscription.window_exhausted"
 	MsgSubscriptionBalanceUsed     = "subscription.balance_used"
 	MsgSubscriptionExpiring        = "subscription.expiring"
+	// The button of these notices when they are sent by email.
+	MsgSubscriptionNoticeButton = "subscription.notice_button"
 	// Followed by "_" and a window key or a billing reason.
 	MsgSubscriptionWindowName = "subscription.window_name"
 	MsgSubscriptionReason     = "subscription.reason"

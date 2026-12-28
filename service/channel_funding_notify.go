@@ -89,7 +89,6 @@ func RunChannelFundingNotifications(ctx context.Context) error {
 		}
 		userSetting := user.GetSetting()
 		user.Email = strings.TrimSpace(user.Email)
-		userSetting.NotificationEmail = strings.TrimSpace(userSetting.NotificationEmail)
 		subscribed := err == nil && user.Role >= common.RoleAdminUser && user.Status == common.UserStatusEnabled && (userSetting.ChannelNotifyEnabled != nil && *userSetting.ChannelNotifyEnabled || userSetting.ChannelNotifyEnabled == nil && user.Role == common.RoleRootUser)
 		channel, err := model.GetChannelById(group[0].ChannelID, false)
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {

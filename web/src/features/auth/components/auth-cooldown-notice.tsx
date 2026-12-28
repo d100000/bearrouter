@@ -25,19 +25,20 @@ import { formatCooldown } from '../lib/auth-cooldown'
 
 /** Shown while this network is refused after repeated failures. */
 export function AuthCooldownNotice(props: {
-  flow: 'login' | 'register'
+  flow: 'login' | 'register' | 'check'
   remaining: number
 }) {
   const { t } = useTranslation()
   if (props.remaining <= 0) return null
+  const titles = {
+    login: t('Too many failed sign-in attempts from your network.'),
+    register: t('Too many failed sign-up attempts from your network.'),
+    check: t('Too many failed verification attempts from your network.'),
+  }
   return (
     <Alert variant='destructive'>
       <Clock aria-hidden='true' />
-      <AlertTitle>
-        {props.flow === 'login'
-          ? t('Too many failed sign-in attempts from your network.')
-          : t('Too many failed sign-up attempts from your network.')}
-      </AlertTitle>
+      <AlertTitle>{titles[props.flow]}</AlertTitle>
       {/* A live countdown would be read out every second. */}
       <AlertDescription aria-live='off' className='tabular-nums'>
         {t('Try again in {{time}}', { time: formatCooldown(props.remaining) })}

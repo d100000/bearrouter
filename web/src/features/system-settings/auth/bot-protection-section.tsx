@@ -47,6 +47,7 @@ const botProtectionSchema = z.object({
   TurnstileCheckEnabled: z.boolean(),
   TurnstileSiteKey: z.string().optional(),
   TurnstileSecretKey: z.string().optional(),
+  TurnstileHostnames: z.string().optional(),
 })
 
 type BotProtectionFormValues = z.infer<typeof botProtectionSchema>
@@ -86,7 +87,13 @@ export function BotProtectionSection({
       : updates
 
     for (const [key, value] of orderedUpdates) {
-      await updateOption.mutateAsync({ key, value: value ?? '' })
+      await updateOption.mutateAsync({
+        key:
+          key === 'TurnstileHostnames'
+            ? 'auth_protection.turnstile_hostnames'
+            : key,
+        value: value ?? '',
+      })
     }
   }
 
@@ -107,7 +114,7 @@ export function BotProtectionSection({
                   <FormLabel>{t('Enable Turnstile')}</FormLabel>
                   <FormDescription>
                     {t(
-                      'Protect login and registration with Cloudflare Turnstile'
+                      'Visitors pass Cloudflare Turnstile before they sign in, sign up, check in or request an account email.'
                     )}
                   </FormDescription>
                 </SettingsSwitchContent>
@@ -153,6 +160,29 @@ export function BotProtectionSection({
                     {...field}
                   />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name='TurnstileHostnames'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Allowed websites')}</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder='example.com, www.example.com'
+                    autoComplete='off'
+                    {...field}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Domains that show the widget, separated by commas. Empty means the site address in the system settings. Tokens from other websites cannot send emails or create accounts.'
+                  )}
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}

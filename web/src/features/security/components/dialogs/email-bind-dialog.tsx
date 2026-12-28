@@ -35,6 +35,8 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { HumanCheck } from '@/features/auth/components/human-check'
+import { useHumanCheck } from '@/features/auth/hooks/use-human-check'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import {
   startEmailBinding,
@@ -71,6 +73,7 @@ interface EmailBindDialogProps {
 export function EmailBindDialog(props: EmailBindDialogProps) {
   const { t } = useTranslation()
   const security = useAccountSecurity()
+  const check = useHumanCheck('email_binding', props.open)
   const [flow, setFlow] = useState<EmailBindingFlow | null>(null)
   const form = useForm<EmailBindingValues>({
     resolver: zodResolver(emailBindingSchema),
@@ -127,7 +130,10 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
   const submit = async (values: EmailBindingValues) => {
     if (!flow) {
       const email = values.email.trim().toLowerCase()
+      const prove = check.prepare()
+      if (!prove) return
       const result = await security.run(async (signal) => {
+        const human = await prove()
         const proof = await security.verify(
           {
             scope: 'account.binding.bind',
@@ -135,8 +141,9 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
           },
           signal
         )
-        return startEmailBinding(email, proof, signal)
+        return startEmailBinding(email, proof, human, signal)
       })
+      check.settle()
       if (result) applyFlow(result)
       return
     }
@@ -169,9 +176,12 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
   }
   const resendCodes = async () => {
     if (!flow || resend.isActive || expired) return
-    const result = await security.run((signal) =>
-      resendEmailBinding(flow.flow_token, signal)
+    const prove = check.prepare()
+    if (!prove) return
+    const result = await security.run(async (signal) =>
+      resendEmailBinding(flow.flow_token, await prove(), signal)
     )
+    check.settle()
     if (result) {
       applyFlow(result)
       toast.success(t('Verification code sent! Please check your email.'))
@@ -218,7 +228,7 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
               <Button
                 type='submit'
                 form='email-bind-form'
-                disabled={security.pending}
+                disabled={security.pending || (!flow && !check.ready)}
               >
                 {security.pending && (
                   <Loader2 className='size-4 animate-spin' />
@@ -254,6 +264,7 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
                 </FormItem>
               )}
             />
+            {!flow && <HumanCheck check={check} disabled={security.pending} />}
             {flow && (
               <>
                 <p className='text-muted-foreground text-sm'>
@@ -315,11 +326,23 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
                     )}
                   </p>
                 )}
+                {!resend.isActive && !expired && (
+                  <HumanCheck
+                    check={check}
+                    disabled={security.pending}
+                    onEnter={() => void resendCodes()}
+                  />
+                )}
                 <Button
                   type='button'
                   variant='outline'
                   onClick={() => void resendCodes()}
-                  disabled={security.pending || resend.isActive || expired}
+                  disabled={
+                    security.pending ||
+                    resend.isActive ||
+                    expired ||
+                    !check.ready
+                  }
                 >
                   {resend.isActive
                     ? t('Resend in {{seconds}}s', {

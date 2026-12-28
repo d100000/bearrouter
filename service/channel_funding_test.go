@@ -4,12 +4,16 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"mime"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/mail"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -623,6 +627,34 @@ type fundingReleasedMidjourney struct {
 
 func (fundingReleasedMidjourney) TableName() string { return "midjourneys" }
 
+// mailHTML returns the decoded HTML part, which is the last part of a mail.
+func mailHTML(raw string) (string, error) {
+	message, err := mail.ReadMessage(strings.NewReader(raw))
+	if err != nil {
+		return "", err
+	}
+	_, params, err := mime.ParseMediaType(message.Header.Get("Content-Type"))
+	if err != nil {
+		return "", err
+	}
+	parts := multipart.NewReader(message.Body, params["boundary"])
+	body := ""
+	for {
+		part, err := parts.NextPart()
+		if errors.Is(err, io.EOF) {
+			return body, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		content, err := io.ReadAll(part)
+		if err != nil {
+			return "", err
+		}
+		body = string(content)
+	}
+}
+
 // Local SMTP fixture exercises the real mail transport without contacting any
 // external mail service. It rejects the first DATA request to verify retries.
 func fundingSMTP(t *testing.T) (<-chan string, *atomic.Int32) {
@@ -736,7 +768,7 @@ func TestChannelFundingNotificationLifecycle(t *testing.T) {
 		assert.Equal(t, 1, row.Attempts)
 	}
 	assert.Zero(t, smtpAttempts.Load())
-	setting, _ := common.Marshal(dto.UserSetting{NotificationEmail: "notifications@example.test", Language: "zh-CN"})
+	setting, _ := common.Marshal(dto.UserSetting{NotificationEmail: "notifications@example.test", NotificationEmailVerified: "notifications@example.test", Language: "zh-CN"})
 	require.NoError(t, db.Model(&user).Updates(map[string]any{"email": "fallback@example.test", "setting": string(setting)}).Error)
 	require.NoError(t, db.Model(&model.ChannelFundingDelivery{}).Where("channel_id = ?", channel.Id).Update("next_attempt_at", 0).Error)
 	constant.NotifyLimitCount = 0
@@ -760,6 +792,8 @@ func TestChannelFundingNotificationLifecycle(t *testing.T) {
 	assert.Equal(t, int32(2), smtpAttempts.Load(), "two keys must share one mail")
 	received := <-messages
 	assert.Contains(t, received, "To: notifications@example.test")
+	received, err := mailHTML(received)
+	require.NoError(t, err)
 	assert.Contains(t, received, "余额不足")
 	assert.Contains(t, received, "&lt;script&gt;")
 	assert.NotContains(t, received, "<script>")
@@ -774,7 +808,8 @@ func TestChannelFundingNotificationLifecycle(t *testing.T) {
 	require.NoError(t, db.First(&incident, deliveries[0].IncidentID).Error)
 	require.NoError(t, model.ResolveChannelFunding(incident.ID, incident.Revision, incident.LastFailureAt+1, true, true, 0, "recovered"))
 	require.NoError(t, RunChannelFundingNotifications(context.Background()))
-	received = <-messages
+	received, err = mailHTML(<-messages)
+	require.NoError(t, err)
 	assert.Contains(t, received, "已恢复")
 	assert.Equal(t, int32(3), smtpAttempts.Load())
 	require.NoError(t, RunChannelFundingNotifications(context.Background()))

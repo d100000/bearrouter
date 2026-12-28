@@ -752,13 +752,32 @@ it('confirms both email addresses after identity verification and freezes the su
   })
   const onSuccess = vi.fn()
   const user = userEvent.setup()
+  const client = new QueryClient()
+  client.setQueryData(STATUS_QUERY_KEY, {
+    turnstile_check: true,
+    turnstile_site_key: 'test-site',
+  })
+  // The human check comes first and its token is spent on this request only.
+  let issued = 0
+  vi.stubGlobal('turnstile', {
+    remove: vi.fn(),
+    render: (
+      _element: HTMLElement,
+      options: { action: string; callback: (token: string) => void }
+    ) => {
+      issued += 1
+      options.callback(`${options.action}-${issued}`)
+    },
+  })
   render(
-    <EmailBindDialog
-      open
-      currentEmail='old@example.com'
-      onOpenChange={vi.fn()}
-      onSuccess={onSuccess}
-    />
+    <QueryClientProvider client={client}>
+      <EmailBindDialog
+        open
+        currentEmail='old@example.com'
+        onOpenChange={vi.fn()}
+        onSuccess={onSuccess}
+      />
+    </QueryClientProvider>
   )
   await user.type(screen.getByLabelText('Email Address'), 'new@example.com')
   await user.click(screen.getByRole('button', { name: 'Continue' }))
@@ -778,6 +797,17 @@ it('confirms both email addresses after identity verification and freezes the su
   )
   await user.click(screen.getByRole('button', { name: 'Confirm email' }))
   await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce())
+  vi.unstubAllGlobals()
+  expect(post).toHaveBeenCalledWith(
+    '/api/oauth/email/bind/start',
+    { email: 'new@example.com' },
+    expect.objectContaining({
+      headers: {
+        'X-Security-Proof': 'email-proof',
+        'X-Turnstile-Token': 'email_binding-1',
+      },
+    })
+  )
   expect(post).toHaveBeenCalledWith(
     '/api/oauth/email/bind',
     { flow_token: 'email-flow', new_code: '123456', old_code: '654321' },

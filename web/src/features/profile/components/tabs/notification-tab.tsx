@@ -43,8 +43,10 @@ import { ROLE } from '@/lib/roles'
 
 import { updateUserSettings } from '../../api'
 import { NOTIFICATION_METHODS } from '../../constants'
+import { parseUserSettings } from '../../lib/format'
 import { normalizeUserSettings } from '../../lib/user-settings'
 import type { UserProfile, NotifyType } from '../../types'
+import { NotificationEmailField } from './notification-email-field'
 
 const NOTIFICATION_ICONS: Record<NotifyType, typeof Mail> = {
   email: Mail,
@@ -78,6 +80,8 @@ export function NotificationTab({
   const [loading, setLoading] = useState(false)
   const [settings, setSettings] = useState(() => normalizeUserSettings())
   const [thresholdInput, setThresholdInput] = useState('')
+  const [confirmedEmail, setConfirmedEmail] = useState('')
+  const saved = parseUserSettings(profile?.setting)
 
   // Update form field helper
   const updateField = useCallback(
@@ -176,19 +180,16 @@ export function NotificationTab({
 
           {/* Email Settings */}
           {notifyType === 'email' && (
-            <div className='space-y-1.5'>
-              <Label htmlFor='notifyEmail'>{t('Notification Email')}</Label>
-              <Input
-                id='notifyEmail'
-                type='email'
-                className='h-9'
-                value={settings.notification_email}
-                onChange={(e) =>
-                  updateField('notification_email', e.target.value)
-                }
-                placeholder={t('Leave empty to use account email')}
-              />
-            </div>
+            <NotificationEmailField
+              value={settings.notification_email}
+              onChange={(value) => updateField('notification_email', value)}
+              accountEmail={profile?.email}
+              savedEmail={saved.notification_email}
+              confirmedEmail={
+                confirmedEmail || saved.notification_email_verified
+              }
+              onConfirmed={setConfirmedEmail}
+            />
           )}
 
           {/* Webhook Settings */}

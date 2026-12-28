@@ -24,7 +24,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 
-import { Turnstile } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -36,11 +35,13 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { sendPasswordResetEmail } from '@/features/auth/api'
+import { HumanCheck } from '@/features/auth/components/human-check'
 import {
   forgotPasswordFormSchema,
   PASSWORD_RESET_COUNTDOWN,
 } from '@/features/auth/constants'
-import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
+import { useHumanCheck } from '@/features/auth/hooks/use-human-check'
+import { readEmailWaitSeconds } from '@/features/auth/lib/auth-cooldown'
 import { HolidayPile } from '@/features/holiday'
 import { useCountdown } from '@/hooks/use-countdown'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -55,13 +56,7 @@ export function ForgotPasswordForm({
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
 
-  const {
-    isTurnstileEnabled,
-    turnstileReady,
-    turnstileWidgetKey,
-    turnstileProps,
-    consumeTurnstileToken,
-  } = useTurnstile()
+  const check = useHumanCheck('password_reset')
   const {
     secondsLeft,
     isActive,
@@ -75,19 +70,23 @@ export function ForgotPasswordForm({
 
   async function onSubmit(data: z.infer<typeof forgotPasswordFormSchema>) {
     if (isLoading || isActive) return
-    const turnstileToken = consumeTurnstileToken()
-    if (turnstileToken === null) return
+    const prove = check.prepare()
+    if (!prove) return
 
     setIsLoading(true)
+    let response: unknown
     try {
-      const res = await sendPasswordResetEmail(data.email, turnstileToken)
+      const res = await sendPasswordResetEmail(data.email, await prove())
+      response = res
       if (res?.success) {
         form.reset()
         startCountdown()
         toast.success(
           t('If this email is registered, we will send a password reset link.')
         )
-      } else {
+      } else if (res?.code !== 'auth_cooldown') {
+        const wait = readEmailWaitSeconds(res)
+        if (wait > 0) startCountdown(wait)
         handleServerError(
           createServerError(res, t('Failed to send reset email'))
         )
@@ -98,6 +97,7 @@ export function ForgotPasswordForm({
       )
     } finally {
       setIsLoading(false)
+      check.settle(response)
     }
   }
 
@@ -105,7 +105,7 @@ export function ForgotPasswordForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className={cn('grid gap-2', className)}
+        className={cn('grid gap-4', className)}
         {...props}
       >
         <FormField
@@ -122,10 +122,16 @@ export function ForgotPasswordForm({
           )}
         />
 
+        <HumanCheck
+          check={check}
+          disabled={isLoading}
+          hideQuestion={isActive}
+        />
+
         <Button
           type='submit'
-          className='relative mt-2'
-          disabled={isLoading || isActive || !turnstileReady}
+          className='relative'
+          disabled={isLoading || isActive || !check.ready}
         >
           <HolidayPile kind='pill' />
           {isActive
@@ -133,12 +139,6 @@ export function ForgotPasswordForm({
             : t('Send reset email')}
           {isLoading ? <Loader2 className='animate-spin' /> : <ArrowRight />}
         </Button>
-
-        {isTurnstileEnabled && (
-          <div className='mt-2'>
-            <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
-          </div>
-        )}
       </form>
     </Form>
   )

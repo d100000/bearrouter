@@ -62,8 +62,8 @@ func SetApiRouter(router *gin.Engine) {
 			performanceHealthRoute.DELETE("/groups/:group_id", controller.DeletePerformanceHealthGroup)
 		}
 		apiRouter.GET("/rankings", middleware.HeaderNavModuleAuth("rankings"), controller.GetRankings)
-		apiRouter.GET("/verification", middleware.DisableCache(), middleware.EmailVerificationRateLimit(), middleware.TurnstileCheck(), controller.SendEmailVerification)
-		apiRouter.GET("/reset_password", middleware.DisableCache(), middleware.CriticalRateLimit(), middleware.EmailVerificationRateLimit(), middleware.TurnstileCheck(), controller.SendPasswordResetEmail)
+		apiRouter.POST("/verification", middleware.DisableCache(), middleware.CriticalRateLimit(), anonymousRequestBodyLimit, controller.CheckSignupEmailRequest, middleware.EmailVerificationRateLimit(), controller.SendAnonymousEmail)
+		apiRouter.POST("/reset_password", middleware.DisableCache(), middleware.CriticalRateLimit(), anonymousRequestBodyLimit, controller.CheckPasswordResetRequest, middleware.EmailVerificationRateLimit(), controller.SendAnonymousEmail)
 		apiRouter.POST("/user/reset", middleware.DisableCache(), middleware.CriticalRateLimit(), anonymousRequestBodyLimit, controller.ResetPassword)
 		// OAuth routes - specific routes must come before :provider wildcard
 		apiRouter.POST("/oauth/state", middleware.CriticalRateLimit(), middleware.DisableCache(), middleware.TryUserAuth(), anonymousRequestBodyLimit, controller.GenerateOAuthCode)
@@ -95,10 +95,10 @@ func SetApiRouter(router *gin.Engine) {
 		{
 			userRoute.POST("/auth/refresh", middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), middleware.DisableCache(), controller.RefreshAuth)
 			userRoute.POST("/auth/logout", middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), middleware.DisableCache(), controller.AuthLogout)
-			userRoute.POST("/register", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, middleware.TurnstileCheck(), controller.Register)
+			userRoute.POST("/register", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, controller.Register)
 			userRoute.GET("/register/challenge", middleware.SignupChallengeRateLimit(), middleware.DisableCache(), controller.GetSignupChallenge)
 			userRoute.GET("/login/encryption-key", middleware.DisableCache(), controller.GetPasswordEncryptionKey)
-			userRoute.POST("/login", middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, middleware.TurnstileCheck(), controller.Login)
+			userRoute.POST("/login", middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, middleware.TurnstileCheck(middleware.TurnstileLogin), controller.Login)
 			userRoute.POST("/login/2fa", middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, controller.Verify2FALogin)
 			userRoute.POST("/login/verify", middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, controller.VerifyLogin)
 			userRoute.POST("/login/passkey/begin", middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, controller.LoginPasskeyBegin)
@@ -155,6 +155,8 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/waffo-pancake/pay", middleware.CriticalRateLimit(), controller.RequestWaffoPancakePay)
 				selfRoute.POST("/aff_transfer", middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAffQuota)
 				selfRoute.PUT("/setting", controller.UpdateUserSetting)
+				selfRoute.POST("/notification-email/start", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.StartNotificationEmail)
+				selfRoute.POST("/notification-email/confirm", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.ConfirmNotificationEmail)
 
 				// 2FA routes
 				selfRoute.GET("/2fa/status", controller.Get2FAStatus)
@@ -165,7 +167,7 @@ func SetApiRouter(router *gin.Engine) {
 
 				// Check-in routes
 				selfRoute.GET("/checkin", controller.GetCheckinStatus)
-				selfRoute.POST("/checkin", middleware.TurnstileCheck(), controller.DoCheckin)
+				selfRoute.POST("/checkin", middleware.TurnstileCheck(middleware.TurnstileCheckin), controller.DoCheckin)
 
 				// Custom OAuth bindings
 				selfRoute.GET("/oauth/bindings", controller.GetUserOAuthBindings)
@@ -287,6 +289,7 @@ func SetApiRouter(router *gin.Engine) {
 			optionRoute.PATCH("/request_policy", controller.UpdateRequestPolicy)
 			optionRoute.PUT("/", controller.UpdateOption)
 			optionRoute.PUT("/passkey/domains", controller.UpdatePasskeyDomains)
+			optionRoute.POST("/email/test", middleware.UserCriticalRateLimit("email-test"), controller.SendTestEmail)
 			optionRoute.GET("/model_pricing", controller.GetModelPricingConfig)
 			optionRoute.GET("/model_pricing/issues", controller.GetModelPricingIssues)
 			optionRoute.PATCH("/model_pricing", controller.UpdateModelPricingConfig)
@@ -434,6 +437,7 @@ func SetApiRouter(router *gin.Engine) {
 		{
 			authCooldownRoute.GET("", controller.ListAuthCooldowns)
 			authCooldownRoute.GET("/records", controller.ListAuthCooldownRecords)
+			authCooldownRoute.GET("/emails", controller.GetAccountEmailOverview)
 			authCooldownRoute.POST("/:id/release", middleware.SessionCookieOriginGuard(), middleware.CriticalRateLimit(), controller.ReleaseAuthCooldown)
 		}
 		affiliateRoute := apiRouter.Group("/affiliate", middleware.AdminAuth(), middleware.DisableCache())

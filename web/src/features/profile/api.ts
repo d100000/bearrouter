@@ -19,8 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 import { api } from '@/lib/api'
 import type { CustomOAuthBinding } from '@/lib/oauth'
 import { authRequestOptions, authResult } from '@/lib/secure-verification'
+import { turnstileHeaders } from '@/lib/turnstile'
 import type { LoginSession } from '@/stores/auth-store'
 
+import type { HumanProof } from '../auth/types'
 import { normalizeUserSettings } from './lib/user-settings'
 import type {
   ApiResponse,
@@ -89,6 +91,36 @@ export async function updateUserSettings(
 }
 
 /**
+ * Mail a code to an address that should receive the notices
+ */
+export async function startNotificationEmail(
+  email: string,
+  human: HumanProof
+): Promise<ApiResponse<{ flow_token: string; email: string }>> {
+  const { turnstile, ...answer } = human
+  const res = await api.post(
+    '/api/user/notification-email/start',
+    { email, ...answer },
+    { headers: turnstileHeaders(turnstile) }
+  )
+  return res.data
+}
+
+/**
+ * Confirm the address with the code it received
+ */
+export async function confirmNotificationEmail(
+  flowToken: string,
+  code: string
+): Promise<ApiResponse<{ email: string }>> {
+  const res = await api.post('/api/user/notification-email/confirm', {
+    flow_token: flowToken,
+    code,
+  })
+  return res.data
+}
+
+/**
  * Update interface language preference
  */
 export async function updateUserLanguage(
@@ -121,35 +153,25 @@ export function deleteUserAccount(
 // ============================================================================
 
 /**
- * Send email verification code
- */
-export async function sendEmailVerification(
-  email: string,
-  turnstileToken?: string
-): Promise<ApiResponse> {
-  const params = new URLSearchParams({ email })
-  if (turnstileToken) {
-    params.append('turnstile', turnstileToken)
-  }
-  const res = await api.get(`/api/verification?${params}`)
-  return res.data
-}
-
-/**
  * Bind email account
  */
 export function startEmailBinding(
   email: string,
   proofToken: string,
+  human: HumanProof,
   signal: AbortSignal
 ): Promise<EmailBindingFlow> {
+  const { turnstile, ...answer } = human
   return authResult(
     api.post(
       '/api/oauth/email/bind/start',
-      { email },
+      { email, ...answer },
       {
         ...authRequestOptions,
-        headers: { 'X-Security-Proof': proofToken },
+        headers: {
+          'X-Security-Proof': proofToken,
+          ...turnstileHeaders(turnstile),
+        },
         singleUseAuthorization: true,
         signal,
       }
@@ -159,14 +181,17 @@ export function startEmailBinding(
 
 export function resendEmailBinding(
   flowToken: string,
+  human: HumanProof,
   signal: AbortSignal
 ): Promise<EmailBindingFlow> {
+  const { turnstile, ...answer } = human
   return authResult(
     api.post(
       '/api/oauth/email/bind/resend',
-      { flow_token: flowToken },
+      { flow_token: flowToken, ...answer },
       {
         ...authRequestOptions,
+        headers: turnstileHeaders(turnstile),
         singleUseAuthorization: true,
         signal,
       }
@@ -299,9 +324,8 @@ export async function getCheckinStatus(
 export async function performCheckin(
   turnstileToken?: string
 ): Promise<ApiResponse<CheckinResponse>> {
-  const url = turnstileToken
-    ? `/api/user/checkin?turnstile=${encodeURIComponent(turnstileToken)}`
-    : '/api/user/checkin'
-  const res = await api.post(url)
+  const res = await api.post('/api/user/checkin', undefined, {
+    headers: turnstileHeaders(turnstileToken),
+  })
   return res.data
 }

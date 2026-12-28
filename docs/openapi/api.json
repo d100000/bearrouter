@@ -400,7 +400,7 @@
       }
     },
     "/api/verification": {
-      "get": {
+      "post": {
         "summary": "发送邮箱验证码",
         "deprecated": false,
         "description": "🔓 无需鉴权",
@@ -409,15 +409,41 @@
         ],
         "parameters": [
           {
-            "name": "email",
-            "in": "query",
-            "description": "",
-            "required": true,
+            "name": "X-Turnstile-Token",
+            "in": "header",
+            "description": "启用 Turnstile 时的一次性凭证",
+            "required": false,
             "schema": {
               "type": "string"
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "challenge_token": {
+                    "type": "string"
+                  },
+                  "challenge_answer": {
+                    "type": "string"
+                  },
+                  "behavior": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "成功",
@@ -435,7 +461,7 @@
       }
     },
     "/api/reset_password": {
-      "get": {
+      "post": {
         "summary": "发送密码重置邮件",
         "deprecated": false,
         "description": "🔓 无需鉴权",
@@ -444,10 +470,10 @@
         ],
         "parameters": [
           {
-            "name": "email",
-            "in": "query",
-            "description": "",
-            "required": true,
+            "name": "X-Turnstile-Token",
+            "in": "header",
+            "description": "启用 Turnstile 时的一次性凭证",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -466,7 +492,34 @@
           {
             "Combination1243": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "challenge_token": {
+                    "type": "string"
+                  },
+                  "challenge_answer": {
+                    "type": "string"
+                  },
+                  "behavior": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/user/reset": {
@@ -522,7 +575,17 @@
         "tags": [
           "用户登陆注册"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Turnstile-Token",
+            "in": "header",
+            "description": "启用 Turnstile 时的一次性凭证",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1223,6 +1286,131 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "AccessToken1": []
+          }
+        ]
+      }
+    },
+    "/api/user/notification-email/start": {
+      "post": {
+        "summary": "向通知邮箱发送验证码",
+        "deprecated": false,
+        "description": "🔐 需要面板 Access Token",
+        "tags": [
+          "用户登陆注册"
+        ],
+        "parameters": [
+          {
+            "name": "X-Turnstile-Token",
+            "in": "header",
+            "description": "启用 Turnstile 时的一次性凭证",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "challenge_token": {
+                    "type": "string"
+                  },
+                  "challenge_answer": {
+                    "type": "string"
+                  },
+                  "behavior": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "AccessToken1": []
+          }
+        ]
+      }
+    },
+    "/api/user/notification-email/confirm": {
+      "post": {
+        "summary": "用验证码确认通知邮箱",
+        "deprecated": false,
+        "description": "🔐 需要面板 Access Token",
+        "tags": [
+          "用户登陆注册"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "flow_token",
+                  "code"
+                ],
+                "properties": {
+                  "flow_token": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "AccessToken1": []
+          }
+        ]
+      }
+    },
+    "/api/auth-cooldown/emails": {
+      "get": {
+        "summary": "最近 24 小时的账户发信概况",
+        "deprecated": false,
+        "description": "👨‍💼 需要管理员权限",
+        "tags": [
+          "系统设置"
+        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "成功",

@@ -273,6 +273,7 @@ export function CheckinCalendarCard({
           <Turnstile
             key={turnstileWidgetKey}
             siteKey={turnstileSiteKey}
+            action='checkin'
             onVerify={(token) => {
               doCheckin(token)
             }}

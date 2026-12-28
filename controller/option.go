@@ -4,13 +4,16 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/textproto"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
@@ -474,4 +477,48 @@ func UpdateOption(c *gin.Context) {
 		"success": true,
 		"message": "",
 	})
+}
+
+// SendTestEmail sends one email with the saved email settings and waits for
+// the mail server, so that the root user sees why sending fails.
+func SendTestEmail(c *gin.Context) {
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	// The domain and alias limits of accounts do not apply to a test.
+	email := strings.TrimSpace(req.Email)
+	if common.Validate.Var(email, "required,email,max=254") != nil {
+		common.ApiErrorT(c, "Invalid email address")
+		return
+	}
+	common.OptionMapRWMutex.RLock()
+	systemName := map[string]any{"SystemName": common.SystemName}
+	common.OptionMapRWMutex.RUnlock()
+	lang := service.AccountMailLanguage(c, c.GetInt("id"))
+	subject := i18n.Translate(lang, i18n.MsgEmailTestSubject, systemName)
+	content := fmt.Sprintf("<p>%s</p>", i18n.Translate(lang, i18n.MsgEmailTestBody, systemName))
+	err := common.SendEmail(subject, email, content)
+	if err == nil {
+		common.ApiSuccess(c, nil)
+		return
+	}
+	common.SysError(common.LogText("Test email delivery failed: %v", err))
+	if rejection, ok := errors.AsType[*common.ResendRejection](err); ok && rejection.Reason != "" {
+		common.ApiErrorT(c, "Resend rejected the email: {{reason}}", map[string]any{"reason": rejection.Reason})
+		return
+	}
+	if _, ok := errors.AsType[*common.Message](err); ok || kitutil.IsNetworkError(err) {
+		common.ApiError(c, err)
+		return
+	}
+	reason := err.Error()
+	if reply, ok := errors.AsType[*textproto.Error](err); ok {
+		// Error quotes the reply, which leaves \n in the text of a long one.
+		reason = fmt.Sprintf("%d %s", reply.Code, strings.ReplaceAll(reply.Msg, "\n", " "))
+	}
+	common.ApiErrorT(c, "SMTP delivery failed: {{reason}}", map[string]any{"reason": reason})
 }

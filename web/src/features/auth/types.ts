@@ -49,6 +49,15 @@ export interface RegisterPayload {
   behavior?: SignupBehavior
 }
 
+/** The answer to the sign-up question, sent with the request it protects. */
+export type SignupChallengeAnswer = Pick<
+  RegisterPayload,
+  'challenge_token' | 'challenge_answer' | 'behavior'
+>
+
+/** What useHumanCheck collected: a Turnstile token or an answer. */
+export type HumanProof = SignupChallengeAnswer & { turnstile?: string }
+
 export interface SignupChallengeResponse {
   success: boolean
   message?: string
@@ -98,6 +107,7 @@ export interface Login2FAResponse {
 export interface ApiResponse<T = unknown> {
   success: boolean
   message: string
+  code?: string
   data?: T
 }
 

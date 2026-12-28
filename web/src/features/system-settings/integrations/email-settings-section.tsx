@@ -55,6 +55,7 @@ import {
   parseResendSender,
   type EmailFormValues,
 } from './email-settings-schema'
+import { EmailTestForm } from './email-test-form'
 
 type EmailSettingsSectionProps = {
   defaultValues: Omit<EmailFormValues, 'ResendSenderName'>
@@ -227,7 +228,9 @@ export function EmailSettingsSection({
           form.setValue('ResendKeyConfigured', true)
         }
       }
-      form.setValue('ResendApiKey', '')
+      // Credentials are write-only: the server never returns them, so the
+      // saved form has to become the clean one here.
+      form.reset({ ...form.getValues(), ResendApiKey: '', SMTPToken: '' })
     } catch (error) {
       handleServerError(error)
     }
@@ -638,6 +641,7 @@ export function EmailSettingsSection({
           </SettingsControlGroup>
         </SettingsForm>
       </Form>
+      <EmailTestForm hasUnsavedChanges={form.formState.isDirty || isSaving} />
     </SettingsSection>
   )
 }

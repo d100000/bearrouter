@@ -10,9 +10,15 @@ import (
 )
 
 type verificationValue struct {
-	code string
-	time time.Time
+	code     string
+	time     time.Time
+	failures int
 }
+
+// A short code mailed for sign-up is dropped after this many wrong tries. A
+// reset link is too long to guess, and dropping it would let anyone who knows
+// the address cancel it.
+const verificationMaxFailures = 10
 
 const (
 	EmailVerificationPurpose = "v"
@@ -53,7 +59,15 @@ func VerifyCodeWithKey(key string, code string, purpose string) bool {
 	if !okay || int(now.Sub(value.time).Seconds()) >= VerificationValidMinutes*60 {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(code), []byte(value.code)) == 1
+	if subtle.ConstantTimeCompare([]byte(code), []byte(value.code)) == 1 {
+		return true
+	}
+	if value.failures++; purpose == EmailVerificationPurpose && value.failures >= verificationMaxFailures {
+		delete(verificationMap, purpose+key)
+	} else {
+		verificationMap[purpose+key] = value
+	}
+	return false
 }
 
 // ConsumeCodeWithKey atomically verifies and removes a single-use code so

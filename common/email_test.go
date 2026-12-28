@@ -295,6 +295,9 @@ func TestSendEmailUsesExplicitStartTLSWithInsecureCertificate(t *testing.T) {
 	select {
 	case message := <-server.messages:
 		require.Contains(t, message, "Subject: =?UTF-8?B?")
+		require.Contains(t, message, "MIME-Version: 1.0\r\n")
+		require.Contains(t, message, "Content-Type: multipart/alternative; boundary=")
+		require.Contains(t, message, "Content-Type: text/plain; charset=UTF-8\r\n\r\nVerification\r\n\r\n123456\r\n")
 		require.Contains(t, message, "<p>123456</p>")
 	case <-time.After(2 * time.Second):
 		t.Fatal("timed out waiting for SMTP DATA")

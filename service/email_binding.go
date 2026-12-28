@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"html"
 	"math/big"
 	"slices"
 	"strings"
@@ -54,7 +53,7 @@ func ValidateAccountEmail(email string) (string, error) {
 	return email, nil
 }
 
-func StartEmailBinding(identity AuthIdentity, authorization *model.AuthFlowAuthorization, email string, lang string) (*EmailBindingData, error) {
+func StartEmailBinding(identity AuthIdentity, authorization *model.AuthFlowAuthorization, email string, request EmailRequest, lang string) (*EmailBindingData, error) {
 	email, err := ValidateAccountEmail(email)
 	if err != nil {
 		return nil, err
@@ -77,11 +76,18 @@ func StartEmailBinding(identity AuthIdentity, authorization *model.AuthFlowAutho
 		return nil, err
 	}
 	state.NewCodeHash, state.OldCodeHash = codes.NewHash, codes.OldHash
-	token, flow, err := model.CreateEmailBinding(identity, state)
+	request.Email = email
+	permit, err := ReserveAccountEmail(request)
 	if err != nil {
 		return nil, err
 	}
-	if err := sendEmailBindingCodes(lang, state, codes); err != nil {
+	token, flow, err := model.CreateEmailBinding(identity, state)
+	if err != nil {
+		permit.Failed()
+		return nil, err
+	}
+	if err := sendEmailBindingCodes(permit, lang, state, codes); err != nil {
+		permit.Failed()
 		// A partially delivered pair must not leave a usable change request.
 		_, _ = model.ConsumeAuthFlow(token, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeEmailBinding, UserId: identity.UserID, SessionId: identity.SessionID})
 		return nil, ErrEmailBindingDelivery
@@ -93,7 +99,7 @@ func StartEmailBinding(identity AuthIdentity, authorization *model.AuthFlowAutho
 	return data, nil
 }
 
-func ResendAccountEmailBinding(identity AuthIdentity, token string, lang string) (*EmailBindingData, error) {
+func ResendAccountEmailBinding(identity AuthIdentity, token string, request EmailRequest, lang string) (*EmailBindingData, error) {
 	_, state, err := model.GetEmailBinding(identity, token)
 	if err != nil {
 		return nil, err
@@ -115,11 +121,18 @@ func ResendAccountEmailBinding(identity AuthIdentity, token string, lang string)
 	if err != nil {
 		return nil, err
 	}
-	flow, state, err := model.ResendEmailBinding(identity, token, codes.NewHash, codes.OldHash)
+	request.Email = state.Email
+	permit, err := ReserveAccountEmail(request)
 	if err != nil {
 		return nil, err
 	}
-	if err := sendEmailBindingCodes(lang, *state, codes); err != nil {
+	flow, state, err := model.ResendEmailBinding(identity, token, codes.NewHash, codes.OldHash)
+	if err != nil {
+		permit.Failed()
+		return nil, err
+	}
+	if err := sendEmailBindingCodes(permit, lang, *state, codes); err != nil {
+		permit.Failed()
 		_, _ = model.ConsumeAuthFlow(token, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeEmailBinding, UserId: identity.UserID, SessionId: identity.SessionID})
 		return nil, ErrEmailBindingDelivery
 	}
@@ -156,17 +169,12 @@ func generateEmailBindingCodes(requireOld bool) (emailBindingCodes, error) {
 		count = 2
 	}
 	for index := 0; index < count; {
-		number, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+		code, hash, err := GenerateEmailCode()
 		if err != nil {
 			return codes, err
 		}
-		code := fmt.Sprintf("%06d", number.Int64())
 		if code == codes.New {
 			continue
-		}
-		hash, err := common.Password2Hash(code)
-		if err != nil {
-			return codes, err
 		}
 		if index == 0 {
 			codes.New, codes.NewHash = code, hash
@@ -178,20 +186,31 @@ func generateEmailBindingCodes(requireOld bool) (emailBindingCodes, error) {
 	return codes, nil
 }
 
-func sendEmailBindingCodes(lang string, state model.EmailBindingState, codes emailBindingCodes) error {
+// GenerateEmailCode returns a six-digit code and the hash to store.
+func GenerateEmailCode() (code, hash string, err error) {
+	number, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", "", err
+	}
+	code = fmt.Sprintf("%06d", number.Int64())
+	hash, err = common.Password2Hash(code)
+	return code, hash, err
+}
+
+func sendEmailBindingCodes(permit *EmailPermit, lang string, state model.EmailBindingState, codes emailBindingCodes) error {
 	subject := i18n.Translate(lang, i18n.MsgEmailBindingSubject, map[string]any{"SystemName": common.SystemName})
 	minutes := map[string]any{"Minutes": int(model.EmailBindingTTL / time.Minute)}
-	content := fmt.Sprintf("<p>%s</p><p>%s</p><p>%s</p>",
+	content := fmt.Sprintf("<p>%s</p>%s<p>%s</p>",
 		i18n.Translate(lang, i18n.MsgEmailBindingNewIntro),
-		i18n.Translate(lang, i18n.MsgEmailBindingCode, map[string]any{"Code": html.EscapeString(codes.New)}),
+		common.EmailCode(codes.New),
 		i18n.Translate(lang, i18n.MsgEmailBindingNewValidity, minutes))
-	if err := common.SendEmail(subject, state.Email, content); err != nil {
+	if err := common.SendEmail(subject, permit.Email(), content); err != nil {
 		return err
 	}
 	if codes.Old != "" {
-		content = fmt.Sprintf("<p>%s</p><p>%s</p><p>%s</p>",
+		content = fmt.Sprintf("<p>%s</p>%s<p>%s</p>",
 			i18n.Translate(lang, i18n.MsgEmailBindingOldIntro),
-			i18n.Translate(lang, i18n.MsgEmailBindingCode, map[string]any{"Code": html.EscapeString(codes.Old)}),
+			common.EmailCode(codes.Old),
 			i18n.Translate(lang, i18n.MsgEmailBindingOldValidity, minutes))
 		return common.SendEmail(subject, state.CurrentEmail, content)
 	}

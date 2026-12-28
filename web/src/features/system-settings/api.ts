@@ -44,6 +44,14 @@ export async function updateSystemOption(request: UpdateOptionRequest) {
   return res.data
 }
 
+/** Sends one real email with the saved email settings. */
+export async function sendTestEmail(email: string) {
+  const res = await api.post<UpdateOptionResponse>('/api/option/email/test', {
+    email,
+  })
+  return res.data
+}
+
 export async function updatePasskeyDomains(
   request: UpdatePasskeyDomainsRequest
 ) {

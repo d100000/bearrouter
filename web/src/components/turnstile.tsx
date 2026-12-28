@@ -20,6 +20,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import type { TurnstileAction } from '@/lib/turnstile'
 
 declare global {
   interface Window {
@@ -30,17 +31,25 @@ declare global {
   }
 }
 
+/** A script that takes longer than this is treated as blocked. */
+const LOAD_TIMEOUT_MS = 5000
+
 interface TurnstileProps {
   siteKey: string
+  action: TurnstileAction
   onVerify: (token: string) => void
   onExpire?: () => void
+  /** The widget did not load or reported an error. It may still recover. */
+  onFail?: () => void
   className?: string
 }
 
 export function Turnstile({
   siteKey,
+  action,
   onVerify,
   onExpire,
+  onFail,
   className,
 }: TurnstileProps) {
   const { t } = useTranslation()
@@ -50,17 +59,29 @@ export function Turnstile({
     if (!siteKey) return
     let widgetId: string | undefined
     let script: HTMLScriptElement | null = null
+    let timeout: number | undefined
+    const scriptFailed = () => {
+      window.clearTimeout(timeout)
+      // The next widget tries to load it again.
+      script?.remove()
+      onFail?.()
+    }
     const render = () => {
+      window.clearTimeout(timeout)
       if (!ref.current || !window.turnstile) return
       try {
         widgetId = window.turnstile.render(ref.current, {
           sitekey: siteKey,
+          action,
           callback: (token: string) => onVerify(token),
-          'error-callback': () => onExpire?.(),
+          'error-callback': () => {
+            onExpire?.()
+            onFail?.()
+          },
           'expired-callback': () => onExpire?.(),
         })
       } catch {
-        /* empty */
+        onFail?.()
       }
     }
 
@@ -79,12 +100,16 @@ export function Turnstile({
         document.head.appendChild(script)
       }
       script.addEventListener('load', render, { once: true })
+      script.addEventListener('error', scriptFailed, { once: true })
+      timeout = window.setTimeout(() => onFail?.(), LOAD_TIMEOUT_MS)
     }
     return () => {
+      window.clearTimeout(timeout)
       script?.removeEventListener('load', render)
+      script?.removeEventListener('error', scriptFailed)
       if (widgetId) window.turnstile?.remove(widgetId)
     }
-  }, [siteKey, onVerify, onExpire])
+  }, [siteKey, action, onVerify, onExpire, onFail])
 
   if (!siteKey) {
     return (

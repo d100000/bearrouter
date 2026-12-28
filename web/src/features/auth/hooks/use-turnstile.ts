@@ -21,20 +21,35 @@ import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
 import { useStatus } from '@/hooks/use-status'
+import type { TurnstileAction } from '@/lib/turnstile'
 
 /**
- * Hook for managing Turnstile verification
+ * Hook for managing Turnstile verification of one action
  */
-export function useTurnstile() {
+export function useTurnstile(action: TurnstileAction) {
   const { status } = useStatus()
-  const [turnstileToken, setTurnstileToken] = useState('')
+  const [issued, setIssued] = useState<{
+    action: TurnstileAction
+    token: string
+  } | null>(null)
+  const [failed, setFailed] = useState(false)
   const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
-  const clearToken = useCallback(() => setTurnstileToken(''), [])
+  const clearToken = useCallback(() => setIssued(null), [])
+  const onVerify = useCallback(
+    (token: string) => {
+      setIssued({ action, token })
+      setFailed(false)
+    },
+    [action]
+  )
+  const onFail = useCallback(() => setFailed(true), [])
 
-  const isTurnstileEnabled =
-    status?.turnstile_check ?? status?.data?.turnstile_check ?? false
+  const isTurnstileEnabled = Boolean(
+    status?.turnstile_check ?? status?.data?.turnstile_check
+  )
   const siteKey =
     status?.turnstile_site_key ?? status?.data?.turnstile_site_key ?? ''
+  const turnstileToken = issued?.action === action ? issued.token : ''
   const turnstileReady =
     !isTurnstileEnabled || Boolean(siteKey && turnstileToken)
 
@@ -55,11 +70,15 @@ export function useTurnstile() {
   return {
     isTurnstileEnabled,
     turnstileReady,
+    /** The widget did not load, and no token has arrived since. */
+    turnstileFailed: isTurnstileEnabled && Boolean(siteKey) && failed,
     turnstileWidgetKey,
     turnstileProps: {
       siteKey,
-      onVerify: setTurnstileToken,
+      action,
+      onVerify,
       onExpire: clearToken,
+      onFail,
     },
     consumeTurnstileToken,
   }

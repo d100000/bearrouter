@@ -36,3 +36,14 @@ export function formatCooldown(seconds: number): string {
   if (hours === 0) return `${minutes}:${rest}`
   return `${hours}:${String(minutes).padStart(2, '0')}:${rest}`
 }
+
+/** Seconds until the same address can get another email, or 0. */
+export function readEmailWaitSeconds(response: unknown): number {
+  if (typeof response !== 'object' || response === null) return 0
+  const { code, retry_after: seconds } = response as {
+    code?: unknown
+    retry_after?: unknown
+  }
+  if (code !== 'email_recipient_wait' || typeof seconds !== 'number') return 0
+  return seconds > 0 ? Math.ceil(seconds) : 0
+}

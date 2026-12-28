@@ -417,6 +417,8 @@ func migrateDB() error {
 		&UserAccessToken{},
 		&AuthCooldown{},
 		&AuthCooldownRecord{},
+		&AccountEmail{},
+		&EmailGuardAlert{},
 		&AffiliateProfile{},
 		&AffiliateInvitee{},
 	)...)

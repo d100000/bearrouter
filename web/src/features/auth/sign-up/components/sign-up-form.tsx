@@ -30,7 +30,6 @@ import {
   PasswordConfirmationStatus,
   PasswordStrength,
 } from '@/components/password-strength'
-import { Turnstile } from '@/components/turnstile'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -44,26 +43,27 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { login, register, wechatLoginByCode } from '@/features/auth/api'
-import { AuthCooldownNotice } from '@/features/auth/components/auth-cooldown-notice'
+import { HumanCheck } from '@/features/auth/components/human-check'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
-import { SignupChallengeField } from '@/features/auth/components/signup-challenge-field'
-import { registerFormSchema } from '@/features/auth/constants'
-import { useAuthCooldown } from '@/features/auth/hooks/use-auth-cooldown'
+import {
+  forgotPasswordFormSchema,
+  registerFormSchema,
+} from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useEmailVerification } from '@/features/auth/hooks/use-email-verification'
-import { useSignupChallenge } from '@/features/auth/hooks/use-signup-challenge'
-import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
-import { readAuthCooldownSeconds } from '@/features/auth/lib/auth-cooldown'
+import { useHumanCheck } from '@/features/auth/hooks/use-human-check'
 import {
   getAffiliateCode,
   saveAffiliateCode,
 } from '@/features/auth/lib/storage'
+import type { ApiResponse } from '@/features/auth/types'
 import { HolidayPile } from '@/features/holiday'
 import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
+import type { TurnstileAction } from '@/lib/turnstile'
 import { cn } from '@/lib/utils'
 
 type SignUpFormProps = React.HTMLAttributes<HTMLFormElement> & {
@@ -89,13 +89,6 @@ export function SignUpForm({
   const legalConsentErrorMessage = t('Please agree to the legal terms first')
 
   const { status } = useStatus()
-  const {
-    isTurnstileEnabled,
-    turnstileReady,
-    turnstileWidgetKey,
-    turnstileProps,
-    consumeTurnstileToken,
-  } = useTurnstile()
   const { redirectToLogin, handleLoginResult } = useAuthRedirect()
   // Kept in memory only, between creating the account and signing it in.
   const [newAccount, setNewAccount] = useState<{
@@ -103,12 +96,19 @@ export function SignUpForm({
     password: string
   } | null>(null)
   const isSigningIn = useRef(false)
-  const {
-    isSending: isSendingCode,
-    secondsLeft,
-    isActive,
-    sendCode,
-  } = useEmailVerification(consumeTurnstileToken)
+  // Once a code is on its way the question is put away. Asking for another
+  // code brings the next one up.
+  const [codeQuestion, setCodeQuestion] = useState<
+    'first' | 'answered' | 'again'
+  >('first')
+  // The site accepts only third-party accounts for now.
+  const [thirdPartyOnly, setThirdPartyOnly] = useState(false)
+  const thirdPartyNotice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (thirdPartyOnly) {
+      thirdPartyNotice.current?.scrollIntoView?.({ block: 'center' })
+    }
+  }, [thirdPartyOnly])
 
   const form = useForm<z.infer<typeof registerFormSchema>>({
     resolver: zodResolver(registerFormSchema),
@@ -142,27 +142,23 @@ export function SignUpForm({
     status?.data?.oauth_register_enabled ??
     true
   const hasWeChatLogin = Boolean(status?.wechat_login)
-  const challenge = useSignupChallenge(
+  // One check per visitor: before the code is sent, or before the account is
+  // created on a site that sends none. Signing in afterwards needs its own
+  // Turnstile token.
+  let checkAction: TurnstileAction = 'signup'
+  if (newAccount) checkAction = 'login'
+  else if (emailVerificationRequired) checkAction = 'signup_email'
+  const check = useHumanCheck(
+    checkAction,
     Boolean(registrationEnabled && passwordRegisterEnabled)
   )
-  const { remaining: cooldownRemaining, start: startCooldown } =
-    useAuthCooldown()
-  const challengeCooldown = challenge.cooldownSeconds
-  useEffect(() => {
-    if (challengeCooldown > 0) startCooldown(challengeCooldown)
-  }, [challengeCooldown, startCooldown])
-  // The server sends no question during a cooldown, so one is asked for
-  // when the countdown reaches zero.
-  const wasCoolingDown = useRef(false)
-  const refreshChallenge = challenge.refresh
-  useEffect(() => {
-    if (cooldownRemaining > 0) {
-      wasCoolingDown.current = true
-    } else if (wasCoolingDown.current) {
-      wasCoolingDown.current = false
-      refreshChallenge()
-    }
-  }, [cooldownRemaining, refreshChallenge])
+  const { turnstileReady, consumeTurnstileToken } = check
+  const {
+    isSending: isSendingCode,
+    secondsLeft,
+    isActive,
+    sendCode,
+  } = useEmailVerification(check)
 
   const wechatQrCodeUrl = useMemo(() => {
     return (
@@ -249,6 +245,31 @@ export function SignUpForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newAccount])
 
+  const canSendCode =
+    !isLoading &&
+    newAccount === null &&
+    !isSendingCode &&
+    !isActive &&
+    Boolean(emailValue) &&
+    check.ready
+
+  async function handleSendCode() {
+    if (!canSendCode) return
+    const email = forgotPasswordFormSchema.shape.email.safeParse(emailValue)
+    if (!email.success) {
+      form.setError('email', { message: email.error.issues[0].message })
+      return
+    }
+    form.clearErrors('email')
+    if (codeQuestion === 'answered' && check.asksQuestion) {
+      setCodeQuestion('again')
+      return
+    }
+    const result = await sendCode(email.data)
+    if (result === 'sent') setCodeQuestion('answered')
+    setThirdPartyOnly(result === 'third_party')
+  }
+
   async function onSubmit(data: z.infer<typeof registerFormSchema>) {
     if (
       !registrationEnabled ||
@@ -276,30 +297,12 @@ export function SignUpForm({
       }
     }
 
-    if (challenge.failed) {
-      // The server may require the question, so it is loaded before sending.
-      toast.error(t('The verification question could not be loaded.'))
-      challenge.refresh()
-      return
-    }
-    if (challenge.required && !challenge.answer.trim()) {
-      toast.error(t('Please answer the verification question'))
-      return
-    }
-    if (challenge.required && challenge.expired()) {
-      // Sending it would only count as a failed attempt.
-      toast.error(
-        t('The verification question has expired. Please answer the new one.')
-      )
-      challenge.refresh()
-      return
-    }
-
-    const turnstileToken = consumeTurnstileToken()
-    if (turnstileToken === null) return
+    // With email verification the check came before the code.
+    const prove = emailVerificationRequired ? async () => ({}) : check.prepare()
+    if (!prove) return
 
     setIsLoading(true)
-    let created = false
+    let response: ApiResponse | undefined
     try {
       const res = await register({
         username: data.username,
@@ -307,20 +310,17 @@ export function SignUpForm({
         email: data.email || undefined,
         verification_code: verificationCode || undefined,
         aff_code: getAffiliateCode(),
-        turnstile: turnstileToken,
-        ...(challenge.required ? await challenge.submission() : {}),
+        ...(await prove()),
       })
+      response = res
 
       if (res?.success) {
-        created = true
         if (passwordLoginEnabled) {
           setNewAccount({ username: data.username, password: data.password })
         } else {
           finishWithoutLogin()
         }
-      } else if (readAuthCooldownSeconds(res) > 0) {
-        startCooldown(readAuthCooldownSeconds(res))
-      } else {
+      } else if (res?.code !== 'auth_cooldown') {
         handleServerError(createServerError(res, t('Failed to create account')))
       }
     } catch (error) {
@@ -329,8 +329,7 @@ export function SignUpForm({
       )
     } finally {
       setIsLoading(false)
-      // The server uses a question up on every attempt.
-      if (!created && challenge.required) challenge.refresh()
+      if (!response?.success) check.settle(response)
     }
   }
 
@@ -395,6 +394,19 @@ export function SignUpForm({
   } else if (isSendingCode) {
     verificationCodeAction = <Loader2 className='h-4 w-4 animate-spin' />
   }
+
+  const humanCheck = (
+    <HumanCheck
+      check={check}
+      flow='register'
+      disabled={isLoading || isSendingCode}
+      hideQuestion={codeQuestion === 'answered'}
+      autoFocus={codeQuestion === 'again'}
+      onEnter={
+        emailVerificationRequired ? () => void handleSendCode() : undefined
+      }
+    />
+  )
 
   let passwordFields: ReactNode
   if (passwordRegisterEnabled) {
@@ -487,6 +499,9 @@ export function SignUpForm({
               )}
             />
 
+            {/* Passed before the code is sent */}
+            {humanCheck}
+
             {/* Verification Code Field */}
             <div className='flex items-end gap-2'>
               <div className='flex-1'>
@@ -499,14 +514,8 @@ export function SignUpForm({
               <Button
                 variant='outline'
                 type='button'
-                disabled={
-                  isLoading ||
-                  isSendingCode ||
-                  isActive ||
-                  !emailValue ||
-                  !turnstileReady
-                }
-                onClick={() => void sendCode(emailValue || '')}
+                disabled={!canSendCode}
+                onClick={() => void handleSendCode()}
               >
                 {verificationCodeAction}
               </Button>
@@ -514,30 +523,7 @@ export function SignUpForm({
           </>
         )}
 
-        <SignupChallengeField challenge={challenge} disabled={isLoading} />
-        {challenge.failed && cooldownRemaining === 0 && (
-          <Alert variant='destructive'>
-            <AlertDescription className='flex items-center justify-between gap-2'>
-              {t('The verification question could not be loaded.')}
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                onClick={challenge.refresh}
-              >
-                {t('Retry')}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-        <AuthCooldownNotice flow='register' remaining={cooldownRemaining} />
-
-        {/* Turnstile */}
-        {isTurnstileEnabled && (
-          <div className='mt-2'>
-            <Turnstile key={turnstileWidgetKey} {...turnstileProps} />
-          </div>
-        )}
+        {!emailVerificationRequired && humanCheck}
       </>
     )
   } else {
@@ -578,8 +564,9 @@ export function SignUpForm({
               newAccount !== null ||
               isSendingCode ||
               (requiresLegalConsent && !agreedToLegal) ||
-              !turnstileReady ||
-              cooldownRemaining > 0
+              (emailVerificationRequired
+                ? check.cooldownRemaining > 0
+                : !check.ready)
             }
           >
             <HolidayPile kind='pill' />
@@ -590,6 +577,15 @@ export function SignUpForm({
           </Button>
         )}
 
+        {thirdPartyOnly && (
+          <Alert ref={thirdPartyNotice}>
+            <AlertDescription>
+              {t(
+                'Email sign-up is paused for now. Continue with a third-party account.'
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
         {oauthRegisterEnabled && (
           <OAuthProviders
             status={status}

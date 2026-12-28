@@ -26,10 +26,16 @@ import { Label } from '@/components/ui/label'
 
 import type { useSignupChallenge } from '../hooks/use-signup-challenge'
 
-/** The arithmetic question a visitor answers before an account is created. */
+/**
+ * The arithmetic question a visitor answers before a verification email is
+ * sent, or before the account is created when the site sends none.
+ */
 export function SignupChallengeField(props: {
   challenge: ReturnType<typeof useSignupChallenge>
   disabled?: boolean
+  autoFocus?: boolean
+  /** Runs on Enter instead of submitting the form. */
+  onEnter?: () => void
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -52,10 +58,16 @@ export function SignupChallengeField(props: {
           placeholder={t('Type the result')}
           aria-describedby={`${id}-hint`}
           disabled={props.disabled}
+          autoFocus={props.autoFocus}
           value={challenge.answer}
-          onKeyDown={(event) =>
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && props.onEnter) {
+              event.preventDefault()
+              props.onEnter()
+              return
+            }
             challenge.recorder.keyDown(event.code || event.key, event.timeStamp)
-          }
+          }}
           onKeyUp={(event) =>
             challenge.recorder.keyUp(event.code || event.key, event.timeStamp)
           }

@@ -17,6 +17,16 @@ var resendEmailClient = &http.Client{
 	},
 }
 
+// ResendRejection is a delivery that Resend refused. Its text leaves Reason
+// out, because the error may reach whoever asked for the email; only the test
+// email of the root user shows it.
+type ResendRejection struct {
+	*Message
+	Reason string
+}
+
+func (r *ResendRejection) Unwrap() error { return r.Message }
+
 // ValidateResendConfiguration is shared by provider activation and delivery.
 // It checks local configuration only; saving settings never sends an email.
 func ValidateResendConfiguration(apiKey, from string) error {
@@ -37,7 +47,7 @@ func ValidateResendConfiguration(apiKey, from string) error {
 // OWASP Authentication / Session Management / Forgot Password cheat sheets:
 // do not expose credentials, verification codes or reset links in errors/logs.
 // This transport does not change token expiry, single-use or session rules.
-func sendResendEmail(apiKey, from, systemName, subject, receiver, content string) error {
+func sendResendEmail(apiKey, from, systemName, subject, receiver, htmlBody, textBody string) error {
 	if err := ValidateResendConfiguration(apiKey, from); err != nil {
 		return err
 	}
@@ -59,7 +69,8 @@ func sendResendEmail(apiKey, from, systemName, subject, receiver, content string
 		To      []string `json:"to"`
 		Subject string   `json:"subject"`
 		HTML    string   `json:"html"`
-	}{sender.String(), to, subject, content})
+		Text    string   `json:"text"`
+	}{sender.String(), to, subject, htmlBody, textBody})
 	if err != nil {
 		return NewMessage("Resend request failed")
 	}
@@ -79,14 +90,17 @@ func sendResendEmail(apiKey, from, systemName, subject, receiver, content string
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		// The reason (unverified domain, invalid key, quota) goes to the server
-		// log only, because the error may reach whoever asked for the email.
+		// log and to Reason, never to the text of the error.
 		var failure struct {
 			Name    string `json:"name"`
 			Message string `json:"message"`
 		}
 		_ = DecodeJson(io.LimitReader(resp.Body, 4096), &failure)
 		SysError(LogText("Resend rejected the email: status=%d name=%q message=%q", resp.StatusCode, failure.Name, failure.Message))
-		return NewMessage("Resend email delivery failed (HTTP {{status}})", map[string]any{"status": resp.StatusCode})
+		return &ResendRejection{
+			Message: NewMessage("Resend email delivery failed (HTTP {{status}})", map[string]any{"status": resp.StatusCode}),
+			Reason:  failure.Message,
+		}
 	}
 	var result struct {
 		ID string `json:"id"`

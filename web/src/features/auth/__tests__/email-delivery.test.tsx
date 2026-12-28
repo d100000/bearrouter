@@ -94,6 +94,9 @@ it('does not offer a reset email on a direct visit when password login is off', 
 it('shows a conditional notice and cooldown for an accepted registration email request', async () => {
   const user = userEvent.setup()
   vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { enabled: false } },
+  })
+  vi.spyOn(api, 'post').mockResolvedValue({
     data: { success: true, message: '' },
   })
   await renderAuthPage(SignUp, { email_verification: true })
@@ -110,8 +113,11 @@ it('shows a conditional notice and cooldown for an accepted registration email r
 
 it('lets existing users request a reset when registration and Turnstile are off', async () => {
   const user = userEvent.setup()
-  const get = vi
-    .spyOn(api, 'get')
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { enabled: false } },
+  })
+  const post = vi
+    .spyOn(api, 'post')
     .mockResolvedValue({ data: { success: true } })
   await renderAuthPage(ForgotPassword, {
     register_enabled: false,
@@ -125,9 +131,11 @@ it('lets existing users request a reset when registration and Turnstile are off'
   )
   expect(await screen.findByRole('button', { name: /Resend/ })).toBeDisabled()
   expect(await screen.findByText(/If this email is registered/)).toBeVisible()
-  expect(get).toHaveBeenCalledExactlyOnceWith('/api/reset_password', {
-    params: { email: 'user@example.org', turnstile: '' },
-  })
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    '/api/reset_password',
+    { email: 'user@example.org' },
+    { headers: {} }
+  )
 })
 
 it('blocks email and explains a missing site key when Turnstile is enabled', async () => {
@@ -170,19 +178,33 @@ it('waits for a pending Turnstile script after navigating to password recovery',
 })
 
 it.each([
-  { page: SignUp, name: 'Send code', path: '/api/verification' },
+  {
+    page: SignUp,
+    name: 'Send code',
+    path: '/api/verification',
+    action: 'signup_email',
+  },
   {
     page: ForgotPassword,
     name: 'Send reset email',
     path: '/api/reset_password',
+    action: 'password_reset',
   },
 ])(
   'requires a fresh Turnstile token for $path after expiry or a failed request',
-  async ({ page, name, path }) => {
+  async ({ page, name, path, action }) => {
     const user = userEvent.setup()
-    const get = vi
-      .spyOn(api, 'get')
+    const get = vi.spyOn(api, 'get')
+    const post = vi
+      .spyOn(api, 'post')
       .mockResolvedValue({ data: { success: false } })
+    // The arguments of a delivery request with this Turnstile token.
+    const expectSent = (turnstile: string) =>
+      expect(post).toHaveBeenLastCalledWith(
+        path,
+        { email: 'user@example.org' },
+        { headers: { 'X-Turnstile-Token': turnstile } }
+      )
     const renderWidget = vi.fn<
       (
         element: HTMLElement,
@@ -211,19 +233,82 @@ it.each([
     expect(send).toBeDisabled()
     act(() => widget.callback('first'))
     await user.click(send)
-    await waitFor(() =>
-      expect(get).toHaveBeenCalledWith(path, {
-        params: { email: 'user@example.org', turnstile: 'first' },
-      })
-    )
+    await waitFor(() => expectSent('first'))
     expect(await screen.findByRole('button', { name })).toBeDisabled()
     const nextWidget = renderWidget.mock.calls[1][1]
     act(() => nextWidget.callback('second'))
     await user.click(send)
-    await waitFor(() =>
-      expect(get).toHaveBeenLastCalledWith(path, {
-        params: { email: 'user@example.org', turnstile: 'second' },
-      })
-    )
+    await waitFor(() => expectSent('second'))
+    // Turnstile works, so no question is asked for.
+    expect(get).not.toHaveBeenCalled()
+    expect(renderWidget.mock.calls[0][1]).toMatchObject({ action })
   }
 )
+
+it('asks the question instead when the Turnstile script is blocked', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        enabled: true,
+        behavior: false,
+        token: 'question-1',
+        question: '12 + 30',
+        expires_in: 600,
+      },
+    },
+  })
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  await renderAuthPage(ForgotPassword, {
+    turnstile_check: true,
+    turnstile_site_key: 'test-site',
+  })
+  const send = screen.getByRole('button', { name: 'Send reset email' })
+  await user.type(
+    screen.getByRole('textbox', { name: /email/i }),
+    'user@example.org'
+  )
+  expect(send).toBeDisabled()
+  expect(screen.queryByText(/Verification: what is/)).toBeNull()
+  act(() => {
+    document.querySelector('#cf-turnstile')?.dispatchEvent(new Event('error'))
+  })
+  await user.type(
+    await screen.findByLabelText('Verification: what is 12 + 30?'),
+    '42'
+  )
+  await user.click(send)
+  await waitFor(() => expect(post).toHaveBeenCalledOnce(), { timeout: 4000 })
+  expect(post).toHaveBeenCalledWith(
+    '/api/reset_password',
+    {
+      email: 'user@example.org',
+      challenge_token: 'question-1',
+      challenge_answer: '42',
+    },
+    { headers: {} }
+  )
+}, 10000)
+
+it('leads to third-party sign-up while email sign-up is paused', async () => {
+  const user = userEvent.setup()
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { enabled: false } },
+  })
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: false, code: 'email_third_party_required' },
+  })
+  await renderAuthPage(SignUp, { email_verification: true, github_oauth: true })
+  await user.type(
+    screen.getByRole('textbox', { name: /email/i }),
+    'user@example.org'
+  )
+  await user.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Email sign-up is paused for now. Continue with a third-party account.'
+  )
+  expect(screen.getByRole('button', { name: /GitHub/ })).toBeEnabled()
+})

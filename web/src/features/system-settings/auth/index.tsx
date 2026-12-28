@@ -77,6 +77,18 @@ const defaultAuthSettings: AuthSettings = {
   'auth_protection.repeat_cooldown_minutes': 180,
   'auth_protection.register_challenge_enabled': true,
   'auth_protection.register_behavior_enabled': true,
+  'auth_protection.email_recipient_interval': 60,
+  'auth_protection.email_recipient_hourly': 3,
+  'auth_protection.email_recipient_daily': 5,
+  'auth_protection.email_source_hourly': 10,
+  'auth_protection.email_source_daily': 30,
+  'auth_protection.email_domain_hourly': 20,
+  'auth_protection.email_unused_min_sent': 30,
+  'auth_protection.email_used_min_percent': 30,
+  'auth_protection.email_volume_min': 100,
+  'auth_protection.email_volume_multiple': 5,
+  'auth_protection.email_escalation_enabled': false,
+  'auth_protection.turnstile_hostnames': '',
 }
 
 export function AuthSettings() {

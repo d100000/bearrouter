@@ -212,6 +212,18 @@ export type AuthSettings = {
   'auth_protection.repeat_cooldown_minutes': number
   'auth_protection.register_challenge_enabled': boolean
   'auth_protection.register_behavior_enabled': boolean
+  'auth_protection.email_recipient_interval': number
+  'auth_protection.email_recipient_hourly': number
+  'auth_protection.email_recipient_daily': number
+  'auth_protection.email_source_hourly': number
+  'auth_protection.email_source_daily': number
+  'auth_protection.email_domain_hourly': number
+  'auth_protection.email_unused_min_sent': number
+  'auth_protection.email_used_min_percent': number
+  'auth_protection.email_volume_min': number
+  'auth_protection.email_volume_multiple': number
+  'auth_protection.email_escalation_enabled': boolean
+  'auth_protection.turnstile_hostnames': string
 }
 
 export type ContentSettings = {

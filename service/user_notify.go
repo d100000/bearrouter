@@ -71,7 +71,7 @@ func notifyAdmins(notifyType string, receives func(role int, setting dto.UserSet
 func hasNotificationDestination(email string, setting dto.UserSetting) bool {
 	switch setting.NotifyType {
 	case "", dto.NotifyTypeEmail:
-		return strings.TrimSpace(setting.NotificationEmail) != "" || strings.TrimSpace(email) != ""
+		return NotificationAddress(email, setting) != ""
 	case dto.NotifyTypeWebhook:
 		return setting.WebhookUrl != ""
 	case dto.NotifyTypeBark:
@@ -100,11 +100,8 @@ func NotifyUser(userId int, userEmail string, userSetting dto.UserSetting, data 
 
 	switch notifyType {
 	case dto.NotifyTypeEmail:
-		// 优先使用设置中的通知邮箱，如果为空则使用用户的默认邮箱
-		emailToUse := userSetting.NotificationEmail
-		if emailToUse == "" {
-			emailToUse = userEmail
-		}
+		// 优先使用用户已确认的通知邮箱，否则使用账号邮箱
+		emailToUse := NotificationAddress(userEmail, userSetting)
 		if emailToUse == "" {
 			common.SysLog(common.LogText("user %d has no email, skip sending email", userId))
 			return nil

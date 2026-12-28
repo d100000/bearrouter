@@ -147,6 +147,7 @@
   "RemoveDisabledFields Unmarshal error :%s": "RemoveDisabledFields 反序列化失败 :%s",
   "RemoveGeminiDisabledFields Unmarshal error: %s": "RemoveGeminiDisabledFields 反序列化失败: %s",
   "Rerank request body: %s": "重排序请求体: %s",
+  "Test email delivery failed: %v": "测试邮件发送失败: %v",
   "Resend rejected the email: status=%d name=%q message=%q": "Resend 拒绝发送邮件: status=%d name=%q message=%q",
   "Resend request failed: error=%q": "请求 Resend 失败: error=%q",
   "SKIP_64BIT_QUOTA_SCHEMA_CHECK=true; skipping user quota schema check": "已设置 SKIP_64BIT_QUOTA_SCHEMA_CHECK=true，跳过用户额度字段的类型检查",
@@ -922,5 +923,13 @@
   "failed to record the pending withdrawal of task %s refund %d: %s": "记录任务 %s 待撤回退款 %d 失败: %s",
   "failed to claim the pending refund withdrawal of task %s: %s": "认领任务 %s 的待撤回退款失败: %s",
   "failed to record the pending withdrawal of Midjourney task %s refund %d: %s": "记录 Midjourney 任务 %s 待撤回退款 %d 失败: %s",
-  "failed to claim the pending refund withdrawal of Midjourney task %s: %s": "认领 Midjourney 任务 %s 的待撤回退款失败: %s"
+  "failed to claim the pending refund withdrawal of Midjourney task %s: %s": "认领 Midjourney 任务 %s 的待撤回退款失败: %s",
+  "failed to record an account email: %s": "发信记录写入失败: %s",
+  "failed to check the emails of the site: %s": "检查全站发信情况失败: %s",
+  "account email alert: reason=%s sent=%d used=%d": "账户发信异常: 原因=%s 已发出=%d 已填回=%d",
+  "account email alert could not be sent": "账户发信异常的提醒发送失败",
+  "failed to delete old account email records: %s": "清理过期的发信记录失败: %s",
+  "Turnstile token refused: issued for action %q, used for %q": "Turnstile 凭证被拒绝: 签发用途 %q，提交用途 %q",
+  "Turnstile token came from the website %q, which this site does not list": "Turnstile 凭证来自网站 %q，不在本站允许的域名内",
+  "Notification address email delivery failed (user %d, error %T)": "通知邮箱验证码发送失败（用户 %d，错误 %T）"
 }

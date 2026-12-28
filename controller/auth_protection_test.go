@@ -2,8 +2,10 @@ package controller
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,13 +55,14 @@ func setupAuthProtectionTest(t *testing.T) *model.User {
 	return user
 }
 
-// disableAuthProtectionForTest switches the address cooldown and the sign-up
-// verification off for a test of another part of sign-in or sign-up.
+// disableAuthProtectionForTest switches the address cooldown, the human check
+// and the limits of a mailbox off for a test of another part of sign-in or sign-up.
 func disableAuthProtectionForTest(t *testing.T) {
 	t.Helper()
 	setting := operation_setting.GetAuthProtectionSetting()
 	previous := *setting
 	setting.CooldownEnabled, setting.RegisterChallengeEnabled = false, false
+	setting.EmailRecipientInterval, setting.EmailRecipientHourly, setting.EmailRecipientDaily = 0, 0, 0
 	t.Cleanup(func() { *setting = previous })
 }
 
@@ -378,28 +381,44 @@ func solveSignupQuestion(t *testing.T, question string) string {
 	return ""
 }
 
+// requestSignupEmail runs the two handlers of POST /api/verification.
+func requestSignupEmail(c *gin.Context) {
+	CheckSignupEmailRequest(c)
+	if !c.IsAborted() {
+		SendAnonymousEmail(c)
+	}
+}
+
+// humanSignupBehavior is the trace of a person typing answer.
+func humanSignupBehavior(answer string) *service.SignupBehavior {
+	behavior := &service.SignupBehavior{}
+	for i := range answer {
+		behavior.Keys = append(behavior.Keys, service.SignupKeystroke{Gap: 140 + 37*i, Hold: 80 + 9*i})
+	}
+	for i := range 12 {
+		behavior.Pointer = append(behavior.Pointer, [3]int{i * 60, 100 + i*17 + i*i, 300 - i*9 + (i%3)*4})
+	}
+	return behavior
+}
+
+// agedSignupChallenge returns a question that was issued long enough ago.
+func agedSignupChallenge(t *testing.T, ip string) (token, answer string) {
+	t.Helper()
+	result := authProtectionRequest(t, "GET", "/api/user/register/challenge", "", ip, GetSignupChallenge)
+	require.True(t, result.Success, result.Message)
+	require.True(t, result.Data.Enabled)
+	require.NoError(t, model.DB.Model(&model.AuthFlow{}).Where("purpose = ?", model.AuthFlowPurposeSignupChallenge).
+		Update("created_at", time.Now().Add(-5*time.Second)).Error)
+	return result.Data.Token, solveSignupQuestion(t, result.Data.Question)
+}
+
 func TestRegisterRequiresSignupVerification(t *testing.T) {
 	setupAuthProtectionTest(t)
 	const ip = "203.0.113.50"
-	human := func(answer string) *service.SignupBehavior {
-		behavior := &service.SignupBehavior{}
-		for i := range answer {
-			behavior.Keys = append(behavior.Keys, service.SignupKeystroke{Gap: 140 + 37*i, Hold: 80 + 9*i})
-		}
-		for i := range 12 {
-			behavior.Pointer = append(behavior.Pointer, [3]int{i * 60, 100 + i*17 + i*i, 300 - i*9 + (i%3)*4})
-		}
-		return behavior
-	}
-	// challenge returns a question that was issued long enough ago.
+	human := humanSignupBehavior
 	challenge := func(t *testing.T) (token, answer string) {
 		t.Helper()
-		result := authProtectionRequest(t, "GET", "/api/user/register/challenge", "", ip, GetSignupChallenge)
-		require.True(t, result.Success, result.Message)
-		require.True(t, result.Data.Enabled)
-		require.NoError(t, model.DB.Model(&model.AuthFlow{}).Where("purpose = ?", model.AuthFlowPurposeSignupChallenge).
-			Update("created_at", time.Now().Add(-5*time.Second)).Error)
-		return result.Data.Token, solveSignupQuestion(t, result.Data.Question)
+		return agedSignupChallenge(t, ip)
 	}
 	register := func(t *testing.T, username, token, answer string, behavior *service.SignupBehavior) authProtectionResult {
 		t.Helper()
@@ -478,6 +497,90 @@ func TestRegisterRequiresSignupVerification(t *testing.T) {
 	assert.False(t, off.Data.Enabled)
 	body := `{"username":"plain-signup","password":"registration-password"}`
 	assert.True(t, authProtectionRequest(t, "POST", "/api/user/register", body, "203.0.113.51", Register).Success)
+}
+
+// With email verification on, the question comes before the email: a visitor
+// who did not pass it makes the server send nothing, and one who did needs no
+// second question to create the account.
+func TestSignupQuestionIsAnsweredBeforeTheVerificationEmail(t *testing.T) {
+	setupAuthProtectionTest(t)
+	common.EmailVerificationEnabled = true
+	const ip, email = "203.0.113.60", "question@example.org"
+	configureEmailDelivery(t, map[string]string{"EmailProvider": "resend", "ResendApiKey": "test-key", "ResendFrom": "sender@example.org"})
+	t.Cleanup(func() { common.DeleteKey(email, common.EmailVerificationPurpose) })
+	var codes []string
+	codePattern := regexp.MustCompile(`<strong>([0-9a-f]{6})</strong>`)
+	http.DefaultTransport = emailHTTPTransport(func(req *http.Request) (*http.Response, error) {
+		var mail struct{ HTML string }
+		if err := common.DecodeJson(req.Body, &mail); err != nil {
+			return nil, err
+		}
+		if match := codePattern.FindStringSubmatch(mail.HTML); len(match) == 2 {
+			codes = append(codes, match[1])
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"id":"test-email"}`))}, nil
+	})
+	send := func(t *testing.T, address, token, answer string, behavior *service.SignupBehavior) authProtectionResult {
+		t.Helper()
+		body, err := common.Marshal(map[string]any{
+			"email": address, "challenge_token": token, "challenge_answer": answer, "behavior": behavior,
+		})
+		require.NoError(t, err)
+		result := authProtectionRequest(t, "POST", "/api/verification", string(body), ip, requestSignupEmail)
+		require.NoError(t, WaitForAccountEmails(t.Context()))
+		return result
+	}
+	assertRejected := func(t *testing.T, result authProtectionResult) {
+		t.Helper()
+		assert.False(t, result.Success)
+		assert.Equal(t, "signup_verification_failed", result.Code)
+		assert.Empty(t, codes, "no email may be sent")
+	}
+
+	assertRejected(t, send(t, email, "", "", nil))
+	token, answer := agedSignupChallenge(t, ip)
+	assertRejected(t, send(t, email, token, answer+"1", humanSignupBehavior(answer+"1")))
+	assertRejected(t, send(t, email, token, answer, humanSignupBehavior(answer))) // used up above
+	token, answer = agedSignupChallenge(t, ip)
+	require.NoError(t, model.DB.Model(&model.AuthFlow{}).Where("purpose = ? AND consumed_at IS NULL", model.AuthFlowPurposeSignupChallenge).
+		Update("expires_at", time.Now().Add(-time.Second)).Error)
+	assertRejected(t, send(t, email, token, answer, humanSignupBehavior(answer)))
+	token, answer = agedSignupChallenge(t, ip)
+	assertRejected(t, send(t, email, token, answer, nil))
+
+	// An address that cannot be used leaves the question for the next try.
+	token, answer = agedSignupChallenge(t, ip)
+	invalid := send(t, "not-an-address", token, answer, humanSignupBehavior(answer))
+	assert.False(t, invalid.Success)
+	assert.Equal(t, "EMAIL_ADDRESS_REJECTED", invalid.Code)
+	sent := send(t, email, token, answer, humanSignupBehavior(answer))
+	require.True(t, sent.Success, sent.Message)
+	require.Len(t, codes, 1)
+	// The answer pays for one email only.
+	assert.Equal(t, "signup_verification_failed", send(t, email, token, answer, humanSignupBehavior(answer)).Code)
+	require.Len(t, codes, 1)
+
+	register := func(t *testing.T, username, code string) authProtectionResult {
+		t.Helper()
+		body, err := common.Marshal(map[string]any{
+			"username": username, "password": "registration-password", "email": email, "verification_code": code,
+		})
+		require.NoError(t, err)
+		return authProtectionRequest(t, "POST", "/api/user/register", string(body), ip, Register)
+	}
+	created := register(t, "email-user", codes[0])
+	require.True(t, created.Success, created.Message)
+
+	// Six failures so far. Guessed codes count like wrong answers, and the
+	// cooldown they start stops both requests.
+	for range 3 {
+		guess := register(t, "guesser", "ffffff")
+		assert.False(t, guess.Success)
+		assert.Empty(t, guess.Code)
+	}
+	assert.Equal(t, "auth_cooldown", register(t, "guesser", "ffffff").Code)
+	assert.Equal(t, "auth_cooldown", send(t, email, "", "", nil).Code)
+	assert.Len(t, codes, 1)
 }
 
 // A new account gets one key that works at once, whether or not the site lets

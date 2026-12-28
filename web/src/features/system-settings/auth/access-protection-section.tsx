@@ -44,6 +44,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import type { AuthSettings } from '../types'
+import { EmailActivity } from './email-activity'
 
 const MAX_COOLDOWN_MINUTES = 30 * 24 * 60
 
@@ -56,7 +57,26 @@ const OPTION_KEYS = {
   repeatCooldownMinutes: 'auth_protection.repeat_cooldown_minutes',
   registerChallengeEnabled: 'auth_protection.register_challenge_enabled',
   registerBehaviorEnabled: 'auth_protection.register_behavior_enabled',
+  emailRecipientInterval: 'auth_protection.email_recipient_interval',
+  emailRecipientHourly: 'auth_protection.email_recipient_hourly',
+  emailRecipientDaily: 'auth_protection.email_recipient_daily',
+  emailSourceHourly: 'auth_protection.email_source_hourly',
+  emailSourceDaily: 'auth_protection.email_source_daily',
+  emailDomainHourly: 'auth_protection.email_domain_hourly',
+  emailUnusedMinSent: 'auth_protection.email_unused_min_sent',
+  emailUsedMinPercent: 'auth_protection.email_used_min_percent',
+  emailVolumeMin: 'auth_protection.email_volume_min',
+  emailVolumeMultiple: 'auth_protection.email_volume_multiple',
+  emailEscalationEnabled: 'auth_protection.email_escalation_enabled',
 } as const
+
+const limitUpTo = (highest: number, message: string) =>
+  z.coerce
+    .number()
+    .int('Enter a whole number')
+    .min(0, message)
+    .max(highest, message)
+const emailCount = limitUpTo(100_000, 'Enter a number from 0 to 100000')
 
 const schema = z.object({
   cooldownEnabled: z.boolean(),
@@ -77,6 +97,17 @@ const schema = z.object({
     .max(MAX_COOLDOWN_MINUTES, 'Enter a number from 1 to 43200'),
   registerChallengeEnabled: z.boolean(),
   registerBehaviorEnabled: z.boolean(),
+  emailRecipientInterval: limitUpTo(3600, 'Enter a number from 0 to 3600'),
+  emailRecipientHourly: emailCount,
+  emailRecipientDaily: emailCount,
+  emailSourceHourly: emailCount,
+  emailSourceDaily: emailCount,
+  emailDomainHourly: emailCount,
+  emailUnusedMinSent: emailCount,
+  emailUsedMinPercent: limitUpTo(100, 'Enter a number from 0 to 100'),
+  emailVolumeMin: emailCount,
+  emailVolumeMultiple: emailCount,
+  emailEscalationEnabled: z.boolean(),
 })
 
 type Values = z.infer<typeof schema>
@@ -94,6 +125,17 @@ function toFormValues(saved: SavedOptions): Values {
     registerChallengeEnabled:
       saved['auth_protection.register_challenge_enabled'],
     registerBehaviorEnabled: saved['auth_protection.register_behavior_enabled'],
+    emailRecipientInterval: saved['auth_protection.email_recipient_interval'],
+    emailRecipientHourly: saved['auth_protection.email_recipient_hourly'],
+    emailRecipientDaily: saved['auth_protection.email_recipient_daily'],
+    emailSourceHourly: saved['auth_protection.email_source_hourly'],
+    emailSourceDaily: saved['auth_protection.email_source_daily'],
+    emailDomainHourly: saved['auth_protection.email_domain_hourly'],
+    emailUnusedMinSent: saved['auth_protection.email_unused_min_sent'],
+    emailUsedMinPercent: saved['auth_protection.email_used_min_percent'],
+    emailVolumeMin: saved['auth_protection.email_volume_min'],
+    emailVolumeMultiple: saved['auth_protection.email_volume_multiple'],
+    emailEscalationEnabled: saved['auth_protection.email_escalation_enabled'],
   }
 }
 
@@ -106,15 +148,56 @@ const SWITCHES = [
   },
   {
     name: 'registerChallengeEnabled',
-    label: 'Ask an arithmetic question at sign-up',
+    label: 'Ask an arithmetic question',
     description:
-      'A visitor answers a simple sum before an account is created. Each question works once and expires after 10 minutes.',
+      'A visitor answers a simple sum before the site sends an account email, or before an account is created without one. While Turnstile is on, the question appears only when Turnstile does not load. Each question works once and expires after 10 minutes.',
   },
   {
     name: 'registerBehaviorEnabled',
-    label: 'Check typing and pointer movement at sign-up',
+    label: 'Check typing and pointer movement',
     description:
       'The answer has to be typed by hand, and the page has to see mouse movement, touches or keyboard navigation. This stops simple scripts, not a program that imitates a person; switch it off if real visitors are being rejected.',
+  },
+] as const
+
+const ESCALATION = {
+  name: 'emailEscalationEnabled',
+  label: 'Refuse requests that look like abuse',
+  description:
+    'A sign-up that exceeds these limits is led to third-party accounts; other requests are asked to come back later. While this is off, such requests are only recorded, so you can check the figures first.',
+} as const
+
+const EMAIL_LIMITS = [
+  {
+    title: 'Emails per address',
+    description:
+      'Sign-up codes, email binding and notification addresses share one count; password resets have their own. 0 means no limit.',
+    fields: [
+      { name: 'emailRecipientInterval', label: 'Seconds between two emails' },
+      { name: 'emailRecipientHourly', label: 'Emails per hour' },
+      { name: 'emailRecipientDaily', label: 'Emails per day' },
+    ],
+  },
+  {
+    title: 'Signs of abuse',
+    description:
+      'Visitors are counted by network, signed-in users by account. Common mail providers are left out of the domain limit. A network gets half when the question replaced Turnstile. 0 means no limit.',
+    fields: [
+      { name: 'emailSourceHourly', label: 'Emails per network and hour' },
+      { name: 'emailSourceDaily', label: 'Emails per network and day' },
+      { name: 'emailDomainHourly', label: 'Sign-ups per mail domain and hour' },
+    ],
+  },
+  {
+    title: 'Site-wide alert',
+    description:
+      'The root user is notified when either condition is met within an hour. The alert ends an hour after the activity is back to normal. A minimum of 0 switches a condition off.',
+    fields: [
+      { name: 'emailUnusedMinSent', label: 'Minimum sign-up codes sent' },
+      { name: 'emailUsedMinPercent', label: 'Entered codes below (%)' },
+      { name: 'emailVolumeMin', label: 'Minimum emails sent' },
+      { name: 'emailVolumeMultiple', label: 'Times the usual volume' },
+    ],
   },
 ] as const
 
@@ -172,6 +255,34 @@ export function AccessProtectionSection(props: {
   const challengeEnabled = form.watch('registerChallengeEnabled')
   const busy = updateOption.isPending || form.formState.isSubmitting
 
+  const renderSwitch = (
+    item: (typeof SWITCHES)[number] | typeof ESCALATION
+  ) => (
+    <FormField
+      key={item.name}
+      control={form.control}
+      name={item.name}
+      render={({ field }) => (
+        <SettingsSwitchItem>
+          <SettingsSwitchContent>
+            <FormLabel>{t(item.label)}</FormLabel>
+            <FormDescription>{t(item.description)}</FormDescription>
+          </SettingsSwitchContent>
+          <FormControl>
+            <Switch
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={
+                busy ||
+                (item.name === 'registerBehaviorEnabled' && !challengeEnabled)
+              }
+            />
+          </FormControl>
+        </SettingsSwitchItem>
+      )}
+    />
+  )
+
   return (
     <SettingsSection title={t('Sign-in and Sign-up Protection')}>
       <Form {...form}>
@@ -180,32 +291,7 @@ export function AccessProtectionSection(props: {
             onSave={form.handleSubmit(onSubmit)}
             isSaving={busy}
           />
-          {SWITCHES.map((item) => (
-            <FormField
-              key={item.name}
-              control={form.control}
-              name={item.name}
-              render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t(item.label)}</FormLabel>
-                    <FormDescription>{t(item.description)}</FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      disabled={
-                        busy ||
-                        (item.name === 'registerBehaviorEnabled' &&
-                          !challengeEnabled)
-                      }
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
-              )}
-            />
-          ))}
+          {SWITCHES.map(renderSwitch)}
           <div className='grid gap-6 sm:grid-cols-3'>
             {NUMBERS.map((item) => (
               <FormField
@@ -225,8 +311,41 @@ export function AccessProtectionSection(props: {
               />
             ))}
           </div>
+          {EMAIL_LIMITS.map((group) => (
+            <fieldset key={group.title} className='space-y-3 border-t pt-6'>
+              <legend className='sr-only'>{t(group.title)}</legend>
+              <div>
+                <h4 aria-hidden='true' className='text-sm font-medium'>
+                  {t(group.title)}
+                </h4>
+                <p className='text-muted-foreground mt-1 text-xs'>
+                  {t(group.description)}
+                </p>
+              </div>
+              <div className='grid gap-6 sm:grid-cols-2 lg:grid-cols-4'>
+                {group.fields.map((item) => (
+                  <FormField
+                    key={item.name}
+                    control={form.control}
+                    name={item.name}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t(item.label)}</FormLabel>
+                        <FormControl>
+                          <Input type='number' min={0} step={1} {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          {renderSwitch(ESCALATION)}
         </SettingsForm>
       </Form>
+      <EmailActivity />
     </SettingsSection>
   )
 }

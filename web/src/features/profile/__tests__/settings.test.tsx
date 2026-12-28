@@ -16,11 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
+import { STATUS_QUERY_KEY } from '@/lib/status-query'
 
 import { updateUserSettings } from '../api'
 import { NotificationTab } from '../components/tabs/notification-tab'
@@ -56,6 +59,12 @@ const settings = {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+function renderTab(tab: React.ReactNode) {
+  const client = new QueryClient()
+  client.setQueryData(STATUS_QUERY_KEY, {})
+  render(<QueryClientProvider client={client}>{tab}</QueryClientProvider>)
+}
 
 /** The body a PUT sends over the wire: undefined fields are left out. */
 function sentBody(put: { mock: { calls: unknown[][] } }): unknown {
@@ -177,7 +186,7 @@ describe('user settings saves', () => {
     const put = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
-    render(
+    renderTab(
       <NotificationTab
         profile={{
           ...profile,
@@ -211,7 +220,7 @@ describe('notifications a user receives', () => {
     quotaRemindEnabled = true
   ) {
     const onUpdate = vi.fn()
-    render(
+    renderTab(
       <NotificationTab
         profile={{ ...profile, role, setting: JSON.stringify(setting) }}
         onUpdate={onUpdate}
@@ -343,5 +352,64 @@ describe('notifications a user receives', () => {
     )
     await save(onUpdate)
     expect(sentBody(put)).toMatchObject({ channel_notify_enabled: true })
+  })
+
+  it('asks for a code before another address can receive the notices', async () => {
+    const user = userEvent.setup()
+    const setting = { notify_type: 'email', notification_email: 'old@b.org' }
+    vi.spyOn(api, 'get').mockImplementation(async (url) => ({
+      data: url.endsWith('/challenge')
+        ? { success: true, data: { enabled: false } }
+        : {
+            success: true,
+            data: { ...profile, setting: JSON.stringify(setting) },
+          },
+    }))
+    const post = vi.spyOn(api, 'post').mockImplementation(async (url) => ({
+      data: url.endsWith('/start')
+        ? { success: true, data: { flow_token: 'flow', email: 'new@b.org' } }
+        : { success: true, data: { email: 'new@b.org' } },
+    }))
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const onUpdate = vi.fn()
+    renderTab(
+      <NotificationTab
+        profile={{
+          ...profile,
+          email: 'me@b.org',
+          setting: JSON.stringify(setting),
+        }}
+        onUpdate={onUpdate}
+        quotaRemindEnabled
+        quotaRemindThreshold={1000}
+      />
+    )
+    // An address saved before codes were required.
+    expect(screen.getByText(/notices go to your account email/)).toBeVisible()
+    const field = screen.getByLabelText('Notification Email')
+    await user.clear(field)
+    expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
+    await user.type(field, 'Me@b.org')
+    expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
+
+    await user.clear(field)
+    await user.type(field, 'New@b.org')
+    await user.click(screen.getByRole('button', { name: 'Send code' }))
+    await user.type(await screen.findByLabelText('Verification code'), '123456')
+    expect(screen.getByRole('button', { name: /Resend/ })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(await screen.findByText('This address is confirmed.')).toBeVisible()
+    expect(post.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['/api/user/notification-email/start', { email: 'new@b.org' }],
+      [
+        '/api/user/notification-email/confirm',
+        { flow_token: 'flow', code: '123456' },
+      ],
+    ])
+    await user.click(screen.getByRole('button', { name: 'Save Settings' }))
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled())
+    expect(sentBody(put)).toMatchObject({ notification_email: 'New@b.org' })
   })
 })

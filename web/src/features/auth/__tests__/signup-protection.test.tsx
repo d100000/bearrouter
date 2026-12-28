@@ -25,6 +25,7 @@ import {
 } from '@tanstack/react-router'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Toaster } from '@/components/ui/sonner'
@@ -37,9 +38,15 @@ import { createSignupBehaviorRecorder } from '../lib/signup-behavior'
 import { UserAuthForm } from '../sign-in/components/user-auth-form'
 import { SignUp } from '../sign-up'
 
-async function renderAuthPage(page: () => React.ReactNode, entry = '/') {
+async function renderAuthPage(
+  page: () => React.ReactNode,
+  entry = '/',
+  emailVerification = false
+) {
   const client = new QueryClient()
-  client.setQueryData(STATUS_QUERY_KEY, { email_verification: false })
+  client.setQueryData(STATUS_QUERY_KEY, {
+    email_verification: emailVerification,
+  })
   const router = createRouter({
     routeTree: createRootRoute({ component: page }),
     history: createMemoryHistory({ initialEntries: [entry] }),
@@ -83,6 +90,7 @@ async function fillAccount(user: ReturnType<typeof userEvent.setup>) {
 }
 
 afterEach(() => {
+  toast.dismiss()
   useAuthStore.getState().auth.reset()
   vi.restoreAllMocks()
 })
@@ -226,6 +234,112 @@ it('sends the answer with how it was typed and asks a new question after a rejec
     )
   ).toBeVisible()
 })
+
+it('asks the question before a verification email is sent, and not again to create the account', async () => {
+  const user = userEvent.setup()
+  mockChallenges()
+  const replies = [
+    {
+      success: false,
+      code: 'signup_verification_failed',
+      message: 'Verification failed. Answer the new question and try again.',
+    },
+    { success: true },
+    { success: false, message: 'Username already exists or has been deleted' },
+  ]
+  const post = vi
+    .spyOn(api, 'post')
+    .mockImplementation(async () => ({ data: replies.shift() }))
+  await renderAuthPage(SignUp, '/', true)
+  await screen.findByLabelText('Verification: what is 12 + 30?')
+  const send = screen.getByRole('button', { name: 'Send code' })
+  const email = screen.getByRole('textbox', { name: /email/i })
+
+  // An address that cannot be used and a missing answer send nothing.
+  await user.type(email, 'user@')
+  await user.click(send)
+  expect(
+    await screen.findByText('Please enter a valid email address')
+  ).toBeVisible()
+  await user.type(email, 'example.org')
+  await user.click(send)
+  await waitFor(() =>
+    expect(
+      screen.getByText('Please answer the verification question')
+    ).toBeVisible()
+  )
+  expect(post).not.toHaveBeenCalled()
+
+  await user.type(screen.getByLabelText('Verification: what is 12 + 30?'), '41')
+  await user.click(send)
+  const second = await screen.findByLabelText(
+    'Verification: what is 6 × 7?',
+    {},
+    { timeout: 4000 }
+  )
+  expect(second).toHaveValue('')
+  expect(send).toBeEnabled()
+
+  // Enter in the answer sends the code instead of the form.
+  await user.type(second, '42{Enter}')
+  expect(
+    await screen.findByRole('button', { name: /Resend/ }, { timeout: 4000 })
+  ).toBeDisabled()
+  expect(post).toHaveBeenCalledTimes(2)
+  expect(post.mock.calls[1]).toMatchObject([
+    '/api/verification',
+    {
+      email: 'user@example.org',
+      challenge_token: 'token-2',
+      challenge_answer: '42',
+      behavior: { pasted: false },
+    },
+    { headers: {} },
+  ])
+  expect(screen.queryByText(/Verification: what is/)).toBeNull()
+
+  await fillAccount(user)
+  await user.type(screen.getByPlaceholderText('Verification code'), 'abc123')
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(3))
+  expect(post.mock.calls[2][0]).toBe('/api/user/register')
+  expect(post.mock.calls[2][1]).toMatchObject({ verification_code: 'abc123' })
+  expect(post.mock.calls[2][1]).not.toHaveProperty('challenge_token')
+}, 20000)
+
+it('brings up a new question when another code is asked for', async () => {
+  const user = userEvent.setup()
+  mockChallenges()
+  // The countdown between two codes, run fast.
+  const setInterval = window.setInterval.bind(window)
+  vi.spyOn(window, 'setInterval').mockImplementation(((
+    run: () => void,
+    delay?: number
+  ) => setInterval(run, delay === 1000 ? 20 : delay)) as never)
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  await renderAuthPage(SignUp, '/', true)
+  await user.type(
+    screen.getByRole('textbox', { name: /email/i }),
+    'user@example.org'
+  )
+  await user.type(
+    await screen.findByLabelText('Verification: what is 12 + 30?'),
+    '42{Enter}'
+  )
+  await screen.findByRole('button', { name: /Resend/ }, { timeout: 4000 })
+  const again = await screen.findByRole(
+    'button',
+    { name: 'Send code' },
+    { timeout: 4000 }
+  )
+  await user.click(again)
+  expect(
+    await screen.findByLabelText('Verification: what is 6 × 7?')
+  ).toHaveFocus()
+  expect(post).toHaveBeenCalledOnce()
+}, 15000)
 
 it('stops sign-up with a countdown while the address is cooling down', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({

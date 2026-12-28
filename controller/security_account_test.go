@@ -11,9 +11,12 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/mail"
 	"net/textproto"
 	"strings"
 	"sync"
@@ -253,6 +256,7 @@ type securityMailbox struct {
 // exercised without exporting test-only mail hooks from production packages.
 func newSecurityMailbox(t *testing.T) *securityMailbox {
 	t.Helper()
+	disableAuthProtectionForTest(t)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	mailbox := &securityMailbox{mail: map[string][]string{}}
@@ -283,6 +287,34 @@ func newSecurityMailbox(t *testing.T) *securityMailbox {
 	return mailbox
 }
 
+// mailHTML returns the decoded HTML part, which is the last part of a mail.
+func mailHTML(raw string) (string, error) {
+	message, err := mail.ReadMessage(strings.NewReader(raw))
+	if err != nil {
+		return "", err
+	}
+	_, params, err := mime.ParseMediaType(message.Header.Get("Content-Type"))
+	if err != nil {
+		return "", err
+	}
+	parts := multipart.NewReader(message.Body, params["boundary"])
+	body := ""
+	for {
+		part, err := parts.NextPart()
+		if errors.Is(err, io.EOF) {
+			return body, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		content, err := io.ReadAll(part)
+		if err != nil {
+			return "", err
+		}
+		body = string(content)
+	}
+}
+
 func (mailbox *securityMailbox) receive(connection net.Conn) {
 	defer connection.Close()
 	_ = connection.SetDeadline(time.Now().Add(10 * time.Second))
@@ -303,12 +335,16 @@ func (mailbox *securityMailbox) receive(connection net.Conn) {
 			if client.PrintfLine("354 Send message") != nil {
 				return
 			}
-			message, err := io.ReadAll(client.DotReader())
+			raw, err := io.ReadAll(client.DotReader())
+			if err != nil {
+				return
+			}
+			message, err := mailHTML(string(raw))
 			if err != nil {
 				return
 			}
 			mailbox.mutex.Lock()
-			mailbox.mail[receiver] = append(mailbox.mail[receiver], string(message))
+			mailbox.mail[receiver] = append(mailbox.mail[receiver], message)
 			mailbox.mutex.Unlock()
 		case line == "QUIT":
 			_ = client.PrintfLine("221 Goodbye")
@@ -656,7 +692,7 @@ func TestSecurityAccountEmailResendAndAttemptLimit(t *testing.T) {
 	_, identity := setupSecurityEnrollmentTest(t)
 	mailbox := newSecurityMailbox(t)
 	flow := startSecurityEmailBinding(t, identity, "new@example.com", service.VerificationMethodPassword)
-	_, err := service.ResendAccountEmailBinding(identity, flow.FlowToken, "")
+	_, err := service.ResendAccountEmailBinding(identity, flow.FlowToken, bindingEmailRequest(identity, service.HumanCheckNone), "")
 	assert.ErrorIs(t, err, model.ErrEmailBindingResendWait)
 	_, err = service.FinishEmailBinding(identity, flow.FlowToken, "invalid", "")
 	assert.ErrorIs(t, err, model.ErrEmailBindingCodeInvalid)
@@ -667,7 +703,7 @@ func TestSecurityAccountEmailResendAndAttemptLimit(t *testing.T) {
 	payload, err := common.Marshal(state)
 	require.NoError(t, err)
 	require.NoError(t, model.DB.Model(stored).Update("payload", string(payload)).Error)
-	replacement, err := service.ResendAccountEmailBinding(identity, flow.FlowToken, "")
+	replacement, err := service.ResendAccountEmailBinding(identity, flow.FlowToken, bindingEmailRequest(identity, service.HumanCheckNone), "")
 	require.NoError(t, err)
 	assert.Equal(t, flow.ExpiresAt, replacement.ExpiresAt)
 	_, state, err = model.GetEmailBinding(identity, flow.FlowToken)
@@ -711,15 +747,15 @@ func TestSecurityAccountMailsFollowTheOwnersLanguage(t *testing.T) {
 	require.NoError(t, err)
 	response := securityEnrollmentRequest("POST", "/api/oauth/email/bind", string(request), "", identity, EmailBind)
 	require.Contains(t, response.Body.String(), `"success":true`)
-	assert.Contains(t, mails("new@example.com"), "请确认将此邮箱地址绑定到您的账户。")
-	assert.Contains(t, mails("new@example.com"), "您的账户安全设置有变动：邮箱地址已确认。")
-	assert.Contains(t, mails("previous@example.com"), "您的账户正在申请更换邮箱地址，请确认替换当前邮箱。")
-	assert.Contains(t, mails("previous@example.com"), "您的账户安全设置有变动：邮箱地址已更换。")
+	assert.Contains(t, mails("new@example.com"), "要将此邮箱地址绑定到你的账户，请输入下面的验证码：")
+	assert.Contains(t, mails("new@example.com"), "你的账户安全设置有变动：邮箱地址已确认。")
+	assert.Contains(t, mails("previous@example.com"), "你的账户正在申请更换邮箱地址。要确认替换当前邮箱，请输入下面的验证码：")
+	assert.Contains(t, mails("previous@example.com"), "你的账户安全设置有变动：邮箱地址已更换。")
 
 	for _, tc := range []struct {
 		name, saved, acceptLanguage, receiver, want string
 	}{
-		{"request language when none is saved", "", "zh-TW", "tw@example.com", "您的帳戶安全設定有變動：已綁定登入帳號 &lt;b&gt;Corp&lt;/b&gt;。"},
+		{"request language when none is saved", "", "zh-TW", "tw@example.com", "你的帳戶安全設定有變動：已綁定登入帳號 &lt;b&gt;Corp&lt;/b&gt;。"},
 		{"saved language over the request", "en", "zh-CN", "en@example.com", "Your account security settings have changed: Login account linked: &lt;b&gt;Corp&lt;/b&gt;."},
 		{"default language when neither states one", "", "", "default@example.com", "Your account security settings have changed: Login account linked: &lt;b&gt;Corp&lt;/b&gt;."},
 	} {

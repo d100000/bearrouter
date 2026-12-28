@@ -131,6 +131,7 @@ const AUTH_SECTIONS = [
           TurnstileCheckEnabled: settings.TurnstileCheckEnabled,
           TurnstileSiteKey: settings.TurnstileSiteKey,
           TurnstileSecretKey: settings.TurnstileSecretKey,
+          TurnstileHostnames: settings['auth_protection.turnstile_hostnames'],
         }}
       />
     ),
@@ -153,6 +154,28 @@ const AUTH_SECTIONS = [
             settings['auth_protection.register_challenge_enabled'],
           'auth_protection.register_behavior_enabled':
             settings['auth_protection.register_behavior_enabled'],
+          'auth_protection.email_recipient_interval':
+            settings['auth_protection.email_recipient_interval'],
+          'auth_protection.email_recipient_hourly':
+            settings['auth_protection.email_recipient_hourly'],
+          'auth_protection.email_recipient_daily':
+            settings['auth_protection.email_recipient_daily'],
+          'auth_protection.email_source_hourly':
+            settings['auth_protection.email_source_hourly'],
+          'auth_protection.email_source_daily':
+            settings['auth_protection.email_source_daily'],
+          'auth_protection.email_domain_hourly':
+            settings['auth_protection.email_domain_hourly'],
+          'auth_protection.email_unused_min_sent':
+            settings['auth_protection.email_unused_min_sent'],
+          'auth_protection.email_used_min_percent':
+            settings['auth_protection.email_used_min_percent'],
+          'auth_protection.email_volume_min':
+            settings['auth_protection.email_volume_min'],
+          'auth_protection.email_volume_multiple':
+            settings['auth_protection.email_volume_multiple'],
+          'auth_protection.email_escalation_enabled':
+            settings['auth_protection.email_escalation_enabled'],
         }}
       />
     ),

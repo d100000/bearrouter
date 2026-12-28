@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ComponentProps } from 'react'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -317,6 +318,70 @@ describe('email delivery settings', () => {
       expect(request).not.toHaveBeenCalled()
     }
   )
+
+  it('sends a test email to the entered address and confirms it', async () => {
+    const success = vi.spyOn(toast, 'success')
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValue({ data: { success: true, message: '' } })
+    const user = renderEmail()
+    await user.type(
+      screen.getByRole('textbox', { name: 'Send a test email' }),
+      'reader@example.com{Enter}'
+    )
+    await waitFor(() => expect(success).toHaveBeenCalledTimes(1))
+    expect(post).toHaveBeenCalledExactlyOnceWith('/api/option/email/test', {
+      email: 'reader@example.com',
+    })
+  })
+
+  it('keeps the reason of a failed test email next to the address', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({
+      data: {
+        success: false,
+        message: 'SMTP delivery failed: 535 Authentication failed',
+        message_key: 'SMTP delivery failed: {{reason}}',
+        message_params: { reason: '535 Authentication failed' },
+      },
+    })
+    const user = renderEmail()
+    const address = screen.getByRole('textbox', { name: 'Send a test email' })
+    await user.type(address, 'reader@example.com')
+    await user.click(screen.getByRole('button', { name: 'Send test email' }))
+    expect(await screen.findByText(/535 Authentication failed/)).toBeVisible()
+    expect(address).toBeInvalid()
+  })
+
+  it('does not send a test email to an invalid address', async () => {
+    const post = vi.spyOn(api, 'post')
+    const user = renderEmail()
+    await user.type(
+      screen.getByRole('textbox', { name: 'Send a test email' }),
+      'reader'
+    )
+    await user.click(screen.getByRole('button', { name: 'Send test email' }))
+    expect(await screen.findByText('Invalid email address')).toBeVisible()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('blocks the test email until a changed SMTP password is saved', async () => {
+    const request = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const user = renderEmail()
+    const send = screen.getByRole('button', { name: 'Send test email' })
+    expect(send).toBeEnabled()
+    const password = screen.getByLabelText('Password / Access Token')
+    await user.type(password, 'new-password')
+    expect(send).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(send).toBeEnabled())
+    expect(request).toHaveBeenCalledExactlyOnceWith('/api/option/', {
+      key: 'SMTPToken',
+      value: 'new-password',
+    })
+    expect(password).toHaveValue('')
+  })
 
   it('validates provider values on the form boundary', () => {
     expect(

@@ -112,6 +112,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/user/waffo-pancake/pay":             accessTokenScopeRule("wallet:write"),
 	"POST /api/user/aff_transfer":                  accessTokenScopeRule("wallet:write"),
 	"PUT /api/user/setting":                        accessTokenScopeRule("profile:write"),
+	"POST /api/user/notification-email/start":      accessTokenScopeRule("profile:write"),
+	"POST /api/user/notification-email/confirm":    accessTokenScopeRule("profile:write"),
 	"GET /api/user/2fa/status":                     accessTokenScopeRule("account_security:read"),
 	"POST /api/user/2fa/setup":                     accessTokenScopeRule("account_security:write"),
 	"POST /api/user/2fa/enable":                    accessTokenScopeRule("account_security:write"),
@@ -196,6 +198,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PATCH /api/option/request_policy":                           accessTokenScopeRule("option:write"),
 	"PUT /api/option/":                                           accessTokenScopeRule("option:write"),
 	"PUT /api/option/passkey/domains":                            accessTokenScopeRule("option:write"),
+	"POST /api/option/email/test":                                accessTokenScopeRule("option:write"),
 	"GET /api/option/model_pricing":                              accessTokenScopeRule("option:read"),
 	"GET /api/option/model_pricing/issues":                       accessTokenScopeRule("option:read"),
 	"PATCH /api/option/model_pricing":                            accessTokenScopeRule("option:write"),
@@ -229,6 +232,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	// router/api-router.go: /api/auth-cooldown
 	"GET /api/auth-cooldown":              accessTokenSessionRule,
 	"GET /api/auth-cooldown/records":      accessTokenSessionRule,
+	"GET /api/auth-cooldown/emails":       accessTokenSessionRule,
 	"POST /api/auth-cooldown/:id/release": accessTokenSessionRule,
 	// router/api-router.go: /api/error-analysis
 	"GET /api/error-analysis":                           accessTokenSessionRule,

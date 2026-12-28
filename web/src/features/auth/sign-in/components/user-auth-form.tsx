@@ -103,7 +103,7 @@ export function UserAuthForm({
     turnstileWidgetKey,
     turnstileProps,
     consumeTurnstileToken,
-  } = useTurnstile()
+  } = useTurnstile('login')
   const { handleLoginResult } = useAuthRedirect()
   const { remaining: cooldownRemaining, start: startCooldown } =
     useAuthCooldown()

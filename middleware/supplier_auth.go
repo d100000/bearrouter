@@ -10,6 +10,7 @@ func supplierDashboardRouteAllowed(method, path string) bool {
 		"GET /api/supplier/channels/:id/limits", "GET /api/supplier/channels/:id/budget-events", "GET /api/supplier/channels/:id/limit-events",
 		"GET /api/supplier/overview", "GET /api/supplier/logs", "GET /api/supplier/logs/export",
 		"GET /api/user/self", "PUT /api/user/self", "PUT /api/user/setting",
+		"POST /api/user/notification-email/start", "POST /api/user/notification-email/confirm",
 		"GET /api/user/sessions", "DELETE /api/user/sessions/:sid", "POST /api/user/sessions/revoke-others",
 		"GET /api/verify/methods", "POST /api/verify", "GET /api/audit/self",
 		"GET /api/user/passkey", "POST /api/user/passkey/register/begin", "POST /api/user/passkey/register/finish",

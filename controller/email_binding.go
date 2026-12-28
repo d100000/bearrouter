@@ -16,6 +16,11 @@ type emailBindRequest struct {
 	FlowToken string `json:"flow_token"`
 	NewCode   string `json:"new_code"`
 	OldCode   string `json:"old_code"`
+	signupVerificationInput
+}
+
+func bindingEmailRequest(identity service.AuthIdentity, method string) service.EmailRequest {
+	return service.EmailRequest{Purpose: model.AccountEmailBinding, Method: method, UserID: identity.UserID}
 }
 
 func EmailBindStart(c *gin.Context) {
@@ -38,6 +43,12 @@ func EmailBindStart(c *gin.Context) {
 		writeSecurityOperationError(c, err)
 		return
 	}
+	// This comes before the security proof is used up, so that a failed check
+	// does not cost the user another sign-in confirmation.
+	method, ok := passHumanCheck(c, middleware.TurnstileEmailBinding, request.signupVerificationInput)
+	if !ok {
+		return
+	}
 	context, err := common.Marshal(service.AccountBindingContext{Provider: "email", Email: email})
 	if err != nil {
 		writeSecurityOperationError(c, err)
@@ -47,7 +58,7 @@ func EmailBindStart(c *gin.Context) {
 	if authorization == nil {
 		return
 	}
-	data, err := service.StartEmailBinding(identity, authorization, email, service.AccountMailLanguage(c, identity.UserID))
+	data, err := service.StartEmailBinding(identity, authorization, email, bindingEmailRequest(identity, method), service.AccountMailLanguage(c, identity.UserID))
 	if err != nil {
 		writeSecurityOperationError(c, err)
 		return
@@ -71,7 +82,11 @@ func EmailBindResend(c *gin.Context) {
 		writeSecurityOperationError(c, model.ErrAuthFlowInvalid)
 		return
 	}
-	data, err := service.ResendAccountEmailBinding(identity, request.FlowToken, service.AccountMailLanguage(c, identity.UserID))
+	method, ok := passHumanCheck(c, middleware.TurnstileEmailBinding, request.signupVerificationInput)
+	if !ok {
+		return
+	}
+	data, err := service.ResendAccountEmailBinding(identity, request.FlowToken, bindingEmailRequest(identity, method), service.AccountMailLanguage(c, identity.UserID))
 	if err != nil {
 		writeSecurityOperationError(c, err)
 		return

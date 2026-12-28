@@ -28,6 +28,7 @@ import type { UserPermissions } from '@/stores/auth-store'
 export interface ApiResponse<T = unknown> {
   success: boolean
   message?: string
+  code?: string
   data?: T
 }
 
@@ -108,6 +109,8 @@ export interface UserSettings {
   webhook_secret?: string
   /** Notification email */
   notification_email?: string
+  /** The address whose owner entered the code sent to it */
+  notification_email_verified?: string
   /** Bark URL */
   bark_url?: string
   /** Gotify server URL */

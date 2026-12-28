@@ -80,6 +80,37 @@ export function listCooldownRecords(filter: CooldownFilter) {
   return list<CooldownRecord>('/api/auth-cooldown/records', filter)
 }
 
+export type EmailAlert = {
+  id: number
+  reason: string
+  sent: number
+  used: number
+  started_at: number
+  ends_at: number
+}
+
+/** The account emails of the last 24 hours. */
+export type EmailOverview = {
+  totals:
+    | { purpose: string; outcome: string; risk: string; total: number }[]
+    | null
+  signup_sent: number
+  signup_used: number
+  active: EmailAlert | null
+  alerts: EmailAlert[] | null
+  enforced: boolean
+  third_party: boolean
+}
+
+export async function getEmailOverview(): Promise<EmailOverview> {
+  const response = await api.get<{
+    success: boolean
+    message?: string
+    data: EmailOverview
+  }>('/api/auth-cooldown/emails', { disableDuplicate: true })
+  return requireServerSuccess(response.data).data
+}
+
 export async function releaseCooldown(id: number) {
   const response = await api.post<{ success: boolean; message?: string }>(
     `/api/auth-cooldown/${id}/release`

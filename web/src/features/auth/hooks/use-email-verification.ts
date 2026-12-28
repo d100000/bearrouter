@@ -27,13 +27,13 @@ import { createServerError } from '@/lib/server-error-message'
 
 import { sendEmailVerification } from '../api'
 import { EMAIL_VERIFICATION_COUNTDOWN } from '../constants'
+import { readEmailWaitSeconds } from '../lib/auth-cooldown'
+import type { useHumanCheck } from './use-human-check'
 
 /**
  * Hook for managing email verification code sending
  */
-export function useEmailVerification(
-  consumeTurnstileToken: () => string | null
-) {
+export function useEmailVerification(check: ReturnType<typeof useHumanCheck>) {
   const [isSending, setIsSending] = useState(false)
   const {
     secondsLeft,
@@ -42,20 +42,20 @@ export function useEmailVerification(
   } = useCountdown({ initialSeconds: EMAIL_VERIFICATION_COUNTDOWN })
 
   /**
-   * Send verification code to email
+   * Send verification code to email. Returns "third_party" when the site
+   * accepts only third-party accounts for now.
    */
-  const sendCode = async (email: string) => {
-    if (!email) {
-      toast.error(i18next.t('Please enter your email first'))
-      return false
-    }
-
-    const turnstileToken = consumeTurnstileToken()
-    if (turnstileToken === null) return false
+  const sendCode = async (
+    email: string
+  ): Promise<'sent' | 'refused' | 'third_party'> => {
+    const prove = check.prepare()
+    if (!prove) return 'refused'
 
     setIsSending(true)
+    let response: unknown
     try {
-      const res = await sendEmailVerification(email, turnstileToken)
+      const res = await sendEmailVerification(email, await prove())
+      response = res
       if (res?.success) {
         startCountdown()
         toast.success(
@@ -63,12 +63,16 @@ export function useEmailVerification(
             'If this email is available for registration, we will send a verification code.'
           )
         )
-        return true
+        return 'sent'
       }
+      if (res?.code === 'email_third_party_required') return 'third_party'
+      if (res?.code === 'auth_cooldown') return 'refused'
+      const wait = readEmailWaitSeconds(res)
+      if (wait > 0) startCountdown(wait)
       handleServerError(
         createServerError(res, i18next.t('Failed to send verification email'))
       )
-      return false
+      return 'refused'
     } catch (_error) {
       handleServerError(
         AuthOperationError.from(
@@ -76,9 +80,10 @@ export function useEmailVerification(
           i18next.t('Failed to send verification email')
         )
       )
-      return false
+      return 'refused'
     } finally {
       setIsSending(false)
+      check.settle(response)
     }
   }
 

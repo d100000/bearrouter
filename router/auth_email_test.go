@@ -10,7 +10,9 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
@@ -29,6 +31,7 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	t.Cleanup(func() { model.DB, model.LOG_DB = previousDB, previousLogDB })
 	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.AccountEmail{}, &model.EmailGuardAlert{}))
 	const newEmail, existingEmail = "new@example.org", "existing@example.org"
 	require.NoError(t, model.DB.Create(&model.User{
 		Username: "existing", Email: existingEmail, Status: common.UserStatusEnabled,
@@ -51,6 +54,12 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 	})
 	common.RedisEnabled, common.RDB = true, client
 	common.OptionMap = map[string]string{"EmailProvider": "resend", "ResendApiKey": "test-key", "ResendFrom": "sender@example.org"}
+	protection := operation_setting.GetAuthProtectionSetting()
+	previousProtection := *protection
+	protection.CooldownEnabled, protection.RegisterChallengeEnabled = false, false
+	protection.EmailRecipientInterval, protection.EmailRecipientHourly, protection.EmailRecipientDaily = 0, 0, 0
+	protection.TurnstileHostnames = "https://bear.example, www.bear.example"
+	t.Cleanup(func() { *protection = previousProtection })
 	engine := gin.New()
 	SetApiRouter(engine)
 
@@ -70,6 +79,9 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 		{name: "expired challenge", path: "/api/verification", turnstile: true, token: "expired"},
 		{name: "replayed challenge", path: "/api/reset_password", turnstile: true, token: "duplicate"},
 		{name: "malformed verification", path: "/api/reset_password", turnstile: true, token: "malformed"},
+		{name: "token of another form", path: "/api/verification", turnstile: true, token: "login-form"},
+		{name: "token of another website", path: "/api/reset_password", turnstile: true, token: "other-website"},
+		{name: "testing key", path: "/api/verification", turnstile: true, token: "testing-key", send: true},
 		{name: "missing secret", path: "/api/verification", turnstile: true, token: "unconfigured"},
 		{name: "verification service unavailable", path: "/api/verification", turnstile: true, token: "unavailable"},
 		{name: "verified registration", path: "/api/verification", turnstile: true, token: "valid", send: true},
@@ -97,7 +109,11 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 			t.Cleanup(func() { common.DeleteKey(email, purpose) })
 			var recipients []string
 			http.DefaultTransport = authEmailTransport(func(req *http.Request) (*http.Response, error) {
-				status, body := http.StatusOK, `{"success":true}`
+				action := "signup_email"
+				if purpose == common.PasswordResetPurpose {
+					action = "password_reset"
+				}
+				status, body := http.StatusOK, `{"success":true,"action":"`+action+`","hostname":"www.bear.example"}`
 				switch req.URL.Host {
 				case "challenges.cloudflare.com":
 					require.True(t, tc.turnstile)
@@ -111,7 +127,13 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 					case "unavailable":
 						status = http.StatusServiceUnavailable
 					case "malformed":
-						body = `{"success":true}invalid`
+						body += "invalid"
+					case "login-form":
+						body = `{"success":true,"action":"login","hostname":"bear.example"}`
+					case "other-website":
+						body = `{"success":true,"action":"password_reset","hostname":"other.example"}`
+					case "testing-key":
+						body = `{"success":true,"hostname":"example.com","metadata":{"result_with_testing_key":true}}`
 					}
 				case "api.resend.com":
 					var mail struct{ To []string }
@@ -127,7 +149,9 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 			})
 
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, tc.path+"?email="+email+"&turnstile="+tc.token, nil)
+			// A token in the URL would end up in access logs and is not read.
+			req := httptest.NewRequest(http.MethodPost, tc.path+"?turnstile=from-the-url", strings.NewReader(`{"email":"`+email+`"}`))
+			req.Header.Set(middleware.TurnstileHeader, tc.token)
 			engine.ServeHTTP(rec, req)
 			require.NoError(t, controller.WaitForAccountEmails(t.Context()))
 			require.Equal(t, http.StatusOK, rec.Code)
@@ -144,6 +168,33 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 		})
 	}
 
+	t.Run("a wrong answer does not use up a registration email", func(t *testing.T) {
+		server.FlushAll()
+		common.RegisterEnabled, common.PasswordRegisterEnabled = true, true
+		common.EmailVerificationEnabled, common.TurnstileCheckEnabled = true, false
+		http.DefaultTransport = authEmailTransport(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"id":"test-email"}`))}, nil
+		})
+		t.Cleanup(func() {
+			protection.RegisterChallengeEnabled = false
+			common.DeleteKey(newEmail, common.EmailVerificationPurpose)
+		})
+		request := func() *httptest.ResponseRecorder {
+			rec := httptest.NewRecorder()
+			engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/verification", strings.NewReader(`{"email":"`+newEmail+`"}`)))
+			require.NoError(t, controller.WaitForAccountEmails(t.Context()))
+			return rec
+		}
+		protection.RegisterChallengeEnabled = true
+		for range 3 {
+			assert.Contains(t, request().Body.String(), "signup_verification_failed")
+		}
+		protection.RegisterChallengeEnabled = false
+		for _, want := range []int{http.StatusOK, http.StatusOK, http.StatusTooManyRequests} {
+			assert.Equal(t, want, request().Code)
+		}
+	})
+
 	t.Run("reset requests share the email cooldown even for unknown addresses", func(t *testing.T) {
 		server.FlushAll()
 		common.PasswordLoginEnabled, common.TurnstileCheckEnabled = true, false
@@ -153,7 +204,7 @@ func TestPublicEmailDeliveryRequiresEnabledFlowAndTurnstile(t *testing.T) {
 		})
 		for _, want := range []int{http.StatusOK, http.StatusOK, http.StatusTooManyRequests} {
 			rec := httptest.NewRecorder()
-			engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/reset_password?email="+newEmail, nil))
+			engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/reset_password", strings.NewReader(`{"email":"`+newEmail+`"}`)))
 			require.NoError(t, controller.WaitForAccountEmails(t.Context()))
 			require.Equal(t, want, rec.Code)
 			if want == http.StatusOK {

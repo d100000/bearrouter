@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -102,7 +101,7 @@ func sendSubscriptionNotice(userId int, kind, key string, values func(lang strin
 	content := i18n.Translate(setting.Language, key+"_content", params)
 	if setting.NotifyType == "" || setting.NotifyType == dto.NotifyTypeEmail {
 		link := strings.TrimRight(system_setting.ServerAddress, "/") + "/subscription"
-		content += fmt.Sprintf("<br/><a href='%s'>%s</a>", link, link)
+		content = "<p>" + content + "</p>" + common.EmailButton(i18n.Translate(setting.Language, i18n.MsgSubscriptionNoticeButton), link)
 	}
 	if err := NotifyUser(userId, user.Email, setting, dto.NewNotify(kind, title, content, nil)); err != nil {
 		common.SysError(common.LogText("failed to send a subscription notice to user %d: %s", userId, err.Error()))

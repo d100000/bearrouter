@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -22,7 +21,6 @@ import (
 	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/sync/semaphore"
 )
 
 func TestStatus(c *gin.Context) {
@@ -227,59 +225,8 @@ func GetHomePageContent(c *gin.Context) {
 	serveRevalidatedJSON(c, homePageContent)
 }
 
-// Limit anonymous email work independently of the per-IP request limits.
-const maxAccountEmails = 32
-
-var accountEmailSlots = semaphore.NewWeighted(maxAccountEmails)
-
-// WaitForAccountEmails drains accepted work after HTTP shutdown, before the DB closes.
-func WaitForAccountEmails(ctx context.Context) error {
-	if err := accountEmailSlots.Acquire(ctx, maxAccountEmails); err != nil {
-		return err
-	}
-	accountEmailSlots.Release(maxAccountEmails)
-	return nil
-}
-
-// Keep both the account lookup and provider latency out of the HTTP response.
-// Never pass a pooled Gin context or the original request to the worker.
-func dispatchAccountEmail(c *gin.Context, email string, deliver func(email, lang, requestID string)) {
-	lang, requestID := i18n.StatedLang(c), c.GetString(common.RequestIdKey)
-	if !accountEmailSlots.TryAcquire(1) {
-		common.ApiErrorStatus(c, http.StatusServiceUnavailable, common.NewMessage("Please try again later."))
-		return
-	}
-	go func() {
-		defer accountEmailSlots.Release(1)
-		defer func() {
-			if recover() != nil {
-				common.SysError(common.LogText("Account email worker panicked (request %s)", requestID))
-			}
-		}()
-		deliver(email, lang, requestID)
-	}()
-	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
-}
-
-func SendEmailVerification(c *gin.Context) {
-	requireEmail, err := passwordRegistrationPolicy()
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	if !requireEmail {
-		common.ApiErrorT(c, "Email verification for registration is disabled")
-		return
-	}
-	email, err := service.ValidateAccountEmail(c.Query("email"))
-	if err != nil {
-		writeSecurityOperationError(c, err)
-		return
-	}
-	dispatchAccountEmail(c, email, deliverRegistrationEmail)
-}
-
-func deliverRegistrationEmail(email, lang, requestID string) {
+func deliverRegistrationEmail(permit *service.EmailPermit, lang, requestID string) {
+	email := permit.Email()
 	count, err := model.CountUsersByEmail(email)
 	if err != nil {
 		common.SysError(common.LogText("Registration email lookup failed (request %s)", requestID))
@@ -297,31 +244,21 @@ func deliverRegistrationEmail(email, lang, requestID string) {
 	common.OptionMapRWMutex.RUnlock()
 	code := common.GenerateVerificationCode(6)
 	subject := i18n.Translate(lang, i18n.MsgEmailVerificationSubject, systemName)
-	content := fmt.Sprintf("<p>%s</p><p>%s</p><p>%s</p>",
+	content := fmt.Sprintf("<p>%s</p>%s<p>%s</p>",
 		i18n.Translate(lang, i18n.MsgEmailVerificationGreeting, systemName),
-		i18n.Translate(lang, i18n.MsgEmailVerificationCode, map[string]any{"Code": code}),
+		common.EmailCode(code),
 		i18n.Translate(lang, i18n.MsgEmailVerificationValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
 	common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose)
 	if err := common.SendEmail(subject, email, content); err != nil {
 		// A later delivery may already have replaced this code.
 		common.ConsumeCodeWithKey(email, code, common.EmailVerificationPurpose)
+		permit.Failed()
 		common.SysError(common.LogText("Registration email delivery failed (request %s, error %T)", requestID, err))
 	}
 }
 
-func SendPasswordResetEmail(c *gin.Context) {
-	if !requirePasswordLogin(c) {
-		return
-	}
-	email := model.NormalizeEmail(c.Query("email"))
-	if err := common.Validate.Var(email, "required,email"); err != nil {
-		common.ApiErrorT(c, "Invalid parameters")
-		return
-	}
-	dispatchAccountEmail(c, email, deliverPasswordResetEmail)
-}
-
-func deliverPasswordResetEmail(email, lang, requestID string) {
+func deliverPasswordResetEmail(permit *service.EmailPermit, lang, requestID string) {
+	email := permit.Email()
 	user, err := model.GetUniqueUserByEmail(email)
 	if err != nil {
 		if !errors.Is(err, model.ErrEmailNotFound) {
@@ -348,17 +285,17 @@ func deliverPasswordResetEmail(email, lang, requestID string) {
 	}
 	code := common.GenerateVerificationCode(0)
 	link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", serverAddress, url.QueryEscape(storedEmail), url.QueryEscape(code))
-	linkParams := map[string]any{"Link": link}
 	subject := i18n.Translate(lang, i18n.MsgEmailPasswordResetSubject, systemName)
-	content := fmt.Sprintf("<p>%s</p><p>%s</p><p>%s </p><p>%s</p>",
+	content := fmt.Sprintf("<p>%s</p>%s<p>%s</p><p>%s</p>",
 		i18n.Translate(lang, i18n.MsgEmailPasswordResetGreeting, systemName),
-		i18n.Translate(lang, i18n.MsgEmailPasswordResetLink, linkParams),
-		i18n.Translate(lang, i18n.MsgEmailPasswordResetLinkFallback, linkParams),
+		common.EmailButton(i18n.Translate(lang, i18n.MsgEmailPasswordResetButton), link),
+		i18n.Translate(lang, i18n.MsgEmailPasswordResetLinkFallback, map[string]any{"Link": link}),
 		i18n.Translate(lang, i18n.MsgEmailPasswordResetValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
 	// Keep the mailbox spelling on file for delivery, including legacy mixed-case local parts.
 	common.RegisterVerificationCodeWithKey(storedEmail, code, common.PasswordResetPurpose)
 	if err := common.SendEmail(subject, strings.TrimSpace(user.Email), content); err != nil {
 		common.ConsumeCodeWithKey(storedEmail, code, common.PasswordResetPurpose)
+		permit.Failed()
 		common.SysError(common.LogText("Password reset email delivery failed (request %s, error %T)", requestID, err))
 	}
 }
