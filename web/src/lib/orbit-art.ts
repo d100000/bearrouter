@@ -189,6 +189,26 @@ export function drawOrbitBackdrop(canvas: HTMLCanvasElement) {
 }
 
 /**
+ * The stage under a bear of blocks: a few fine rings and nothing that glows,
+ * so that between the blocks the page stays dark.
+ */
+export function drawOrbitLines(canvas: HTMLCanvasElement) {
+  const opened = openCanvas(canvas)
+  if (!opened) return
+  const { art, width, height } = opened
+  const scale = height / STAGE_HEIGHT
+  art.translate(width / 2, height * DISC_LEVEL)
+  art.scale(scale, scale)
+  art.lineWidth = 0.8 / scale
+  for (const [index, radius] of [166, 292, 426].entries()) {
+    art.strokeStyle = rgb('152 110 255', 0.3 - index * 0.07)
+    art.beginPath()
+    art.ellipse(0, 0, radius, radius * DISC_TILT, 0, 0, FULL_TURN)
+    art.stroke()
+  }
+}
+
+/**
  * What turns: dust and arcs of light, drawn from above. The style sheet lays
  * the canvas flat. `dust` adds the colours of a holiday, as `r g b`.
  */

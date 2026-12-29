@@ -83,7 +83,10 @@ const PYRAMID = new Float32Array(
 )
 const PYRAMID_CORNERS = PYRAMID.length / 6
 
-/** The texture unit of the map of the text; the passes use the first three. */
+/** CSS pixels between the dots of the ground. */
+const GRAIN_PIXELS = 5
+
+/** The texture unit of the map of the text; the passes use the first two. */
 const QUIET_UNIT = 3
 
 /** Pixels of a frame, about a quarter more than a 1920 by 1080 screen. */
@@ -108,8 +111,8 @@ export function fitPixelRatio(
 }
 
 /**
- * Draws the swarm of outlined pyramids with a glow. Plain WebGL 2: one
- * instanced draw call, two blurs and a finishing pass.
+ * Draws the swarm of outlined pyramids with a little glow on a dotted ground.
+ * Plain WebGL 2: one instanced draw call, one blur and a finishing pass.
  */
 export class ParticleRenderer {
   private readonly swarm: WebGLProgram
@@ -166,7 +169,7 @@ export class ParticleRenderer {
     }
   }
 
-  /** Places the blocks of the figure, x, y and z of each. */
+  /** Places the blocks of the figure: x, y, z and the size of each. */
   setFigure(places: Float32Array) {
     const gl = this.gl
     gl.bindBuffer(gl.ARRAY_BUFFER, this.figureBuffer)
@@ -226,19 +229,17 @@ export class ParticleRenderer {
         Math.max(1, Math.round(canvas.width / divisor)),
         Math.max(1, Math.round(canvas.height / divisor))
       )
-    this.surfaces = [size(1), size(4), size(4), size(12), size(12)]
+    this.surfaces = [size(1), size(4), size(4)]
   }
 
   draw(frame: ParticleFrame, count: number) {
     if (this.surfaces.length === 0) return
-    const [scene, glow, glowSwap, wide, wideSwap] = this.surfaces
+    const [scene, glow, glowSwap] = this.surfaces
     this.drawSwarm(scene, frame, Math.min(count, this.targets.count))
     this.gl.bindVertexArray(this.screenVertices)
     this.drawBlur(scene, glowSwap, 1, 0)
     this.drawBlur(glowSwap, glow, 0, 1)
-    this.drawBlur(glow, wideSwap, 1, 0)
-    this.drawBlur(wideSwap, wide, 0, 1)
-    this.drawFinish(scene, glow, wide)
+    this.drawFinish(scene, glow)
   }
 
   dispose() {
@@ -305,10 +306,10 @@ export class ParticleRenderer {
       gl.vertexAttribPointer(place, size, gl.FLOAT, false, 0, 0)
       gl.vertexAttribDivisor(place, 1)
     }
-    this.setFigure(new Float32Array(targets.count * 3))
+    this.setFigure(new Float32Array(targets.count * 4))
     const figure = gl.getAttribLocation(this.swarm, 'aFigure')
     gl.enableVertexAttribArray(figure)
-    gl.vertexAttribPointer(figure, 3, gl.FLOAT, false, 0, 0)
+    gl.vertexAttribPointer(figure, 4, gl.FLOAT, false, 0, 0)
     gl.vertexAttribDivisor(figure, 1)
     gl.bindVertexArray(null)
   }
@@ -425,17 +426,17 @@ export class ParticleRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
-  private drawFinish(scene: Surface, glow: Surface, wide: Surface) {
+  private drawFinish(scene: Surface, glow: Surface) {
     const gl = this.gl
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, scene.width, scene.height)
     gl.useProgram(this.finish)
-    for (const [unit, surface] of [scene, glow, wide].entries()) {
+    for (const [unit, surface] of [scene, glow].entries()) {
       gl.activeTexture(gl.TEXTURE0 + unit)
       gl.bindTexture(gl.TEXTURE_2D, surface.texture)
     }
     gl.uniform1i(this.uniform(this.finish, 'uGlow'), 1)
-    gl.uniform1i(this.uniform(this.finish, 'uWideGlow'), 2)
+    gl.uniform1f(this.uniform(this.finish, 'uGrain'), GRAIN_PIXELS * this.ratio)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 }

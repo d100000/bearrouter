@@ -16,14 +16,34 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitest/config'
 
+import homeTextsLoader from './scripts/home-texts-loader.mjs'
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
+const HOME_TEXTS = /[\\/]i18n[\\/]locales[\\/][^\\/]+\.json\?home$/
+
 export default defineConfig({
+  plugins: [
+    {
+      // As in the build (rsbuild.config.ts): the texts of the home page.
+      name: 'home-texts',
+      enforce: 'pre',
+      load(id) {
+        if (!HOME_TEXTS.test(id)) return null
+        const texts = homeTextsLoader.call(
+          { addDependency: () => {}, addContextDependency: () => {} },
+          fs.readFileSync(id.slice(0, -'?home'.length), 'utf8')
+        )
+        return `export default ${texts}`
+      },
+    },
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

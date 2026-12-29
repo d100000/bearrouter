@@ -21,12 +21,15 @@ import { useTranslation } from 'react-i18next'
 import { AnimateInView } from '@/components/animate-in-view'
 import { HolidayPile } from '@/features/holiday'
 import { toIntlLocale } from '@/i18n/languages'
+import { AVERAGE_SLA } from '@/lib/constants'
 
 /** What the operator of the site promises about its service. */
-const AVERAGE_SLA = 0.9999
 const OFFICIAL_SHARE = 1
 
-/** Low prices do not mean a poor service: three figures say why. */
+/**
+ * Low prices do not mean a poor service. One figure fills the screen; the two
+ * other promises stand below it in a line each.
+ */
 export function Assurance() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -35,11 +38,6 @@ export function Assurance() {
     maximumFractionDigits: 2,
   })
   const promises = [
-    {
-      figure: percent.format(AVERAGE_SLA),
-      label: t('Average SLA'),
-      text: t('When one route fails, your request moves on to the next.'),
-    },
     {
       figure: percent.format(OFFICIAL_SHARE),
       label: t('Official sources'),
@@ -53,28 +51,33 @@ export function Assurance() {
   ]
 
   return (
-    <section className='mx-auto w-full max-w-(--public-width) px-4 md:px-9'>
-      <AnimateInView className='flex flex-col gap-12'>
-        <div className='flex flex-col items-start'>
-          <p className='type-eyebrow text-primary'>{t('Always there')}</p>
-          <h2 className='type-heading-lg relative mt-6'>
-            <HolidayPile kind='text' />
-            {t('Low price, stable service')}
-          </h2>
-        </div>
-        <dl className='grid grid-cols-1 gap-x-12 gap-y-9 sm:grid-cols-3'>
+    <section className='mx-auto flex w-full max-w-(--public-width) flex-col justify-center px-4 md:px-9 lg:min-h-[88svh]'>
+      <AnimateInView className='flex flex-col items-start'>
+        <p className='type-eyebrow text-primary'>{t('Always there')}</p>
+        <h2 className='type-heading-sm relative mt-6'>
+          <HolidayPile kind='text' />
+          {t('Low price, stable service')}
+        </h2>
+        <dl className='mt-9 grid w-full gap-x-12 gap-y-6 sm:grid-cols-2'>
+          <div className='text-pane flex flex-col items-start sm:col-span-2'>
+            <dt className='type-heading-xs order-2 mt-3'>{t('Average SLA')}</dt>
+            <dd className='type-display hero-title order-1 tabular-nums [--type-display-fluid:21vw] [--type-display-max:calc(var(--public-width)*0.17)]'>
+              {percent.format(AVERAGE_SLA)}
+            </dd>
+            <dd className='hero-lead order-3 mt-3 max-w-120'>
+              {t('When one route fails, your request moves on to the next.')}
+            </dd>
+          </div>
           {promises.map((promise) => (
             <div
               key={promise.label}
-              className='border-line-strong text-pane flex flex-col gap-1.5 border-t pt-6'
+              className='border-line-strong text-pane mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t pt-5 text-sm'
             >
-              <dt className='order-2 text-base font-semibold'>
-                {promise.label}
-              </dt>
-              <dd className='type-heading-lg order-1 tabular-nums'>
+              <dt className='order-2 font-semibold'>{promise.label}</dt>
+              <dd className='order-1 text-base font-semibold tabular-nums'>
                 {promise.figure}
               </dd>
-              <dd className='order-3 text-sm text-pretty'>{promise.text}</dd>
+              <dd className='order-3 w-full text-pretty'>{promise.text}</dd>
             </div>
           ))}
         </dl>

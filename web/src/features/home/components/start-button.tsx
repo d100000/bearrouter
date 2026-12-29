@@ -24,8 +24,11 @@ import { HolidayPile } from '@/features/holiday'
 import { useStatus } from '@/hooks/use-status'
 import { useAuthStore } from '@/stores/auth-store'
 
-/** The one step the page asks for: the console, or an account to get there. */
-export function StartButton() {
+/**
+ * The one step the page asks for: the console, or an account to get there.
+ * On the first screen it stays bare; further down a holiday may lie on it.
+ */
+export function StartButton(props: { decorated?: boolean }) {
   const { t } = useTranslation()
   const { status } = useStatus()
   const signedIn = useAuthStore((state) => Boolean(state.auth.user))
@@ -37,7 +40,7 @@ export function StartButton() {
       className='relative'
       render={<Link to={signedIn ? '/dashboard' : startPath} />}
     >
-      <HolidayPile kind='pill' />
+      {props.decorated && <HolidayPile kind='pill' />}
       {signedIn ? t('Go to console') : t('Get started')}
     </Button>
   )

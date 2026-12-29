@@ -42,6 +42,7 @@ export function HolidayPreview(props: {
       leaving: false,
       amount,
       parts,
+      dust: parts.includes('pile'),
       greeting,
       targets: new HolidayTargets(),
     }),

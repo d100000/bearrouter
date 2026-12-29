@@ -31,6 +31,9 @@ export const DEFAULT_LOGO = '/brand/bear-mark.svg'
  */
 export const SITE_NAME = 'BearRouter'
 
+/** What the operator of the site promises: the share of time it answers. */
+export const AVERAGE_SLA = 0.9999
+
 // LocalStorage Keys
 export const STORAGE_KEYS = {
   SYSTEM_NAME: 'system_name',

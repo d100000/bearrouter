@@ -43,7 +43,10 @@ export type PlanCardsProps = {
   /** Left out, the plans are shown without buttons. */
   onSelect?: (plan: Plan, period: PlanPeriod) => void
   actionLabel?: (plan: Plan) => string
-  /** Leave out the subtitle and description, for use inside another page. */
+  /**
+   * Only the name, the price and one sentence of each plan, for use inside
+   * another page: what a plan includes stays on the page of the plans.
+   */
   compact?: boolean
   /** Puts each plan on a dark pane, for a page with a moving background. */
   backed?: boolean
@@ -109,25 +112,27 @@ export function PlanCards(props: PlanCardsProps) {
                   title={copy.title}
                   isCurrent={isCurrent}
                 />
-                {!props.compact && copy.subtitle && (
+                {copy.subtitle && (
                   <p className='text-silver-mist text-sm'>{copy.subtitle}</p>
                 )}
                 <PlanPriceDisplay plan={plan} period={selection.period} />
               </div>
 
-              <dl className='divide-line flex flex-col divide-y text-sm'>
-                {rows.map((row) => (
-                  <div
-                    key={row.key}
-                    className='flex items-baseline justify-between gap-4 py-2.5'
-                  >
-                    <dt className='text-muted-foreground'>{row.label}</dt>
-                    <dd className='text-end tabular-nums'>
-                      {row.getValue(item)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              {!props.compact && (
+                <dl className='divide-line flex flex-col divide-y text-sm'>
+                  {rows.map((row) => (
+                    <div
+                      key={row.key}
+                      className='flex items-baseline justify-between gap-4 py-2.5'
+                    >
+                      <dt className='text-muted-foreground'>{row.label}</dt>
+                      <dd className='text-end tabular-nums'>
+                        {row.getValue(item)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
 
               {!props.compact && copy.description && (
                 <p className='text-silver-mist text-sm whitespace-pre-line'>

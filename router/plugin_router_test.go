@@ -261,6 +261,10 @@ func TestWebCacheHeadersDoNotLeakOntoPluginRoutes(t *testing.T) {
 	fallbackResponse := performPluginRequest(outer, http.MethodGet, "/unknown")
 	assert.Equal(t, "max-age=604800", fallbackResponse.Header().Get("Cache-Control"))
 	assert.NotEmpty(t, fallbackResponse.Header().Get("Cache-Version"))
+
+	// A build file is named after its content and may be kept for good.
+	buildFile := performPluginRequest(outer, http.MethodGet, "/static/js/index.74c39a90b5.js")
+	assert.Equal(t, "public, max-age=31536000, immutable", buildFile.Header().Get("Cache-Control"))
 }
 
 func TestPluginInnerContextImportsRequestMetadataAndTrustedProxyConfig(t *testing.T) {
@@ -1268,26 +1272,46 @@ func TestWebFallbackDoesNotCacheMissingAPIOrAssets(t *testing.T) {
 }
 
 // A visitor sees the title before any script runs, and a crawler that runs no
-// script sees nothing else.
-func TestDashboardPageIsTitledWithTheSiteName(t *testing.T) {
-	defaultName := common.SystemName
-	t.Cleanup(func() { common.SystemName = defaultName })
+// script sees nothing else. The page also says what its scripts would have to
+// ask for before the first screen: that the site is set up, and that its home
+// page is the standard one.
+func TestDashboardPageCarriesTheNameAndTheStateOfTheSite(t *testing.T) {
+	common.OptionMapRWMutex.Lock()
+	defaultName, oldLogo, oldOptions, oldSetup := common.SystemName, common.Logo, common.OptionMap, constant.Setup
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() {
+		common.OptionMapRWMutex.Lock()
+		common.SystemName, common.Logo, common.OptionMap, constant.Setup = defaultName, oldLogo, oldOptions, oldSetup
+		common.OptionMapRWMutex.Unlock()
+	})
 	page := []byte(`<head><title>New API</title><meta name="title" content="New API" /></head>`)
 	engine := gin.New()
 	SetWebRouter(engine, WebAssets{IndexPage: page}, func(c *gin.Context) { c.Next() })
+	const setupDone = `<meta name="site-setup" content="done" />`
+	const standardHome = `<meta name="site-home" content="standard" />`
 
 	cases := []struct {
 		name     string
 		siteName string
+		logo     string
+		setup    bool
+		home     string
 		want     string
 	}{
-		{"a new site", defaultName, `<head><title>BearRouter</title><meta name="title" content="BearRouter" /></head>`},
-		{"a name set by the administrator", `A&B "$1" <x>`, `<head><title>A&amp;B &#34;$1&#34; &lt;x&gt;</title><meta name="title" content="A&amp;B &#34;$1&#34; &lt;x&gt;" /></head>`},
-		{"no name", "", string(page)},
+		{"a new site", defaultName, "", false, "", `<head><title>BearRouter</title><meta name="title" content="BearRouter" />` + standardHome + `</head>`},
+		{"a name set by the administrator", `A&B "$1" <x>`, "", true, "", `<head><title>A&amp;B &#34;$1&#34; &lt;x&gt;</title><meta name="title" content="A&amp;B &#34;$1&#34; &lt;x&gt;" />` + setupDone + standardHome + `</head>`},
+		{"a home page of its own", defaultName, "", true, "# Welcome", `<head><title>BearRouter</title><meta name="title" content="BearRouter" />` + setupDone + `</head>`},
+		{"a logo of its own", defaultName, `https://example.com/a"b.png`, true, "# Welcome", `<head><title>BearRouter</title><meta name="title" content="BearRouter" />` + setupDone + `<meta name="site-logo" content="https://example.com/a&#34;b.png" /></head>`},
+		{"no name and nothing known", "", "", false, "https://example.com/home", string(page)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			common.OptionMapRWMutex.Lock()
 			common.SystemName = tc.siteName
+			common.Logo = tc.logo
+			common.OptionMap = map[string]string{"HomePageContent": tc.home}
+			constant.Setup = tc.setup
+			common.OptionMapRWMutex.Unlock()
 			response := performPluginRequest(engine, http.MethodGet, "/plans")
 			require.Equal(t, http.StatusOK, response.Code)
 			assert.Equal(t, tc.want, response.Body.String())

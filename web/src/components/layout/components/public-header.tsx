@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
+import { EffectsSwitcher } from '@/components/effects-switcher'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -310,7 +311,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                         tabIndex={link.disabled ? -1 : undefined}
                         onClick={(event) => handleNavLinkClick(event, link)}
                         className={cn(
-                          'text-muted-foreground hover:text-foreground shrink-0 py-3 text-xs font-semibold whitespace-nowrap transition-colors',
+                          'text-muted-foreground hover:text-foreground shrink-0 py-3 text-xs font-medium whitespace-nowrap transition-colors',
                           link.disabled && 'pointer-events-none opacity-50'
                         )}
                       >
@@ -326,7 +327,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                       disabled={link.disabled}
                       onClick={(event) => handleNavLinkClick(event, link)}
                       className={cn(
-                        'shrink-0 py-3 text-xs font-semibold whitespace-nowrap transition-colors',
+                        'shrink-0 py-3 text-xs font-medium whitespace-nowrap transition-colors',
                         isActive
                           ? 'text-foreground'
                           : 'text-muted-foreground hover:text-foreground',
@@ -353,6 +354,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                   loading={notifications.loading}
                 />
               )}
+              <EffectsSwitcher />
               {showLanguageSwitcher && <LanguageSwitcher />}
               {showAuthButtons && authContent}
             </div>
@@ -456,9 +458,10 @@ export function PublicHeader(props: PublicHeaderProps) {
           </nav>
 
           <div className='flex flex-col gap-4'>
-            {showLanguageSwitcher && (
-              <LanguageSwitcher className='-ms-2 self-start' />
-            )}
+            <div className='-ms-2 flex items-center gap-2'>
+              {showLanguageSwitcher && <LanguageSwitcher />}
+              <EffectsSwitcher />
+            </div>
             {showAuthButtons && (
               <Button
                 size='lg'

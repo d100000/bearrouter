@@ -75,8 +75,9 @@ function Routes(props: {
 }
 
 /**
- * What the site does, as a picture: many apps, one bear, every vendor. The
- * blocks of the page run along its routes. It names vendors and no models: a
+ * What the site does, as a picture: many apps, one bear, every vendor, named
+ * by icon and word without boxes around them. The blocks of the page run
+ * along its routes. It names vendors and no models: a
  * model name on the home page is out of date with the next release.
  */
 export function RouteMap(props: {
@@ -99,7 +100,7 @@ export function RouteMap(props: {
       <ul className='grid grid-cols-3 lg:auto-rows-fr lg:grid-cols-1'>
         {sources.map((source) => (
           <li key={source.label} className='flex items-center p-1 lg:px-0'>
-            <span className='border-line-strong bg-background/70 flex min-h-14 w-full flex-col items-center justify-center gap-1.5 rounded-md border px-2 py-3 text-center text-sm font-semibold lg:flex-row lg:justify-start lg:gap-3 lg:px-5 lg:text-start lg:text-base'>
+            <span className='flex min-h-14 w-full flex-col items-center justify-center gap-1.5 px-2 py-3 text-center text-sm font-semibold lg:flex-row lg:justify-start lg:gap-3 lg:px-0 lg:text-start lg:text-base'>
               <source.icon
                 aria-hidden='true'
                 className='text-primary size-5 shrink-0'
@@ -124,9 +125,7 @@ export function RouteMap(props: {
         className='h-14 lg:hidden'
       />
       <div className='flex items-center justify-center'>
-        <span className='border-plan-2 outline-plan-2-light size-30 rounded-lg border p-5 outline-8 outline-solid lg:size-36 lg:p-6'>
-          <img src='/brand/bear-mark.svg' alt='' className='size-full' />
-        </span>
+        <img src='/brand/bear-mark.svg' alt='' className='size-20 lg:size-24' />
       </div>
       <div className='relative hidden lg:block'>
         <Routes
@@ -141,7 +140,7 @@ export function RouteMap(props: {
             key={vendor.name}
             className='flex items-center border-b py-3 lg:border-0 lg:py-1.5'
           >
-            <div className='lg:border-line-strong lg:bg-background/70 flex w-full flex-wrap items-center gap-x-3 gap-y-1 lg:min-h-18 lg:rounded-md lg:border lg:px-5 lg:py-3'>
+            <div className='flex w-full flex-wrap items-center gap-x-3 gap-y-1 lg:min-h-14 lg:ps-5'>
               {vendor.icon && (
                 <span aria-hidden='true' className='shrink-0'>
                   {getLobeIcon(vendor.icon, 24)}

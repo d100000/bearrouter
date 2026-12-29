@@ -34,7 +34,7 @@ in vec3 aBear;
 in vec3 aNormal;
 in vec3 aColor;
 in float aSize;
-in vec3 aFigure;
+in vec4 aFigure;     // x, y, z and the size of the block in the figure
 in vec3 aField;
 in float aLoose;
 in vec4 aRandom;
@@ -74,7 +74,8 @@ vec3 orient(vec3 p, float yaw, float pitch) {
   return p;
 }
 
-// Particles leave and arrive one after another instead of all at once.
+// Particles leave and arrive one after another instead of all at once: those
+// with the longest delay leave first and arrive last.
 float stagger(float form, float delay) {
   float t = clamp(form * 1.7 - delay * 0.7, 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
@@ -88,16 +89,18 @@ vec3 followRoute(float along) {
   vec2 from = uRoutes[route + point];
   vec2 to = uRoutes[route + point + 1];
   vec2 way = normalize(to - from + 1e-5);
-  float side = (fract(aRandom.x * 7.0) - 0.5) * 0.045 * sin(along * 3.1416);
+  float side = (fract(aRandom.x * 7.0) - 0.5) * 0.016 * sin(along * 3.1416);
   return vec3(mix(from, to, place - float(point)) + vec2(-way.y, way.x) * side, 0.0);
 }
 
 void main() {
   // How much each formation holds the block: the bear, a route, the figure.
+  // A formation comes apart in order, not everywhere at once: the bear from
+  // its chin up, the figure from its last letter back.
   vec3 hold = vec3(
-    stagger(uForm.x, aRandom.x),
+    stagger(uForm.x, mix(0.5 - aBear.y * 0.45, aRandom.x, 0.25)),
     uRouteCount > 0 ? stagger(uForm.y, aRandom.x) : 0.0,
-    stagger(uForm.z, aRandom.x)
+    stagger(uForm.z, mix(aFigure.x * 0.5 + 0.5, aRandom.x, 0.25))
   );
   if (uStill) {
     float strongest = max(uForm.x, max(uForm.y, uForm.z));
@@ -122,6 +125,9 @@ void main() {
     mod(aField.y * 1.15 + uScroll * (0.12 + 0.5 * near) + 1.15, 2.3) - 1.15
   );
   spread += 0.05 * sin(vec2(uTime * 0.21, uTime * 0.17) + phase.xy);
+  // They follow the turn of the bear, the near ones more than the far ones,
+  // so that the whole scene moves as one.
+  spread += uTurn * (0.08 + 0.5 * near);
   vec3 field = vec3(
     spread * (${CAMERA.toFixed(1)} - depthAt) / ${CAMERA.toFixed(1)},
     depthAt
@@ -129,8 +135,12 @@ void main() {
 
   // The bear breathes a little and turns with time and the pointer; its head
   // leans to one side, as in the mark.
-  vec3 jitter = 0.016 * sin(vec3(uTime * 0.8) + phase.xyz);
-  vec3 bearAt = aBear * (1.0 + 0.012 * sin(uTime * 0.9)) + jitter;
+  // The blocks keep their distances: a slow wave runs over the surface instead
+  // of each block trembling by itself. A block that arrives swings in.
+  float wave = 0.011 * sin(uTime * 0.9 + aBear.y * 3.1 + aBear.x * 2.2);
+  float swing = uStill ? 0.0
+    : 0.22 * sin(hold.x * 9.42) * (1.0 - hold.x) * (1.0 - hold.x);
+  vec3 bearAt = aBear + aNormal * (wave + swing);
   vec3 normal = aNormal;
   bearAt.xy = turn(0.12) * bearAt.xy;
   normal.xy = turn(0.12) * normal.xy;
@@ -142,7 +152,7 @@ void main() {
   float along = fract(aRandom.z + uTime * (0.07 + 0.09 * aRandom.w));
   vec3 routeAt = uRouteCount > 0 ? followRoute(along) : bearAt;
 
-  vec3 figureAt = orient(aFigure + jitter * 0.4, uTurn.x * 0.8, uTurn.y * 0.8);
+  vec3 figureAt = orient(aFigure.xyz, uTurn.x * 0.8, uTurn.y * 0.8);
   figureAt = figureAt * uFigurePlace.z + vec3(uFigurePlace.xy, 0.0);
 
   vec3 center = field * loose
@@ -153,12 +163,12 @@ void main() {
   center.xy += burst * 0.3 * vec2(cos(phase.w), sin(phase.w)) * aRandom.z;
 
   // In a burst and on the routes some of the blocks go out: fewer say more.
-  float traveller = aRandom.w < 0.3 ? 1.0 : 0.0;
+  float traveller = aRandom.w < 0.1 ? 1.0 : 0.0;
   // A burst is a background: few blocks and faint ones, fewer still on a
   // narrow screen, so that the text in front of them stays easy to read.
   float scattered = aRandom.w < clamp(0.125 * uAspect, 0.12, 0.22) ? 1.0 : 0.0;
   float ends = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.94, along);
-  float alpha = loose * max(aLoose * 0.35, scattered * mix(0.2, 0.55, near))
+  float alpha = loose * max(aLoose * 0.3, scattered * mix(0.16, 0.42, near))
     + hold.x * 0.95 * smoothstep(-0.2, 0.4, facing)
     + hold.y * 0.95 * traveller * ends
     + hold.z * 0.95;
@@ -196,16 +206,19 @@ void main() {
   float front = smoothstep(-0.1, 0.75, facing);
   float varied = aRandom.y * aRandom.y;
   float size = loose * (0.006 + 0.02 * varied * aRandom.y)
-    + hold.x * 0.026 * uBearPlace.z * aSize
-      * mix(0.45, 1.0, front) * (0.8 + 0.4 * aRandom.y)
-    + hold.y * (0.005 + 0.008 * varied)
-    + hold.z * 0.0185 * uFigurePlace.z * (0.75 + 0.5 * aRandom.y);
+    + hold.x * 0.026 * uBearPlace.z * aSize * mix(0.45, 1.0, front)
+    + hold.y * 0.0095
+    + hold.z * 0.026 * uFigurePlace.z * aFigure.w;
   size = mix(size, 0.014 + 0.02 * aRandom.z, aLoose) * (1.0 + 1.6 * hover);
 
-  float tumble = uStill ? 0.0 : uTime * (aRandom.z - 0.5);
-  float settled = (hold.x + hold.z) * 0.85;
-  float yaw = mix(phase.z + tumble, uTurn.x * 0.6 + (aRandom.z - 0.5) * 1.4, settled);
-  float roll = mix(phase.w + tumble * 0.7, (aRandom.w - 0.5) * 0.7, settled);
+  float tumble = uStill ? 0.0 : uTime * (aRandom.z - 0.5) * 0.5;
+  // In a formation the blocks point the same way, turning a little from one
+  // neighbour to the next.
+  float settled = hold.x + hold.z;
+  float lean = sin(aBear.x * 2.4 + aBear.y * 1.7) * hold.x
+    + sin(aFigure.x * 5.0 + aFigure.y * 3.0) * hold.z;
+  float yaw = mix(phase.z + tumble, uTurn.x * 0.6 + lean * 0.35 + (aRandom.z - 0.5) * 0.3, settled);
+  float roll = mix(phase.w + tumble * 0.7, lean * 0.3 + (aRandom.w - 0.5) * 0.16, settled);
   vec3 corner = aCorner;
   corner.xy = turn(roll + hover * 0.5) * corner.xy;
   corner = orient(corner, yaw + hover * 0.9, 0.25);
@@ -221,18 +234,22 @@ void main() {
 
   vAlpha = min(1.0, alpha + hover * 0.6);
 
-  // Away from the bear the dark blocks of its screen light up. The figure runs
-  // from the light half of the slogan to the dark one, with sparks of amber.
-  vec3 lit = max(aColor, vec3(0.5, 0.32, 0.9));
-  float height = clamp(aFigure.y * 2.0 + 0.5, 0.0, 1.0);
-  vec3 figure = aRandom.w < 0.2
-    ? vec3(1.0, 0.78, 0.2)
-    : mix(vec3(0.5, 0.27, 1.0), vec3(0.93, 0.82, 1.0), height);
+  // Away from the bear the dark blocks of its screen light up. The figure is
+  // lit as the bear is: white at its upper left, over violet to a deep violet
+  // at its lower right, with a band of amber in the shade.
+  // Adrift they are a background, darker than any formation.
+  vec3 lit = max(aColor, vec3(0.5, 0.32, 0.9)) * mix(0.68, 1.0, hold.y);
+  float shine = aFigure.y * 1.9 - aFigure.x * 0.5
+    + 0.1 * sin(aFigure.x * 9.0 + aFigure.y * 4.0);
+  vec3 figure = mix(vec3(0.36, 0.2, 0.9), vec3(0.5, 0.32, 1.0), smoothstep(-0.5, -0.4, shine));
+  figure = mix(figure, vec3(0.78, 0.69, 1.0), smoothstep(-0.12, -0.02, shine));
+  figure = mix(figure, vec3(0.97, 0.96, 1.0), smoothstep(0.22, 0.32, shine));
+  if (shine < -0.52 && shine > -0.68) figure = vec3(1.0, 0.72, 0.16);
   vColor = aColor * hold.x + lit * (loose + hold.y) + figure * hold.z;
   vColor = mix(vColor, vec3(0.97, 0.95, 1.0), hover * 0.45);
   vEdge = aEdge;
   float pixels = size * uPixels * ${CAMERA.toFixed(1)} / depth;
-  vLine = max(0.42 * uRatio, pixels * 0.06);
+  vLine = max(0.5 * uRatio, pixels * 0.095);
   // Large pyramids close to the viewer are out of focus.
   vSoft = 0.6 + aLoose * max(0.0, center.z - 0.3) * pixels * 0.045;
 }
@@ -291,14 +308,17 @@ precision mediump float;
 in highp vec2 vPlace;
 uniform sampler2D uImage;
 uniform sampler2D uGlow;
-uniform sampler2D uWideGlow;
+uniform float uGrain;      // device pixels between the dots of the ground
 out vec4 color;
 void main() {
   vec3 light = texture(uImage, vPlace).rgb;
-  light += texture(uGlow, vPlace).rgb * 0.3;
-  light += texture(uWideGlow, vPlace).rgb * 0.42;
+  // A little glow softens the lines. No haze: between the blocks it is dark.
+  light += texture(uGlow, vPlace).rgb * 0.22;
   // Keep the hue where many lines overlap instead of clipping to yellow.
   light /= max(1.0, max(light.r, max(light.g, light.b)));
+  // The ground is not flat black: faint dots, as on printed paper.
+  vec2 cell = fract(gl_FragCoord.xy / uGrain) - 0.5;
+  light += vec3(0.03, 0.028, 0.042) * smoothstep(0.3, 0.1, length(cell));
   color = vec4(light, 1.0);
 }
 `

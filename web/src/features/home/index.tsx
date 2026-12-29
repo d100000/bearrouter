@@ -16,12 +16,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { Footer } from '@/components/layout/components/footer'
-import { RichContent } from '@/components/rich-content'
 import { useTheme } from '@/context/theme-provider'
 import { SORT_OPTIONS } from '@/features/pricing/constants'
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
@@ -31,18 +38,29 @@ import { isLikelyHtml } from '@/lib/content-format'
 import { getModuleAccessFromStatus } from '@/lib/nav-modules'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
+import { useEffectsStore } from '@/stores/effects-store'
 
 import {
   Assurance,
   Closing,
   Hero,
   HomePlans,
+  ManyKeys,
   ParticleScene,
   PopularModels,
+  Saving,
   SetupSteps,
 } from './components'
 import { useHomePageContent } from './hooks'
 import { listVendors, pickPopularModels } from './lib/popular-models'
+
+// Only a home page that the site wrote itself needs Markdown and formulas:
+// the standard one does not wait for them.
+const RichContent = lazy(() =>
+  import('@/components/rich-content').then((module) => ({
+    default: module.RichContent,
+  }))
+)
 
 export function Home() {
   const { i18n, t } = useTranslation()
@@ -116,12 +134,14 @@ export function Home() {
     if (contentIsHtml) {
       return (
         <PublicLayout showMainContainer={false}>
-          <RichContent
-            mode='html'
-            htmlVariant='isolated'
-            content={content}
-            className='custom-home-content'
-          />
+          <Suspense>
+            <RichContent
+              mode='html'
+              htmlVariant='isolated'
+              content={content}
+              className='custom-home-content'
+            />
+          </Suspense>
         </PublicLayout>
       )
     }
@@ -129,18 +149,20 @@ export function Home() {
     return (
       <PublicLayout>
         <div className='mx-auto max-w-6xl px-4 py-8'>
-          <RichContent
-            mode='markdown'
-            content={content}
-            className='custom-home-content'
-          />
+          <Suspense>
+            <RichContent
+              mode='markdown'
+              content={content}
+              className='custom-home-content'
+            />
+          </Suspense>
         </div>
       </PublicLayout>
     )
   }
 
   return (
-    <PublicLayout showMainContainer={false}>
+    <PublicLayout showMainContainer={false} lighterHoliday>
       <LandingPage />
       <Footer />
     </PublicLayout>
@@ -149,18 +171,24 @@ export function Home() {
 
 /** Vendors at the end of the route map, and models in the example request. */
 const ROUTE_COUNT = 5
-/** Names that fit the strip under the first screen. */
-const STRIP_VENDOR_COUNT = 6
 
-/** What this is, which models it has, what it costs, how to start. */
+/**
+ * Eight screens, one thing said on each: what this is, the trouble it ends,
+ * how it ends it, what it saves, why it can be trusted, what it costs, how to
+ * start, and the way in once more.
+ */
 function LandingPage() {
   const { status } = useStatus()
   const openingRef = useRef<HTMLDivElement>(null)
   const routesRef = useRef<HTMLDivElement>(null)
   const figureRef = useRef<HTMLParagraphElement>(null)
   const closingRef = useRef<HTMLDivElement>(null)
-  const [withoutBlocks, setWithoutBlocks] = useState(false)
-  const showPicture = useCallback(() => setWithoutBlocks(true), [])
+  const [unsupported, setUnsupported] = useState(false)
+  const showPicture = useCallback(() => setUnsupported(true), [])
+  // A visitor who turned the effects off gets the page of a browser that
+  // cannot draw the blocks: a picture of the bear, and the figure as text.
+  const still = useEffectsStore((state) => state.still)
+  const withoutBlocks = unsupported || still
   const signedIn = useAuthStore((state) => Boolean(state.auth.user))
   const access = getModuleAccessFromStatus(status, 'pricing')
   const { models, modelOrder, ownSubscription } = usePricingData(
@@ -178,18 +206,17 @@ function LandingPage() {
 
   return (
     <main className='brand-page flex flex-col gap-24'>
-      <ParticleScene
-        openingRef={openingRef}
-        routesRef={routesRef}
-        figureRef={figureRef}
-        closingRef={closingRef}
-        onUnsupported={showPicture}
-      />
-      <Hero
-        vendors={vendors.slice(0, STRIP_VENDOR_COUNT)}
-        bearRef={openingRef}
-        bearPicture={withoutBlocks}
-      />
+      {!still && (
+        <ParticleScene
+          openingRef={openingRef}
+          routesRef={routesRef}
+          figureRef={figureRef}
+          closingRef={closingRef}
+          onUnsupported={showPicture}
+        />
+      )}
+      <Hero bearRef={openingRef} bearPicture={withoutBlocks} />
+      <ManyKeys />
       <PopularModels
         vendors={vendors.slice(0, ROUTE_COUNT)}
         modelCount={models.length}
@@ -197,8 +224,9 @@ function LandingPage() {
         ownSubscription={ownSubscription}
         mapRef={routesRef}
       />
+      <Saving figureRef={figureRef} figureText={withoutBlocks} />
       <Assurance />
-      <HomePlans figureRef={figureRef} figureText={withoutBlocks} />
+      <HomePlans />
       {/* One model of each vendor: the choice shows their icons. */}
       <SetupSteps
         models={popularModels.slice(0, Math.max(1, vendors.length))}

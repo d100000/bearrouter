@@ -86,6 +86,61 @@ For commercial licensing, please contact support@quantumnous.com
   color: transparent;
 }
 
+/* The slogan of the home page: lighter and tighter than the other headings,
+ * so that the small bold label above it and the thin sentence below it differ
+ * from it by weight and not only by size. */
+.hero-title {
+  font-weight: 500;
+  line-height: calc(var(--type-heading-leading) - 0.08);
+}
+.hero-lead {
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: var(--type-body-leading);
+  /* Softer than the slogan: the muted colour of this theme is white too. */
+  color: color-mix(in oklab, var(--color-foreground) 80%, transparent);
+  text-wrap: pretty;
+}
+
+/* The first screen opens in order. A line of the slogan rises from behind its
+ * own lower edge; what follows it fades in a little later. */
+.rise-line {
+  display: block;
+  /* Room for what hangs below the line, which the edge would cut off. */
+  margin-block-end: -0.12em;
+  padding-block-end: 0.12em;
+  overflow: clip;
+}
+.rise-line > span {
+  display: block;
+  animation: rise-line 1.2s cubic-bezier(0.16, 1, 0.3, 1)
+    calc(var(--rise-delay, 0s) - var(--rise-begun, 0s)) both;
+}
+.rise-in {
+  animation: rise-in 0.9s cubic-bezier(0.16, 1, 0.3, 1)
+    calc(var(--rise-delay, 0s) - var(--rise-begun, 0s)) both;
+}
+
+@keyframes rise-line {
+  from {
+    transform: translateY(112%);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-line > span,
+  .rise-in {
+    animation: none;
+  }
+}
+
 .bear-orbit {
   /* Adds its light to the blocks, which are drawn behind the page. */
   mix-blend-mode: screen;
@@ -123,6 +178,11 @@ For commercial licensing, please contact support@quantumnous.com
     rotateX(calc(var(--look-y, 0) * -26deg)) rotate(-7deg);
   transition: transform 0.35s ease-out;
   animation: orbit-float 6s ease-in-out infinite;
+}
+
+/* Without the motion effects the bear and its disc are at rest. */
+.bear-orbit[data-still] :is(.bear-orbit-disc > canvas, .bear-orbit-bear) {
+  animation: none;
 }
 
 @keyframes orbit-turn {

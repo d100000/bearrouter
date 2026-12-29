@@ -110,6 +110,8 @@ export class Fall {
   private wind = 0
   private time = 0
   private untilSpecial = 0.6
+  /** Nothing is on the canvas, so it is left alone until something is. */
+  private blank = true
 
   /** @param amount 1 is normal; with 0 only swept pieces fall. */
   constructor(
@@ -123,6 +125,7 @@ export class Fall {
     this.width = width
     this.height = height
     this.context = fitCanvas(this.canvas, width, height)
+    this.blank = true
     const count = Math.round(width * height * DENSITY * this.amount)
     this.pieces = Array.from({ length: count }, () => this.create(true))
   }
@@ -196,6 +199,16 @@ export class Fall {
   draw() {
     const context = this.context
     if (!context) return
+    const empty =
+      this.pieces.length === 0 &&
+      this.loose.length === 0 &&
+      this.sparks.length === 0 &&
+      this.puffs.length === 0 &&
+      this.flyers.length === 0
+    // Touching a canvas as large as the window costs a whole layer, also when
+    // nothing is drawn: an empty one is cleared once and then left alone.
+    if (empty && this.blank) return
+    this.blank = empty
     context.clearRect(0, 0, this.width, this.height)
     for (const piece of this.pieces) this.drawPiece(context, piece)
     for (const piece of this.loose) {

@@ -26,7 +26,10 @@ import { useSystemConfig } from '@/hooks/use-system-config'
 
 import { StartButton } from './start-button'
 
-/** The end of the page mirrors its start: the bear, the name and the slogan. */
+/**
+ * The end of the page mirrors its start: the bear, the name and the way in,
+ * with the bear on the other side.
+ */
 export function Closing(props: {
   bearRef: RefObject<HTMLDivElement | null>
   bearPicture: boolean
@@ -35,27 +38,27 @@ export function Closing(props: {
   const { systemName } = useSystemConfig()
 
   return (
-    <section className='flex flex-col items-center overflow-x-clip px-4 pb-24 text-center'>
+    <section className='mx-auto flex w-full max-w-(--public-width) flex-col items-center overflow-x-clip px-4 pb-12 md:px-9 lg:min-h-[calc(100svh-var(--public-header-height))] lg:flex-row'>
       <BearOrbit
         stageRef={props.bearRef}
         empty={!props.bearPicture}
-        className='h-96 w-screen max-w-(--public-width) md:h-[calc(var(--public-width)*0.375)]'
+        className='h-96 w-screen max-w-full lg:h-[calc(var(--public-width)*0.44)] lg:w-1/2'
       />
-      <AnimateInView className='relative flex flex-col items-center'>
+      <AnimateInView className='relative z-10 flex flex-col items-center text-center lg:w-1/2 lg:items-start lg:ps-9 lg:text-start'>
         <p className='type-eyebrow text-primary'>
           {t('Stronger models')}
           <span aria-hidden='true'> · </span>
           {t('Smaller bills')}
         </p>
-        <h2 className='type-display relative mt-6 [--type-display-max:calc(var(--public-width)*0.075)]'>
+        <h2 className='type-display hero-title relative mt-6 [--type-display-max:calc(var(--public-width)*0.075)]'>
           <HolidayPile kind='text' />
           {systemName}
         </h2>
-        <p className='type-body mt-6 max-w-110'>
+        <p className='hero-lead mt-6 max-w-110'>
           {t('Pick a plan, or pay as you go from your balance.')}
         </p>
         <div className='mt-9'>
-          <StartButton />
+          <StartButton decorated />
         </div>
       </AnimateInView>
     </section>

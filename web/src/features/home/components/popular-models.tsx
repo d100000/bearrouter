@@ -48,7 +48,7 @@ export function PopularModels(props: {
   if (props.vendors.length === 0) return null
 
   return (
-    <section className='mx-auto w-full max-w-(--public-width) px-4 md:px-9'>
+    <section className='mx-auto flex w-full max-w-(--public-width) flex-col justify-center px-4 md:px-9 lg:min-h-svh'>
       <AnimateInView threshold={0.05} className='flex flex-col gap-12'>
         <div className='flex flex-wrap items-end justify-between gap-x-9 gap-y-9'>
           <div className='flex flex-col items-start'>

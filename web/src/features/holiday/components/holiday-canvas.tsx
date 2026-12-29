@@ -24,7 +24,8 @@ import { useHolidayScene } from '../context'
 
 /**
  * A picture of the decoration. It never takes the pointer and is hidden from
- * screen readers. The stage marks it as shown once there is something on it.
+ * screen readers. The stage marks it as shown once there is something on it;
+ * it then comes in slowly, as it arrives after the page a visitor is reading.
  */
 export function HolidayCanvas(props: {
   ref: Ref<HTMLCanvasElement>
@@ -37,7 +38,7 @@ export function HolidayCanvas(props: {
       aria-hidden='true'
       className={cn(
         'pointer-events-none opacity-0 transition-opacity duration-300 motion-reduce:transition-none',
-        !leaving && 'data-shown:opacity-100',
+        !leaving && 'data-shown:opacity-100 data-shown:duration-1000',
         props.className
       )}
     />

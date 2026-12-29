@@ -58,8 +58,85 @@ describe('particle targets', () => {
       else right += 1
     }
 
-    expect(left).toBeGreaterThan(100)
+    expect(left).toBeGreaterThan(30)
     expect(left / (left + right)).toBeCloseTo(0.5, 1)
+  })
+
+  test('sets the blocks of the bear apart, none over another', () => {
+    const { bear, size, count } = createParticleTargets(3000)
+    const seen = Array.from({ length: count }, (_, index) => index).filter(
+      (index) => size[index] > 0
+    )
+    const nearest = seen.map((index) =>
+      Math.min(
+        ...seen
+          .filter((other) => other !== index)
+          .map((other) =>
+            Math.hypot(
+              bear[index * 3] - bear[other * 3],
+              bear[index * 3 + 1] - bear[other * 3 + 1],
+              bear[index * 3 + 2] - bear[other * 3 + 2]
+            )
+          )
+      )
+    )
+    const typical = [...nearest].sort((a, b) => a - b)[nearest.length >> 1]
+
+    expect(seen.length).toBeGreaterThan(700)
+    expect(Math.min(...nearest)).toBeGreaterThan(typical * 0.55)
+  })
+
+  test('lights the shell from the upper left, in patches of one colour', () => {
+    const { bear, color, size, count } = createParticleTargets(3000)
+    const brightness = (index: number) =>
+      color[index * 3] + color[index * 3 + 1] + color[index * 3 + 2]
+    // The shell without the prompt in front of it and the screen behind.
+    const shell = Array.from({ length: count }, (_, index) => index).filter(
+      (index) => size[index] > 0 && bear[index * 3 + 2] < 0.6
+    )
+    const mean = (blocks: number[]) =>
+      blocks.reduce((sum, index) => sum + brightness(index), 0) / blocks.length
+    const lit = shell.filter(
+      (index) => bear[index * 3] < -0.3 && bear[index * 3 + 1] > 0.3
+    )
+    const shaded = shell.filter(
+      (index) => bear[index * 3] > 0.3 && bear[index * 3 + 1] < -0.3
+    )
+    expect(mean(lit)).toBeGreaterThan(mean(shaded) + 0.8)
+
+    // Next to a block lies one of about its own colour.
+    let alike = 0
+    for (const index of shell) {
+      let nearest = index
+      let distance = Infinity
+      for (const other of shell) {
+        if (other === index) continue
+        const apart = Math.hypot(
+          bear[index * 3] - bear[other * 3],
+          bear[index * 3 + 1] - bear[other * 3 + 1],
+          bear[index * 3 + 2] - bear[other * 3 + 2]
+        )
+        if (apart < distance) {
+          distance = apart
+          nearest = other
+        }
+      }
+      if (Math.abs(brightness(index) - brightness(nearest)) < 0.3) alike += 1
+    }
+    expect(alike / shell.length).toBeGreaterThan(0.8)
+  })
+
+  test('keeps the blocks that the bear does not need unseen inside its head', () => {
+    const { bear, size, count } = createParticleTargets(3000)
+    let waiting = 0
+    for (let index = 0; index < count; index += 1) {
+      if (size[index] > 0) continue
+      waiting += 1
+      expect(Math.abs(bear[index * 3])).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(bear[index * 3 + 2])).toBeLessThanOrEqual(0.3)
+    }
+
+    expect(waiting).toBeGreaterThan(count / 2)
   })
 
   test('shows the prompt in white on the left and the cursor in amber on the right', () => {
@@ -68,7 +145,7 @@ describe('particle targets', () => {
     for (let index = 0; index < count; index += 1) {
       const [red, , blue] = color.slice(index * 3, index * 3 + 3)
       if (red < 1) continue
-      // Amber sparks turn up all over the shell too; the cursor is in front.
+      // Amber also lies in the shade of the shell; the cursor is in front.
       if (bear[index * 3 + 2] < 0.6) continue
       sides[blue === 1 ? 'white' : 'amber'].push(bear[index * 3])
     }
@@ -90,6 +167,8 @@ describe('particle targets', () => {
     }
 
     expect(covered).toBeGreaterThan(50)
+    // The blocks stay where they are: evenly apart.
+    expect(dusted.bear).toEqual(plain.bear)
   })
 })
 
@@ -129,7 +208,7 @@ describe('formations along the page', () => {
 describe('figure', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  test('puts every block on a letter', () => {
+  test('sets blocks on the letters only, in even rows', () => {
     // A text whose left half is ink.
     const width = 40
     const height = 20
@@ -148,14 +227,29 @@ describe('figure', () => {
     } as unknown as CanvasRenderingContext2D)
 
     const figure = createFigure('-80%', 'Inter', 200)
+    const places = figure?.places ?? new Float32Array(0)
     expect(figure?.aspect).toBe(2)
-    expect(figure?.places).toHaveLength(600)
+    expect(places).toHaveLength(800)
+    const rows = new Map<number, number[]>()
     for (let index = 0; index < 200; index += 1) {
-      expect(figure?.places[index * 3]).toBeLessThan(0)
-      expect(Math.abs(figure?.places[index * 3 + 1] ?? 1)).toBeLessThanOrEqual(
-        0.5
-      )
+      const [x, y, , size] = places.slice(index * 4, index * 4 + 4)
+      expect(x).toBeLessThan(0)
+      expect(Math.abs(y)).toBeLessThanOrEqual(0.5)
+      // A block without a size waits where another one stands.
+      if (size === 0) continue
+      const row = rows.get(y)
+      if (row) row.push(x)
+      else rows.set(y, [x])
     }
+
+    const written = [...rows.values()].flat()
+    expect(written.length).toBeGreaterThan(120)
+    expect(written.length).toBeLessThan(200)
+    // Along a row every block is as far from the next as in any other row.
+    const steps = [...rows.values()].flatMap((row) =>
+      row.slice(1).map((x, index) => x - row[index])
+    )
+    expect(Math.max(...steps)).toBeCloseTo(Math.min(...steps), 5)
   })
 
   test('is left out when there is no text or no canvas', () => {

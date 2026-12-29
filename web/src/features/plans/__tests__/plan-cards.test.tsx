@@ -102,3 +102,20 @@ it('states what the monthly quota costs and the discount it comes to', () => {
     within(screen.getByRole('region', { name: 'Pro' })).queryByText(/buys/)
   ).toBeNull()
 })
+
+it('shows only the name, the price and one sentence of each plan when compact', () => {
+  const starter = publicPlan(1, 'Starter', false)
+  starter.plan.subtitle = 'For occasional coding'
+  starter.plan.description = 'Covers a small bug or a few unit tests.'
+  const { rerender } = render(<PlanCards plans={[starter]} compact />)
+
+  const card = () => screen.getByRole('region', { name: 'Starter' })
+  expect(within(card()).getByText('$10')).toBeVisible()
+  expect(within(card()).getByText('For occasional coding')).toBeVisible()
+  expect(within(card()).queryByRole('term')).toBeNull()
+  expect(within(card()).queryByText(/small bug/)).toBeNull()
+
+  rerender(<PlanCards plans={[starter]} />)
+  expect(within(card()).getAllByRole('term').length).toBeGreaterThan(0)
+  expect(within(card()).getByText(/small bug/)).toBeVisible()
+})

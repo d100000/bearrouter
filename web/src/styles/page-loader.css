@@ -1,0 +1,131 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* What a slow page shows while its scripts load (index.html): the mark of the
+ * brand draws itself above the name of the site. It comes only when the page
+ * takes long enough for a visitor to wonder, and goes the moment the page is
+ * drawn. */
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  transition:
+    opacity 0.25s ease-out,
+    visibility 0s 0.25s;
+}
+.page-loader[data-leaving] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page-loader-mark {
+  width: clamp(5rem, 9vw, 7.5rem);
+  aspect-ratio: 1;
+}
+.page-loader-mark > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  overflow: visible;
+}
+/* A logo of the site's own, in place of the bear, comes in whole. */
+.page-loader-mark > img {
+  animation: page-loader-part 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The bear is put together: head, ears, screen, then the prompt is typed. */
+.page-loader-head,
+.page-loader-ear,
+.page-loader-screen {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: page-loader-part 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.page-loader-ear {
+  transform-origin: 50% 100%;
+  animation-delay: 0.14s;
+}
+.page-loader-ear + .page-loader-ear {
+  animation-delay: 0.22s;
+}
+.page-loader-screen {
+  animation-name: page-loader-fade;
+  animation-delay: 0.3s;
+}
+.page-loader-prompt {
+  stroke-dasharray: 1;
+  animation: page-loader-draw 0.4s cubic-bezier(0.65, 0, 0.35, 1) 0.48s both;
+}
+/* The cursor of the prompt blinks for as long as the page loads. */
+.page-loader-cursor {
+  animation:
+    page-loader-fade 0.2s 0.86s both,
+    page-loader-blink 1s steps(1, end) 1.3s infinite;
+}
+
+.page-loader-name {
+  @apply type-eyebrow;
+  position: absolute;
+  bottom: 2.25rem;
+  inset-inline-start: 1rem;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: page-loader-fade 0.6s 0.2s both;
+}
+@media (min-width: 48rem) {
+  .page-loader-name {
+    inset-inline-start: 2.25rem;
+  }
+}
+
+@keyframes page-loader-part {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes page-loader-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-loader-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes page-loader-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loader * {
+    animation: none;
+  }
+}

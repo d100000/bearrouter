@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/andybalholm/brotli"
 	"github.com/gin-contrib/static"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -66,7 +67,7 @@ func TestServeFrontendFilesCompressesEachFileOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range responses {
 		wg.Go(func() {
-			responses[i] = performFrontendRequest(router, http.MethodGet, "/static/js/app.js", "gzip, deflate, br")
+			responses[i] = performFrontendRequest(router, http.MethodGet, "/static/js/app.js", "gzip, deflate")
 		})
 	}
 	wg.Wait()
@@ -90,6 +91,22 @@ func TestServeFrontendFilesCompressesEachFileOnce(t *testing.T) {
 	assert.Equal(t, strconv.Itoa(responses[0].Body.Len()), head.Header().Get("Content-Length"))
 	assert.Empty(t, head.Body.Bytes())
 	assert.Equal(t, int32(1), frontendFS.opens.Load(), "the file must be read and compressed once")
+
+	// A client that takes Brotli gets it, compressed once as well.
+	frontendFS.opens.Store(0)
+	for _, accepted := range []string{"gzip, deflate, br", "br;q=1.0, gzip;q=0.8"} {
+		response := performFrontendRequest(router, http.MethodGet, "/static/js/app.js", accepted)
+		require.Equal(t, http.StatusOK, response.Code)
+		assert.Equal(t, "br", response.Header().Get("Content-Encoding"))
+		assert.Equal(t, "Accept-Encoding", response.Header().Get("Vary"))
+		assert.Equal(t, strconv.Itoa(response.Body.Len()), response.Header().Get("Content-Length"))
+		decoded, err := io.ReadAll(brotli.NewReader(response.Body))
+		require.NoError(t, err)
+		assert.Equal(t, script, decoded)
+	}
+	assert.Equal(t, int32(1), frontendFS.opens.Load(), "the file must be read and compressed once per encoding")
+	refused := performFrontendRequest(router, http.MethodGet, "/static/js/app.js", "br;q=0, gzip")
+	assert.Equal(t, "gzip", refused.Header().Get("Content-Encoding"))
 
 	png := performFrontendRequest(router, http.MethodGet, "/logo.png", "gzip")
 	assert.Equal(t, http.StatusOK, png.Code)

@@ -19,6 +19,199 @@
   </head>
 
   <body>
+    <!-- The slogan of the home page, drawn by the page itself until the
+         scripts have drawn the first screen. Its classes are those of the
+         first screen (src/features/home/components/hero.tsx), which takes its
+         place; a test holds the two together. -->
+    <div
+      id="page-shell"
+      class="brand-page notranslate absolute inset-x-0 top-0"
+      translate="no"
+      hidden
+    >
+      <section
+        class="flex min-h-svh flex-col overflow-x-clip pt-(--public-header-height)"
+      >
+        <div
+          class="relative mx-auto flex w-full max-w-(--public-width) flex-1 flex-col px-4 md:px-9 lg:flex-row lg:items-center"
+        >
+          <div
+            class="@container relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:py-15"
+          >
+            <p class="type-eyebrow invisible flex items-center gap-2">
+              <span class="size-4"></span><span>&nbsp;</span>
+            </p>
+            <h1
+              class="type-display hero-title mt-6 [--type-display-fluid:12.5cqi] [--type-display-max:calc(var(--public-width)*0.0875)] [--type-display-min:2rem] [:lang(fr)_&]:[--type-display-fluid:9.2cqi] [:lang(ja)_&]:[--type-display-fluid:13cqi] [:lang(ru)_&]:[--type-display-fluid:11.8cqi] [:lang(vi)_&]:[--type-display-fluid:11.3cqi] [:lang(zh)_&]:[--type-display-fluid:18cqi]"
+            >
+              <span class="rise-line"><span></span></span>
+              <span class="rise-line [--rise-delay:0.09s]"><span></span></span>
+            </h1>
+            <p class="hero-lead rise-in mt-7 max-w-120 [--rise-delay:0.5s]"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      ;(function () {
+        var shell = document.getElementById('page-shell')
+        var state = function (name) {
+          var meta = document.querySelector('meta[name="site-' + name + '"]')
+          return meta && meta.content
+        }
+        // Only where the first screen is certain to follow: on the home page
+        // of a site that is set up and has not written a home page of its own.
+        if (
+          location.pathname !== '/' ||
+          state('setup') !== 'done' ||
+          state('home') !== 'standard'
+        ) {
+          shell.remove()
+          return
+        }
+        // [the tag of the language, the two lines of the slogan, the sentence]
+        var texts = <%= homeShellTexts %>
+        var match = function (value) {
+          var code = String(value || '').replace(/_/g, '-').toLowerCase()
+          if (code.indexOf('zh') === 0) {
+            return /^(zhtw|zh-(tw|hk|mo|hant))/.test(code) ? 'zhTW' : 'zhCN'
+          }
+          code = code.split('-')[0]
+          return texts[code] && code
+        }
+        var wanted = [new URLSearchParams(location.search).get('lang')]
+        try {
+          wanted.push(localStorage.getItem('i18nextLng'))
+        } catch (error) {}
+        wanted = wanted.concat(navigator.languages || [], 'zhCN')
+        var text
+        for (var i = 0; !text && i < wanted.length; i++) {
+          text = texts[match(wanted[i])]
+        }
+        document.documentElement.lang = text[0]
+        var lines = shell.querySelectorAll('.rise-line > span')
+        lines[0].textContent = text[1]
+        lines[1].textContent = text[2]
+        shell.querySelector('.hero-lead').textContent = text[3]
+        // The first screen goes on from where the slogan has risen to.
+        shell.dataset.shownAt = performance.now()
+        shell.hidden = false
+      })()
+    </script>
+    <!-- What a slow page shows while its scripts load: the bear of the brand
+         (public/brand/bear-mark.svg) puts itself together above the name of
+         the site. A page that is drawn in time never shows it. The styles are
+         in src/styles/page-loader.css, the other side of the script below in
+         src/lib/page-opening.ts. -->
+    <div id="page-loader" class="page-loader" aria-hidden="true" hidden>
+      <div class="page-loader-mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <defs>
+            <linearGradient
+              id="page-loader-shell"
+              x1="0"
+              y1="0"
+              x2=".25"
+              y2="1"
+            >
+              <stop offset="0" stop-color="#CDA8FF" />
+              <stop offset="0.5" stop-color="#8C4BFF" />
+              <stop offset="1" stop-color="#650AD9" />
+            </linearGradient>
+          </defs>
+          <g class="page-loader-ear">
+            <ellipse cx="23" cy="21" rx="17" ry="17" fill="#965AFF" />
+            <ellipse cx="23" cy="21" rx="8" ry="8" fill="#5E1ACB" />
+          </g>
+          <g class="page-loader-ear">
+            <ellipse cx="77" cy="21" rx="17" ry="17" fill="#965AFF" />
+            <ellipse cx="77" cy="21" rx="8" ry="8" fill="#5E1ACB" />
+          </g>
+          <path
+            class="page-loader-head"
+            d="M50 19C90 19 93 22 93 58C93 94 86 96 50 96S7 94 7 58C7 22 10 19 50 19Z"
+            fill="url(#page-loader-shell)"
+          />
+          <rect
+            class="page-loader-screen"
+            x="18"
+            y="30"
+            width="64"
+            height="55"
+            rx="14"
+            fill="#110822"
+          />
+          <path
+            class="page-loader-prompt"
+            pathLength="1"
+            d="M31 48L43 58L31 68"
+            fill="none"
+            stroke="#FFF"
+            stroke-width="8.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            class="page-loader-cursor"
+            d="M54 67H69"
+            fill="none"
+            stroke="#FFD04B"
+            stroke-width="8.3"
+            stroke-linecap="round"
+          />
+        </svg>
+      </div>
+      <p class="page-loader-name"></p>
+    </div>
+    <script id="page-opening">
+      ;(function () {
+        var loader = document.getElementById('page-loader')
+        // The slogan of the home page is itself what a visitor waits with.
+        if (document.getElementById('page-shell')) {
+          loader.remove()
+          return
+        }
+        // A page that is drawn sooner than this, counted from the moment it
+        // was asked for, shows nothing in between.
+        var SHOW_MS = 400
+        var LEAVE_MS = 250
+        var GIVE_UP_MS = 15000
+
+        loader.querySelector('.page-loader-name').textContent = document.title
+        var logo = document.querySelector('meta[name="site-logo"]')
+        if (logo && logo.content) {
+          var picture = new Image()
+          picture.alt = ''
+          picture.src = logo.content
+          loader.querySelector('.page-loader-mark').replaceChildren(picture)
+        }
+
+        var show = setTimeout(
+          function () {
+            loader.hidden = false
+          },
+          Math.max(0, SHOW_MS - performance.now())
+        )
+        var gone = false
+        // The page is never kept waiting: the mark leaves when the page is
+        // drawn, however short it has been there.
+        var leave = function () {
+          if (gone) return
+          gone = true
+          clearTimeout(show)
+          if (loader.hidden) {
+            loader.remove()
+            return
+          }
+          loader.dataset.leaving = ''
+          setTimeout(function () {
+            loader.remove()
+          }, LEAVE_MS)
+        }
+        document.addEventListener('page-ready', leave, { once: true })
+        setTimeout(leave, GIVE_UP_MS)
+      })()
+    </script>
     <div id="root" translate="no" class="notranslate"></div>
   </body>
 </html>

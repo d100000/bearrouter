@@ -18,6 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 /// <reference types="@rsbuild/core/types" />
 
+/** A language file cut down to the texts of the home page. */
+declare module '*.json?home' {
+  const file: { translation: Record<string, string> }
+  export default file
+}
+
 declare module '@visactor/react-vchart' {
   export const VChart: React.ComponentType<Record<string, unknown>>
 }

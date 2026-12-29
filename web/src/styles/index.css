@@ -24,6 +24,7 @@ For commercial licensing, please contact support@quantumnous.com
 @import './theme.css';
 @import './plan-card.css';
 @import './brand.css';
+@import './page-loader.css';
 
 @layer base {
   :root {

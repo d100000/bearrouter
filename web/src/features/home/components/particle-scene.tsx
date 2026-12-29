@@ -41,8 +41,10 @@ const PARTICLE_COUNT = 5000
 const SMALL_SCREEN_COUNT = 3000
 /** Sharper than this costs a lot and shows little on moving lines. */
 const MAX_PIXEL_RATIO = 1.25
-/** The swarm comes together over this long after the page opens. */
-const ENTRANCE_SECONDS = 2.6
+/** The swarm starts to gather this long after the page opens, behind the first
+ * line of the slogan, and takes this long. */
+const ENTRANCE_DELAY_SECONDS = 0.2
+const ENTRANCE_SECONDS = 1.3
 /** Frames slower than this, for a while, lower the drawing quality. */
 const SLOW_FRAME_SECONDS = 1 / 32
 const SLOW_FRAME_LIMIT = 45
@@ -55,7 +57,7 @@ const CALM_AFTER_MS = 1500
 
 /** Middle of the bear down its stage, and half its width, in stage heights. */
 const BEAR_LEVEL = 0.44
-const BEAR_SIZE = 0.27
+const BEAR_SIZE = 0.37
 
 type PlaceRef = RefObject<HTMLElement | null>
 
@@ -155,8 +157,8 @@ function placeBox(box: Box | null, width: number, height: number) {
 export function ParticleScene(props: ParticleSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { openingRef, routesRef, figureRef, closingRef, onUnsupported } = props
-  const { theme, parts } = useHolidayScene()
-  const dust = theme && parts.includes('pile') ? ORBIT_DUST[theme] : null
+  const holiday = useHolidayScene()
+  const dust = holiday.theme && holiday.dust ? ORBIT_DUST[holiday.theme] : null
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -240,6 +242,9 @@ export function ParticleScene(props: ParticleSceneProps) {
       const stops = [openingBox, routes, figureBox, closingBox].map(
         (place) => place && getRestingScroll(place.y, height)
       )
+      // The last bear stays whole to the end of the page.
+      const last = stops[3]
+      if (last !== null) stops[3] = Math.max(last, window.scrollY)
       return getForms(stops, window.scrollY, height)
     }
 
@@ -247,7 +252,11 @@ export function ParticleScene(props: ParticleSceneProps) {
       const [opening, route, figure, closing] = readForms()
       const entrance = frame.still
         ? 1
-        : Math.min(1, frame.seconds / ENTRANCE_SECONDS)
+        : Math.min(
+            1,
+            Math.max(0, frame.seconds - ENTRANCE_DELAY_SECONDS) /
+              ENTRANCE_SECONDS
+          )
       const near = (from: number, to: number) => from + (to - from) * follow
       // One bear at a time: the page is long enough to move it unseen.
       const bearBox = closing > opening ? closingBox : openingBox

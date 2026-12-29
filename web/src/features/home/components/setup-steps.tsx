@@ -24,7 +24,8 @@ import type { PricingModel } from '@/features/pricing/types'
 
 import { RequestExample } from './request-example'
 
-/** How to start: three steps beside a request that is ready to copy. */
+/** How to start: three steps beside a request that is ready to copy. A calm
+ * screen to read: everything on it comes in at once. */
 export function SetupSteps(props: { models: PricingModel[] }) {
   const { t } = useTranslation()
   const steps = [
@@ -57,12 +58,7 @@ export function SetupSteps(props: { models: PricingModel[] }) {
         </AnimateInView>
         <ol className='text-pane flex flex-col gap-7 [--text-pane-top:-1rem]'>
           {steps.map((step, index) => (
-            <AnimateInView
-              key={step.title}
-              as='li'
-              delay={index * 90}
-              className='flex gap-6'
-            >
+            <AnimateInView key={step.title} as='li' className='flex gap-6'>
               <span
                 aria-hidden='true'
                 className='type-eyebrow text-primary w-6 shrink-0 pt-1.5 tabular-nums'

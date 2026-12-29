@@ -28,11 +28,15 @@ const AMOUNTS: Record<HolidayAmount, number> = {
   normal: 1,
   many: 1.9,
 }
-/** Screens faster than 60 Hz skip frames. */
-const MIN_FRAME_MS = 14
+/**
+ * The decoration is drawn 30 times a second. A layer as large as the window
+ * costs the same every time it is touched, whatever is on it, and nothing
+ * here moves fast enough to need more.
+ */
+const MIN_FRAME_MS = 30
 const MAX_STEP_SECONDS = 0.05
 /** Frames slower than this, for a while, lower the number of pieces. */
-const SLOW_FRAME_MS = 1000 / 32
+const SLOW_FRAME_MS = 1000 / 24
 const SLOW_FRAME_LIMIT = 45
 /** Without motion the page is only looked at for changes. */
 const STILL_INTERVAL_MS = 500

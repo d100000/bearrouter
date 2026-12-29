@@ -21,6 +21,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BearOrbit } from '@/components/bear-orbit'
+import { EffectsSwitcher } from '@/components/effects-switcher'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { SiteLogo } from '@/components/site-logo'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -61,7 +62,10 @@ export function AuthLayout(props: { children: ReactNode }) {
               </span>
             </Link>
           )}
-          <LanguageSwitcher />
+          <div className='flex shrink-0 items-center gap-2'>
+            <EffectsSwitcher holidayOnly />
+            <LanguageSwitcher />
+          </div>
         </header>
         <div className='mx-auto grid w-full max-w-7xl flex-1 items-center lg:grid-cols-[28.25rem_1fr] lg:gap-9 lg:px-9'>
           <main className='relative mx-auto flex w-full max-w-[28.25rem] flex-col justify-center gap-9 px-4 pt-3 pb-12 lg:pt-12'>

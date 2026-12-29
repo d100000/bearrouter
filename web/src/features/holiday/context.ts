@@ -29,6 +29,8 @@ export type HolidayScene = {
   leaving: boolean
   amount: HolidayAmount
   parts: HolidayPart[]
+  /** The bear and its disc wear the colours of the holiday. */
+  dust: boolean
   /** The wish of the holiday is written below the site name. */
   greeting: boolean
   targets: HolidayTargets
@@ -39,6 +41,7 @@ export const HolidayContext = createContext<HolidayScene>({
   leaving: false,
   amount: 'normal',
   parts: [],
+  dust: false,
   greeting: false,
   targets: new HolidayTargets(),
 })

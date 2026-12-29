@@ -19,15 +19,21 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect, useRef, type RefObject } from 'react'
 
 import { useHolidayScene } from '@/features/holiday'
-import { drawOrbitBackdrop, drawOrbitDisc } from '@/lib/orbit-art'
+import {
+  drawOrbitBackdrop,
+  drawOrbitDisc,
+  drawOrbitLines,
+} from '@/lib/orbit-art'
 import { ORBIT_DUST } from '@/lib/orbit-dust'
 import { cn } from '@/lib/utils'
+import { useEffectsStore } from '@/stores/effects-store'
 
 /**
  * The brand's bear over its disc of light, looking towards the pointer. On the
- * home page the blocks gather over the disc to the bear, and the picture stands
- * in where a browser cannot draw them. A holiday theme scatters its colours over
- * the disc.
+ * home page the blocks gather to the bear over a few fine rings, without the
+ * light, and the picture on its disc stands in where a browser cannot draw
+ * them. A holiday theme scatters its colours over the disc. A visitor who has
+ * switched the motion effects off gets the bear and its disc at rest.
  */
 export function BearOrbit(props: {
   /** Tells the blocks of the page where the bear stands. */
@@ -40,13 +46,20 @@ export function BearOrbit(props: {
   const stageRef = props.stageRef ?? ownRef
   const backdropRef = useRef<HTMLCanvasElement>(null)
   const discRef = useRef<HTMLCanvasElement>(null)
-  const { theme, parts } = useHolidayScene()
-  const dust = theme && parts.includes('pile') ? ORBIT_DUST[theme] : undefined
+  const holiday = useHolidayScene()
+  const still = useEffectsStore((state) => state.still)
+  const dust =
+    holiday.theme && holiday.dust ? ORBIT_DUST[holiday.theme] : undefined
 
   useEffect(() => {
     const backdrop = backdropRef.current
     const disc = discRef.current
-    if (!backdrop || !disc) return
+    if (!backdrop) return
+    if (!disc) {
+      const lines = new ResizeObserver(() => drawOrbitLines(backdrop))
+      lines.observe(backdrop)
+      return () => lines.disconnect()
+    }
     const observer = new ResizeObserver(() => {
       drawOrbitBackdrop(backdrop)
       drawOrbitDisc(disc, dust)
@@ -64,7 +77,7 @@ export function BearOrbit(props: {
       observer.disconnect()
       sight.disconnect()
     }
-  }, [dust])
+  }, [dust, props.empty])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -97,12 +110,15 @@ export function BearOrbit(props: {
     <div
       ref={stageRef}
       aria-hidden='true'
+      data-still={still ? '' : undefined}
       className={cn('bear-orbit pointer-events-none relative', props.className)}
     >
       <canvas ref={backdropRef} className='absolute inset-0 size-full' />
-      <div className='bear-orbit-disc'>
-        <canvas ref={discRef} className='block size-full' />
-      </div>
+      {!props.empty && (
+        <div className='bear-orbit-disc'>
+          <canvas ref={discRef} className='block size-full' />
+        </div>
+      )}
       {!props.empty && (
         <div className='bear-orbit-bear'>
           <picture>

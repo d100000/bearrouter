@@ -19,12 +19,18 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { useStatus } from '@/hooks/use-status'
+import { useEffectsStore } from '@/stores/effects-store'
 import { useHolidayStore } from '@/stores/holiday-store'
 
 import { HolidayContext } from '../context'
 import { getNextChange, getThemeAt, readHolidayStatus } from '../lib/schedule'
 import { HolidayTargets } from '../lib/targets'
-import type { HolidayArea, HolidayStatus, HolidayThemeId } from '../types'
+import type {
+  HolidayAmount,
+  HolidayArea,
+  HolidayStatus,
+  HolidayThemeId,
+} from '../types'
 
 /** The pictures of the old theme fade out before the new ones appear. */
 const FADE_MS = 380
@@ -55,13 +61,24 @@ function useFadingTheme(due: HolidayThemeId | null) {
   return { theme, leaving: theme !== null && theme !== due }
 }
 
+/** One step less of what falls, for a page that has a picture of its own. */
+const LIGHTER: Record<HolidayAmount, HolidayAmount> = {
+  few: 'few',
+  normal: 'few',
+  many: 'normal',
+}
+
 /** Gives a page the holiday theme of its area, if one is due there. */
 export function HolidayProvider(props: {
   area: HolidayArea
+  /** For a page whose own picture should stay the main thing on it. */
+  lighter?: boolean
   children: ReactNode
 }) {
   const { status } = useStatus()
   const hidden = useHolidayStore((state) => state.hidden)
+  // Without effects the theme keeps its greeting and the colours on the bear.
+  const still = useEffectsStore((state) => state.still)
   const [targets] = useState(() => new HolidayTargets())
   const holiday = useMemo(
     () => readHolidayStatus(status?.holiday),
@@ -71,16 +88,18 @@ export function HolidayProvider(props: {
   const shown = !hidden && holiday?.areas.includes(props.area) ? due : null
   const { theme, leaving } = useFadingTheme(shown)
 
+  const amount = holiday?.amount ?? 'normal'
   const scene = useMemo(
     () => ({
       theme,
       leaving,
-      amount: holiday?.amount ?? 'normal',
-      parts: holiday?.parts ?? [],
+      amount: props.lighter ? LIGHTER[amount] : amount,
+      parts: still ? [] : (holiday?.parts ?? []),
+      dust: holiday?.parts.includes('pile') ?? false,
       greeting: holiday?.greeting !== false,
       targets,
     }),
-    [theme, leaving, holiday, targets]
+    [theme, leaving, holiday, amount, props.lighter, targets, still]
   )
   return <HolidayContext value={scene}>{props.children}</HolidayContext>
 }

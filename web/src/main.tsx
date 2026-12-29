@@ -25,7 +25,9 @@ import { installBuildMetadata } from '@/lib/build-metadata'
 import { applyFaviconToDom } from '@/lib/dom-utils'
 import '@/lib/dayjs'
 import { initializeFrontendCache } from '@/lib/frontend-cache'
+import { markPageReady } from '@/lib/page-opening'
 import { createAppQueryClient } from '@/lib/query-client'
+import { findPageShell } from '@/lib/site-state'
 import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
 
 import { DirectionProvider } from './context/direction-provider'
@@ -98,6 +100,15 @@ if (!rootElement) {
     /* empty */
   }
 })()
+// The slogan that the page drew itself belongs to the home page alone.
+router.subscribe('onResolved', (event) => {
+  if (event.toLocation.pathname !== '/') findPageShell()?.remove()
+})
+// The cover of the opening goes once the first page is drawn.
+const stopOpening = router.subscribe('onRendered', () => {
+  stopOpening()
+  markPageReady()
+})
 if (!rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement)
   // Texts first: without them the page would show English for a moment.

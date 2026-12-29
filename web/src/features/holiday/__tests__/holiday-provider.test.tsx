@@ -17,9 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { useEffectsStore } from '@/stores/effects-store'
 import { useHolidayStore } from '@/stores/holiday-store'
 
 import { HolidayPile, HolidayProvider, useHolidayScene } from '..'
@@ -29,10 +30,15 @@ const NOW = new Date('2026-12-26T20:00:00Z')
 const HOUR = 3600
 
 function Theme() {
-  return <output>{useHolidayScene().theme ?? 'standard'}</output>
+  const scene = useHolidayScene()
+  return (
+    <output data-dust={scene.dust} data-amount={scene.amount}>
+      {scene.theme ?? 'standard'}
+    </output>
+  )
 }
 
-function renderPage(area: HolidayArea) {
+function renderPage(area: HolidayArea, lighter = false) {
   const at = NOW.getTime() / 1000
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity } },
@@ -50,7 +56,7 @@ function renderPage(area: HolidayArea) {
   })
   const { container } = render(
     <QueryClientProvider client={client}>
-      <HolidayProvider area={area}>
+      <HolidayProvider area={area} lighter={lighter}>
         <Theme />
         <h1>
           <HolidayPile kind='text' />
@@ -61,6 +67,8 @@ function renderPage(area: HolidayArea) {
   )
   return {
     getTheme: () => container.querySelector('output')?.textContent,
+    getDust: () => container.querySelector('output')?.dataset.dust,
+    getAmount: () => container.querySelector('output')?.dataset.amount,
     getCanvas: () => container.querySelector('canvas'),
   }
 }
@@ -72,6 +80,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   useHolidayStore.setState({ hidden: false })
+  useEffectsStore.setState({ still: false })
 })
 
 test('a page of a chosen area shows the theme that is due', () => {
@@ -79,6 +88,24 @@ test('a page of a chosen area shows the theme that is due', () => {
 
   expect(page.getTheme()).toBe('christmas')
   expect(page.getCanvas()).toHaveAttribute('aria-hidden', 'true')
+})
+
+test('without effects a page keeps the theme and its colours on the bear, and nothing gathers on it', () => {
+  const page = renderPage('public')
+  expect(page.getCanvas()).not.toBeNull()
+
+  act(() => useEffectsStore.getState().setStill(true))
+
+  expect(page.getTheme()).toBe('christmas')
+  expect(page.getDust()).toBe('true')
+  expect(page.getCanvas()).toBeNull()
+})
+
+test('a page with a picture of its own gets one step less of what falls', () => {
+  expect(renderPage('public').getAmount()).toBe('normal')
+  cleanup()
+
+  expect(renderPage('public', true).getAmount()).toBe('few')
 })
 
 test('other areas keep the standard style', () => {

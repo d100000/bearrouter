@@ -17,33 +17,54 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { Check, Sparkle } from 'lucide-react'
-import type { RefObject } from 'react'
+import { Sparkle } from 'lucide-react'
+import {
+  useLayoutEffect,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BearOrbit } from '@/components/bear-orbit'
 import { Button } from '@/components/ui/button'
-import { HolidayPile } from '@/features/holiday'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { findPageShell } from '@/lib/site-state'
 import { cn } from '@/lib/utils'
 
-import type { Vendor } from '../lib/popular-models'
 import { StartButton } from './start-button'
-import { VendorStrip } from './vendor-strip'
 
+/**
+ * The first screen says one thing: a label, the slogan, one sentence and the
+ * way in. It opens in order: the slogan rises line by line while the blocks
+ * gather to the bear, then the sentence and the buttons. Nothing of a holiday
+ * lies on the slogan or on the way in.
+ *
+ * Where the page has already drawn the slogan before the scripts arrived, the
+ * screen takes its place and goes on from the moment it has reached.
+ */
 export function Hero(props: {
-  vendors: Vendor[]
   bearRef: RefObject<HTMLDivElement | null>
   bearPicture: boolean
 }) {
   const { t } = useTranslation()
   const { systemName } = useSystemConfig()
+  const [begun] = useState(() => {
+    const shownAt = findPageShell()?.dataset.shownAt
+    return shownAt ? (performance.now() - Number(shownAt)) / 1000 : 0
+  })
+  useLayoutEffect(() => {
+    findPageShell()?.remove()
+  }, [])
 
   return (
     <section className='flex min-h-svh flex-col overflow-x-clip pt-(--public-header-height)'>
       <div className='relative mx-auto flex w-full max-w-(--public-width) flex-1 flex-col px-4 md:px-9 lg:flex-row lg:items-center'>
-        <div className='@container relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:py-15'>
-          <p className='type-eyebrow text-primary flex items-center gap-2'>
+        <div
+          className='@container relative z-10 flex flex-col items-start pt-12 lg:w-1/2 lg:py-15'
+          style={{ '--rise-begun': `${begun}s` } as CSSProperties}
+        >
+          <p className='type-eyebrow text-primary rise-in flex items-center gap-2'>
             <Sparkle aria-hidden='true' className='size-4 fill-current' />
             <span>
               {/* A name keeps its own capitals. */}
@@ -57,41 +78,33 @@ export function Hero(props: {
               lines are longer, so smaller. */}
           <h1
             className={cn(
-              'type-display relative mt-6 [--type-display-max:calc(var(--public-width)*0.075)] [--type-display-min:2rem]',
+              'type-display hero-title mt-6 [--type-display-max:calc(var(--public-width)*0.0875)] [--type-display-min:2rem]',
               '[--type-display-fluid:12.5cqi] [:lang(fr)_&]:[--type-display-fluid:9.2cqi] [:lang(ja)_&]:[--type-display-fluid:13cqi] [:lang(ru)_&]:[--type-display-fluid:11.8cqi] [:lang(vi)_&]:[--type-display-fluid:11.3cqi] [:lang(zh)_&]:[--type-display-fluid:18cqi]'
             )}
           >
-            <HolidayPile kind='text' />
-            <span className='block'>{t('Stronger models.')}</span>{' '}
-            <span className='slogan-accent block w-fit'>
-              {t('Smaller bills.')}
+            <span className='rise-line'>
+              <span>{t('Stronger models.')}</span>
+            </span>{' '}
+            <span className='rise-line [--rise-delay:0.09s]'>
+              <span>{t('Smaller bills.')}</span>
             </span>
           </h1>
-          <p className='type-body mt-6 max-w-120'>
+          <p className='hero-lead rise-in mt-7 max-w-120 [--rise-delay:0.5s]'>
             {t(
               'One key and one address for every model on this site, at a fixed price. When your quota runs out, you can keep going on your balance.'
             )}
           </p>
-          <div className='mt-9 flex flex-wrap items-center gap-3'>
+          <div className='rise-in mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 [--rise-delay:0.6s]'>
             <StartButton />
-            <Button size='lg' variant='outline' render={<Link to='/plans' />}>
+            <Button
+              size='lg'
+              variant='link'
+              className='text-foreground'
+              render={<Link to='/plans' />}
+            >
               {t('See plans')}
             </Button>
           </div>
-          <ul className='mt-9 flex flex-col gap-2.5 text-sm'>
-            {[
-              t('Low price and stable, 99.99% average SLA'),
-              t('100% official sources, never faked, checked 24 hours a day'),
-            ].map((promise) => (
-              <li key={promise} className='flex items-start gap-2.5'>
-                <Check
-                  aria-hidden='true'
-                  className='text-primary mt-0.5 size-4 shrink-0'
-                />
-                <span className='min-w-0'>{promise}</span>
-              </li>
-            ))}
-          </ul>
         </div>
         <BearOrbit
           stageRef={props.bearRef}
@@ -99,7 +112,6 @@ export function Hero(props: {
           className='-mx-4 h-96 md:-mx-9 md:h-120 lg:absolute lg:inset-y-0 lg:left-[40%] lg:mx-0 lg:my-auto lg:h-full lg:max-h-[calc(var(--public-width)*0.53)] lg:w-[74%]'
         />
       </div>
-      <VendorStrip vendors={props.vendors} />
     </section>
   )
 }

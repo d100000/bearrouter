@@ -21,6 +21,7 @@ import { useEffect, useState } from 'react'
 
 import { isHttpUrl } from '@/lib/content-format'
 import { handleServerError } from '@/lib/handle-server-error'
+import { readSiteState } from '@/lib/site-state'
 
 import { getHomePageContent } from '../api'
 import type { HomePageContentResult } from '../types'
@@ -30,12 +31,20 @@ const STORAGE_KEY = 'home_page_content'
 /**
  * Hook to load and manage custom home page content
  * Supports both Markdown/HTML content and iframe URLs
+ *
+ * A page that says its site has the standard home page is ready at once,
+ * without a request.
  */
 export function useHomePageContent(): HomePageContentResult {
+  const [standard] = useState(() => readSiteState('home') === 'standard')
   const [content, setContent] = useState<string>('')
-  const [isLoaded, setIsLoaded] = useState(false)
+  const [isLoaded, setIsLoaded] = useState(standard)
 
   useEffect(() => {
+    if (standard) {
+      localStorage.removeItem(STORAGE_KEY)
+      return
+    }
     let mounted = true
 
     const loadContent = async () => {
@@ -74,7 +83,7 @@ export function useHomePageContent(): HomePageContentResult {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [standard])
 
   const isUrl = isHttpUrl(content)
 

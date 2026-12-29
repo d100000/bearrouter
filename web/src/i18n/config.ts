@@ -39,16 +39,74 @@ const LANGUAGE_FILES = {
   zhTW: () => import('./locales/zh-TW.json'),
 }
 
+/**
+ * The same files with the texts of the home page alone, a few kB each. The
+ * build cuts them out (scripts/home-texts-loader.mjs).
+ */
+const HOME_LANGUAGE_FILES = {
+  en: () => import('./locales/en.json?home'),
+  zhCN: () => import('./locales/zh.json?home'),
+  fr: () => import('./locales/fr.json?home'),
+  ru: () => import('./locales/ru.json?home'),
+  ja: () => import('./locales/ja.json?home'),
+  vi: () => import('./locales/vi.json?home'),
+  zhTW: () => import('./locales/zh-TW.json?home'),
+}
+
+/** The whole file follows this long after the texts of the home page. */
+const WHOLE_FILE_DELAY_MS = 3000
+
+// A visit that starts on the home page shows it with its own texts first: the
+// first screen does not wait for those of the console.
+let homeFirst = window.location.pathname === '/'
+/** Loads the texts that are still missing; null when there are none. */
+let loadRest: (() => Promise<void>) | null = null
+
+/**
+ * Settles once every text of the language on screen is there. Pages other
+ * than the home page wait for it.
+ */
+export function textsComplete(): Promise<void> {
+  return loadRest?.() ?? Promise.resolve()
+}
+
 export const languageFiles: BackendModule = {
   type: 'backend',
   init: () => undefined,
   read: async (language, _namespace, done) => {
+    const name = language as keyof typeof LANGUAGE_FILES
+    const loadWhole = async () => (await LANGUAGE_FILES[name]()).default
     try {
-      const load = LANGUAGE_FILES[language as keyof typeof LANGUAGE_FILES]
-      done(null, (await load()).default.translation)
+      if (!homeFirst) {
+        done(null, (await loadWhole()).translation)
+        return
+      }
+      homeFirst = false
+      done(null, (await HOME_LANGUAGE_FILES[name]()).default.translation)
     } catch (error) {
       done(error as Error, null)
+      return
     }
+    let rest: Promise<void> | null = null
+    loadRest = () => {
+      rest ??= loadWhole()
+        .then((file) => {
+          i18n.addResourceBundle(
+            language,
+            'translation',
+            file.translation,
+            true,
+            true
+          )
+          loadRest = null
+        })
+        // A text that is missing shows in English; the next page asks again.
+        .catch(() => {
+          rest = null
+        })
+      return rest
+    }
+    window.setTimeout(() => void loadRest?.(), WHOLE_FILE_DELAY_MS)
   },
 }
 
@@ -105,7 +163,8 @@ export const languageReady = i18n
     load: 'currentOnly',
     nsSeparator: false, // Allow literal colons in keys (e.g., URLs, labels)
     debug: import.meta.env.DEV,
-    react: { useSuspense: false },
+    // Texts that arrive after the first screen show at once.
+    react: { useSuspense: false, bindI18nStore: 'added' },
     interpolation: {
       escapeValue: false, // not needed for react as it escapes by default
     },

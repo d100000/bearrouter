@@ -36,6 +36,7 @@ import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 import { getSetupStatus } from '@/features/setup/api'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { textsComplete } from '@/i18n/config'
 import {
   bootstrapAuthentication,
   clearAuthenticatedClientState,
@@ -43,6 +44,7 @@ import {
 } from '@/lib/auth-session'
 import { subscribeAuthSessionEvents } from '@/lib/auth-session-sync'
 import { resolveLegacyRoute } from '@/lib/legacy-route'
+import { readSiteState } from '@/lib/site-state'
 import { useAuthStore } from '@/stores/auth-store'
 
 function RootComponent() {
@@ -120,7 +122,8 @@ function RootComponent() {
 }
 
 // 同一页面会话内避免重复检查；刷新后重新校验当前服务实例。
-let setupStatusChecked = false
+// A page that already says the site is set up needs no request for it.
+let setupStatusChecked = readSiteState('setup') === 'done'
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -133,6 +136,8 @@ export const Route = createRootRouteWithContext<{
     }
 
     const pathname = location?.pathname || ''
+    // The home page starts with its own texts; every other page needs all.
+    if (pathname !== '/') await textsComplete()
     const needsSetupCheck =
       !setupStatusChecked && !pathname.startsWith('/setup')
     const authBootstrap = bootstrapAuthentication()
