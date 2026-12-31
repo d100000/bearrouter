@@ -33,6 +33,8 @@ export type HolidayScene = {
   dust: boolean
   /** The wish of the holiday is written below the site name. */
   greeting: boolean
+  /** When the holiday is over, in milliseconds; null when that is not known. */
+  endsAt: number | null
   targets: HolidayTargets
 }
 
@@ -43,6 +45,7 @@ export const HolidayContext = createContext<HolidayScene>({
   parts: [],
   dust: false,
   greeting: false,
+  endsAt: null,
   targets: new HolidayTargets(),
 })
 

@@ -31,42 +31,61 @@ import {
 } from '../lib/estimates'
 import type { PublicPlan } from '../types'
 
+/** So many popular models stand for the rest where there is little room. */
+export const SAMPLE_MODELS = 3
+
 export type PlanModelRow = {
   name: string
+  /** Who makes the model; null when the site does not say. */
+  vendor: string | null
   icon: ReactNode
   /** How often the monthly quota covers the task; null when unknown. */
   questions: number | null
   codingTasks: number | null
 }
 
-/** The models of a plan in the site's order, with what a month is good for. */
-export function usePlanEstimates(item: PublicPlan): PlanModelRow[] {
+type PlanModels = Pick<PublicPlan, 'plan' | 'models'>
+
+/**
+ * The models of a plan with what a month is good for: in the order the site
+ * recommends, or else the most requested first.
+ */
+export function usePlanEstimates(item: PlanModels): PlanModelRow[] {
+  return usePlanEstimator()(item)
+}
+
+/** The same for several plans at once. */
+export function usePlanEstimator(): (item: PlanModels) => PlanModelRow[] {
   const { models, modelOrder } = usePricingData()
   const pricing = new Map(models.map((model) => [model.model_name, model]))
-  const order = new Map(
-    (modelOrder?.recommended ?? []).map((name, index) => [name, index])
-  )
-  const budget =
-    item.plan.window_month_quota / getCurrencyDisplay().config.quotaPerUnit
+  const recommended = modelOrder?.recommended ?? []
+  const ranked =
+    recommended.length > 0 ? recommended : (modelOrder?.requests ?? [])
+  const order = new Map(ranked.map((name, index) => [name, index]))
 
-  return [...item.models]
-    .sort(
-      (a, b) =>
-        (order.get(a) ?? order.size) - (order.get(b) ?? order.size) ||
-        a.localeCompare(b)
-    )
-    .map((name) => {
-      const model = pricing.get(name)
-      const icon = model?.icon || model?.vendor_icon
-      const count = (task: TaskSize) => {
-        const cost = model && getTaskCost(model, task)
-        return cost && budget > 0 ? countTasks(budget, cost) : null
-      }
-      return {
-        name,
-        icon: icon ? getLobeIcon(icon, 18) : null,
-        questions: count(QUESTION),
-        codingTasks: count(CODING_TASK),
-      }
-    })
+  return (item) => {
+    const budget =
+      item.plan.window_month_quota / getCurrencyDisplay().config.quotaPerUnit
+    return [...item.models]
+      .sort(
+        (a, b) =>
+          (order.get(a) ?? order.size) - (order.get(b) ?? order.size) ||
+          a.localeCompare(b)
+      )
+      .map((name) => {
+        const model = pricing.get(name)
+        const icon = model?.icon || model?.vendor_icon
+        const count = (task: TaskSize) => {
+          const cost = model && getTaskCost(model, task)
+          return cost && budget > 0 ? countTasks(budget, cost) : null
+        }
+        return {
+          name,
+          vendor: model?.vendor_name || null,
+          icon: icon ? getLobeIcon(icon, 18) : null,
+          questions: count(QUESTION),
+          codingTasks: count(CODING_TASK),
+        }
+      })
+  }
 }

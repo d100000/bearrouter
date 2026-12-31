@@ -44,6 +44,7 @@ export function HolidayPreview(props: {
       parts,
       dust: parts.includes('pile'),
       greeting,
+      endsAt: null,
       targets: new HolidayTargets(),
     }),
     [theme, amount, parts, greeting]

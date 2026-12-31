@@ -17,6 +17,8 @@ type SubscriptionPlanDTO struct {
 	// Models are the models the plan covers today.
 	Models     []string `json:"models"`
 	ModelCount int      `json:"model_count"`
+	// PaymentMethods are the ways to pay that are open now, for visitors.
+	PaymentMethods []paymentMethodOption `json:"payment_methods,omitempty"`
 	// ActiveCount is the number of subscriptions in force, for administrators.
 	ActiveCount *int64 `json:"active_count,omitempty"`
 }
@@ -42,11 +44,26 @@ func GetSubscriptionPlans(c *gin.Context) {
 	result := make([]SubscriptionPlanDTO, 0, len(plans))
 	for _, plan := range plans {
 		models := plan.ResolvedModels(eligible)
+		// Creem sells the shortest period only, so the longest period on sale
+		// lists the methods that take every period.
+		period := ""
+		for _, candidate := range model.BillingPeriods {
+			if plan.PeriodPrices[candidate].Enabled {
+				period = candidate
+			}
+		}
+		methods := subscriptionPaymentMethods(&model.SubscriptionQuote{
+			Action: model.OrderTypeNew, Period: period, Amount: plan.PeriodPrices[period].Price, Plan: &plan,
+		})
+		for i := range methods {
+			// What the gateway collects belongs to a quote.
+			methods[i].Charge, methods[i].Currency = 0, ""
+		}
 		// Payment product IDs and groups are no business of a visitor. The
 		// commission stays: the referral page tells every user what they earn.
 		plan.StripePriceId, plan.CreemProductId, plan.WaffoPancakeProductId = "", "", ""
 		plan.UpgradeGroup, plan.DowngradeGroup = "", ""
-		result = append(result, SubscriptionPlanDTO{Plan: plan, Models: models, ModelCount: len(models)})
+		result = append(result, SubscriptionPlanDTO{Plan: plan, Models: models, ModelCount: len(models), PaymentMethods: methods})
 	}
 	common.ApiSuccess(c, result)
 }

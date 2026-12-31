@@ -37,21 +37,34 @@ export function PlansView(props: {
   variant?: PlansVariant
 }) {
   const isPhone = useMediaQuery('(max-width: 767px)')
+  const { plans, currentPlanId, currentRank } = props
   const choice = getPlanChoice({
-    plans: props.plans,
+    plans,
     planId: props.value.plan,
     period: props.value.period,
-    currentPlanId: props.currentPlanId,
-    currentRank: props.currentRank,
+    currentPlanId,
+    currentRank,
   })
   if (!choice) return null
+  // Every plan can be bought where it stands, for the period that is shown.
+  const choices = plans.flatMap(
+    (item) =>
+      getPlanChoice({
+        plans,
+        planId: item.plan.id,
+        period: choice.period,
+        currentPlanId,
+        currentRank,
+      }) ?? []
+  )
   const View = isPhone ? PlansPhone : PlansDesktop
 
   return (
     <View
-      plans={props.plans}
+      plans={plans}
       choice={choice}
-      currentPlanId={props.currentPlanId}
+      choices={choices}
+      currentPlanId={currentPlanId}
       onPlanChange={(plan) => props.onChange({ plan, period: choice.period })}
       onPeriodChange={(period) =>
         props.onChange({ plan: choice.item.plan.id, period })

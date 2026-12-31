@@ -27,6 +27,7 @@ import { localizedField, pickLocalized } from '../lib/localized'
 import {
   getBestQuotaSaving,
   getPeriodSavingPercent,
+  getQuotaMultiple,
   getQuotaSaving,
 } from '../lib/pricing'
 import { resolvePlanSelection } from '../lib/selection'
@@ -131,6 +132,43 @@ describe('getQuotaSaving', () => {
     expect(
       getQuotaSaving(plan({ window_month_quota: 500000 * 9 }), 'month')
     ).toBeNull()
+  })
+})
+
+describe('getQuotaMultiple', () => {
+  const withWindows = (rank: number, windows: [number, number, number]) =>
+    plan({
+      level_rank: rank,
+      window_5h_quota: windows[0],
+      window_week_quota: windows[1],
+      window_month_quota: windows[2],
+    })
+  const low = withWindows(1, [50, 199, 500])
+
+  it('takes the window that grows least, rounded down', () => {
+    const high = withWindows(2, [200, 1000, 2000])
+    expect(getQuotaMultiple(high, [high, low])).toEqual({ base: low, times: 4 })
+    const uneven = withWindows(2, [200, 1000, 1890])
+    expect(getQuotaMultiple(uneven, [low, uneven])?.times).toBe(3.7)
+  })
+
+  it('leaves out the windows of the higher plan that have no limit', () => {
+    const high = withWindows(2, [0, 0, 2000])
+    expect(getQuotaMultiple(high, [low, high])?.times).toBe(4)
+  })
+
+  it('says nothing for the lowest plan, a quota no larger, or no limit to measure', () => {
+    const same = withWindows(2, [50, 1000, 2000])
+    const unlimited = withWindows(3, [0, 0, 0])
+    const plans = [low, same, unlimited]
+    expect(plans.map((item) => getQuotaMultiple(item, plans))).toEqual([
+      null,
+      null,
+      null,
+    ])
+    expect(
+      getQuotaMultiple(same, [unlimited, { ...same, level_rank: 4 }])
+    ).toBe(null)
   })
 })
 

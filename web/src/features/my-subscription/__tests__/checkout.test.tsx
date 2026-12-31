@@ -308,16 +308,17 @@ it('offers the plan cards to someone without a subscription', async () => {
     answers: { '/api/subscription/overview': makeOverview() },
   })
 
-  await userEvent.click(await screen.findByRole('tab', { name: 'Max' }))
-  const chosen = screen.getByRole('region', { name: 'Max' })
-  expect(chosen).toHaveTextContent('$200')
-  expect(
-    within(chosen).getByRole('tab', { name: 'Pay monthly' })
-  ).toHaveAttribute('aria-selected', 'true')
-  await userEvent.click(within(chosen).getByRole('tab', { name: /yearly/ }))
+  const max = await screen.findByRole('region', { name: 'Max' })
+  expect(max).toHaveTextContent('$200')
+  expect(screen.getByRole('tab', { name: 'Pay monthly' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await userEvent.click(screen.getByRole('tab', { name: /yearly/ }))
 
-  expect(chosen).toHaveTextContent('$2,000')
-  expect(within(chosen).getByRole('button', { name: 'Get Max' })).toBeVisible()
+  expect(
+    within(max).getByRole('button', { name: 'Get Max · $2,000' })
+  ).toBeVisible()
 })
 
 it('shows the held plan as a card with the terms that were bought', async () => {

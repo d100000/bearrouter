@@ -23,9 +23,12 @@ import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { localizedField } from '../lib/localized'
 import {
   formatQuotaAsMoney,
+  getListPrice,
   getPlanPrice,
+  getQuotaMultiple,
   getQuotaSaving,
   PLAN_PERIOD_MONTHS,
 } from '../lib/pricing'
@@ -37,8 +40,36 @@ type PlanQuotaDealProps = {
   className?: string
 }
 
+/** What the same quota costs as you go, struck through beside the price. */
+export function PlanListPrice(
+  props: PlanQuotaDealProps & {
+    /** Only the amount, where there is no room to name it. */
+    bare?: boolean
+  }
+) {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const listPrice = getListPrice(props.plan, props.period)
+  if (listPrice === null) return null
+  return (
+    <span className={cn('whitespace-nowrap tabular-nums', props.className)}>
+      <span className={props.bare ? 'sr-only' : undefined}>
+        {t('Pay as you go')}{' '}
+      </span>
+      <s className={props.bare ? undefined : 'ms-1 text-xl font-semibold'}>
+        {formatBillingCurrencyFromUSD(listPrice, { locale })}
+      </s>
+    </span>
+  )
+}
+
 /** The discount alone, for example 2.8折 or -72%. */
-export function PlanQuotaDiscount(props: PlanQuotaDealProps) {
+export function PlanQuotaDiscount(
+  props: PlanQuotaDealProps & {
+    /** Filled, where it stands beside a large price. */
+    strong?: boolean
+  }
+) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const saving = getQuotaSaving(props.plan, props.period)
@@ -46,7 +77,10 @@ export function PlanQuotaDiscount(props: PlanQuotaDealProps) {
   return (
     <span
       className={cn(
-        'inline-block shrink-0 rounded-full border border-current px-2.5 text-xs leading-relaxed font-semibold whitespace-nowrap tabular-nums',
+        'inline-block shrink-0 rounded-full border font-semibold whitespace-nowrap tabular-nums',
+        props.strong
+          ? 'bg-warning text-warning-foreground border-transparent px-3.5 py-0.5 text-xl leading-snug'
+          : 'border-current px-2.5 text-xs leading-relaxed',
         props.className
       )}
     >
@@ -55,6 +89,29 @@ export function PlanQuotaDiscount(props: PlanQuotaDealProps) {
         tenths: formatNumber(saving.tenths, locale, {
           maximumFractionDigits: 1,
         }),
+      })}
+    </span>
+  )
+}
+
+/** What a higher plan holds more, for example 4× the quota of Plus. */
+export function PlanQuotaMultiple(props: {
+  plan: Plan
+  /** All the plans on offer; the lowest of them is the measure. */
+  plans: readonly Plan[]
+  className?: string
+}) {
+  const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage || i18n.language
+  const multiple = getQuotaMultiple(props.plan, props.plans)
+  if (!multiple) return null
+  return (
+    <span className={props.className}>
+      {t('{{times}}× the quota of {{plan}}', {
+        times: formatNumber(multiple.times, toIntlLocale(language), {
+          maximumFractionDigits: 1,
+        }),
+        plan: localizedField(multiple.base, 'title', language),
       })}
     </span>
   )
@@ -84,5 +141,43 @@ export function PlanQuotaDeal(props: PlanQuotaDealProps) {
       </span>
       <PlanQuotaDiscount plan={props.plan} period={props.period} />
     </p>
+  )
+}
+
+/** The quota of a month and its discount, where the price stands beside it. */
+export function PlanMonthQuota(
+  props: PlanQuotaDealProps & {
+    /** Says what is saved in money: the discount stands somewhere else. */
+    amount?: boolean
+  }
+) {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const quota = props.plan.window_month_quota
+  const price = getPlanPrice(props.plan, props.period)
+  const listPrice = getListPrice(props.plan, props.period)
+  return (
+    <span
+      className={cn(
+        'text-warning flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold tabular-nums',
+        props.className
+      )}
+    >
+      {quota > 0
+        ? t('{{amount}} of quota a month', {
+            amount: formatQuotaAsMoney(quota, { locale }),
+          })
+        : t('Unlimited')}
+      {!props.amount && (
+        <PlanQuotaDiscount plan={props.plan} period={props.period} />
+      )}
+      {props.amount && price !== null && listPrice !== null && (
+        <span>
+          {t('Save {{amount}}', {
+            amount: formatBillingCurrencyFromUSD(listPrice - price, { locale }),
+          })}
+        </span>
+      )}
+    </span>
   )
 }

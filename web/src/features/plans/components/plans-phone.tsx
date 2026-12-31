@@ -18,21 +18,26 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
-import { HolidayPile } from '@/features/holiday'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { cn } from '@/lib/utils'
 
 import { localizedField } from '../lib/localized'
 import { PLAN_PERIOD_LABEL_KEYS } from '../lib/pricing'
-import { PlanModels, PlanPerks, PlanWindows } from './plan-details'
+import { PlanPerks } from './plan-details'
 import { PlanFaq } from './plan-faq'
+import { PlanHoliday } from './plan-holiday'
+import { PlanModels } from './plan-models'
+import { PlanOptions } from './plan-options'
 import { PlanOrderButton } from './plan-order'
 import { PlanPeriodSwitch } from './plan-period-switch'
-import { PlanSwipe } from './plan-swipe'
+import { PlanListPrice } from './plan-quota-deal'
+import { PlanQuotaGuide } from './plan-quota-guide'
+import { PlanTerms } from './plan-terms'
 import type { PlansViewProps } from './plans-desktop'
+import { PlansHero } from './plans-hero'
 
-/** Cards to swipe through, and a bar at the thumb that leads to the payment. */
+/** A line per plan, and a bar at the thumb that leads to the payment. */
 export function PlansPhone(props: PlansViewProps) {
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage || i18n.language
@@ -42,7 +47,6 @@ export function PlansPhone(props: PlansViewProps) {
   const title = localizedField(plan, 'title', language)
   const { variant = 'page' } = props
   const isStep = variant === 'step'
-  const Title = variant === 'section' ? 'h3' : 'h1'
   const Heading = variant === 'section' ? 'h4' : 'h2'
   const format = (amount: number) =>
     formatBillingCurrencyFromUSD(amount, { locale })
@@ -50,39 +54,39 @@ export function PlansPhone(props: PlansViewProps) {
   return (
     <div className={cn('flex flex-col gap-6', variant === 'page' && 'pb-24')}>
       {!isStep && (
-        <Title className='type-heading-xs relative w-fit'>
-          <HolidayPile kind='text' />
-          {t('Choose a plan')}
-        </Title>
+        <PlansHero plans={props.plans} compact={variant === 'section'} />
       )}
-      {choice.periods.length > 1 && (
-        <PlanPeriodSwitch
-          plans={[plan]}
-          periods={choice.periods}
-          value={choice.period}
-          onChange={props.onPeriodChange}
-          className='w-full'
-          pill
-        />
-      )}
-      {/* The cards run to the edges of the screen. */}
-      <div className='-mx-4'>
-        <PlanSwipe
-          plans={props.plans}
-          period={choice.period}
+      <div className='flex flex-col gap-3'>
+        {!isStep && <PlanHoliday plans={props.plans} choice={choice} short />}
+        {choice.periods.length > 1 && (
+          <PlanPeriodSwitch
+            plans={props.plans.map((item) => item.plan)}
+            periods={choice.periods}
+            value={choice.period}
+            onChange={props.onPeriodChange}
+            className='w-full'
+            pill
+          />
+        )}
+        <PlanOptions
+          choices={props.choices}
           value={plan.id}
           currentPlanId={props.currentPlanId}
           onChange={props.onPlanChange}
         />
       </div>
-      <PlanWindows plan={plan} />
+      <PlanTerms item={choice.item} period={choice.period} />
       {!isStep && (
         <>
-          <section className='mt-3 flex flex-col gap-3'>
-            <Heading className='type-heading-2xs'>
-              {t('What a month of {{plan}} is good for', { plan: title })}
-            </Heading>
-            <PlanModels key={plan.id} item={choice.item} />
+          <section className='mt-3'>
+            <PlanModels
+              item={choice.item}
+              heading={
+                <Heading className='type-heading-2xs'>
+                  {t('What a month of {{plan}} is good for', { plan: title })}
+                </Heading>
+              }
+            />
           </section>
           <section className='mt-3 flex flex-col gap-3'>
             <Heading className='type-heading-2xs'>
@@ -90,6 +94,9 @@ export function PlansPhone(props: PlansViewProps) {
             </Heading>
             <PlanPerks plan={plan} />
           </section>
+          <div className='mt-3'>
+            <PlanQuotaGuide plan={plan} heading={Heading} />
+          </div>
           <section className='mt-3 flex flex-col gap-3'>
             <Heading className='type-heading-2xs'>
               {t('Questions before you buy')}
@@ -98,10 +105,6 @@ export function PlansPhone(props: PlansViewProps) {
           </section>
         </>
       )}
-      <p className='text-xs'>
-        {t('Subscriptions cannot be downgraded or refunded.')}
-      </p>
-
       <div
         className={cn(
           'flex items-center justify-between gap-4',
@@ -116,13 +119,22 @@ export function PlansPhone(props: PlansViewProps) {
         <p className='flex min-w-0 flex-col'>
           <span className='text-2xl font-normal tabular-nums'>
             {choice.price === null ? '–' : format(choice.price)}
+            <PlanListPrice
+              plan={plan}
+              period={choice.period}
+              className='ms-2 text-sm'
+              bare
+            />
           </span>
-          <span className='truncate text-xs'>
-            {t(PLAN_PERIOD_LABEL_KEYS[choice.period])}
+          <span className='flex flex-wrap gap-x-2 text-xs'>
+            <span>{t(PLAN_PERIOD_LABEL_KEYS[choice.period])}</span>
             {choice.saving > 0 && (
-              <span className='text-warning ms-2'>
+              <span className='text-warning'>
                 {t('Save {{amount}}', { amount: format(choice.saving) })}
               </span>
+            )}
+            {choice.action !== 'none' && choice.price !== null && (
+              <span>{t('No automatic charge when it ends')}</span>
             )}
           </span>
         </p>

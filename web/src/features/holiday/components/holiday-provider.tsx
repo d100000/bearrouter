@@ -23,7 +23,12 @@ import { useEffectsStore } from '@/stores/effects-store'
 import { useHolidayStore } from '@/stores/holiday-store'
 
 import { HolidayContext } from '../context'
-import { getNextChange, getThemeAt, readHolidayStatus } from '../lib/schedule'
+import {
+  getHolidayEnd,
+  getNextChange,
+  getThemeAt,
+  readHolidayStatus,
+} from '../lib/schedule'
 import { HolidayTargets } from '../lib/targets'
 import type {
   HolidayAmount,
@@ -38,7 +43,7 @@ const FADE_MS = 380
 const MAX_WAIT_MS = 60 * 60 * 1000
 
 /** The theme that is due, also when its time comes while the page is open. */
-function useDueTheme(status: HolidayStatus | null): HolidayThemeId | null {
+function useDueTheme(status: HolidayStatus | null) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const next = status && getNextChange(status, now)
@@ -47,7 +52,10 @@ function useDueTheme(status: HolidayStatus | null): HolidayThemeId | null {
     const timer = window.setTimeout(() => setNow(Date.now()), wait)
     return () => window.clearTimeout(timer)
   }, [status, now])
-  return status && getThemeAt(status, now)
+  return {
+    due: status && getThemeAt(status, now),
+    endsAt: status && getHolidayEnd(status, now),
+  }
 }
 
 /** Holds on to a theme that is no longer due until it has faded out. */
@@ -84,7 +92,7 @@ export function HolidayProvider(props: {
     () => readHolidayStatus(status?.holiday),
     [status?.holiday]
   )
-  const due = useDueTheme(holiday)
+  const { due, endsAt } = useDueTheme(holiday)
   const shown = !hidden && holiday?.areas.includes(props.area) ? due : null
   const { theme, leaving } = useFadingTheme(shown)
 
@@ -97,9 +105,10 @@ export function HolidayProvider(props: {
       parts: still ? [] : (holiday?.parts ?? []),
       dust: holiday?.parts.includes('pile') ?? false,
       greeting: holiday?.greeting !== false,
+      endsAt,
       targets,
     }),
-    [theme, leaving, holiday, amount, props.lighter, targets, still]
+    [theme, leaving, holiday, amount, props.lighter, endsAt, targets, still]
   )
   return <HolidayContext value={scene}>{props.children}</HolidayContext>
 }

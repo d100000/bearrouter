@@ -76,7 +76,10 @@ export function PlansPage(props: {
           />
         )}
       </main>
-      <Footer />
+      {/* The payment bar at the lower edge must not cover the last lines. */}
+      <div className={plans.length > 0 ? 'pb-20' : undefined}>
+        <Footer />
+      </div>
     </PublicLayout>
   )
 }

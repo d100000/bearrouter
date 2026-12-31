@@ -336,6 +336,42 @@ func TestSubscriptionPaymentMethodsStateTheGatewayCharge(t *testing.T) {
 	assert.Contains(t, methods, paymentMethodOption{Type: model.PaymentMethodBalance, Name: "Balance"})
 }
 
+// Visitors see how they can pay before they sign up, but not the amounts, the
+// product IDs or a method that cannot take the period they may choose.
+func TestPublicPlansStateThePaymentMethods(t *testing.T) {
+	setupEpayCallbackTest(t)
+	operation_setting.GetPaymentSetting().EpaySignType = operation_setting.EpaySignTypeMD5
+	operation_setting.EpayKey = "test-key"
+	originalCreemKey, originalCreemSecret := setting.CreemApiKey, setting.CreemWebhookSecret
+	t.Cleanup(func() { setting.CreemApiKey, setting.CreemWebhookSecret = originalCreemKey, originalCreemSecret })
+	setting.CreemApiKey, setting.CreemWebhookSecret = "creem-key", "creem-secret"
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}))
+	month := operation_setting.PeriodPrice{Price: 10, Enabled: true}
+	for rank, prices := range []map[string]operation_setting.PeriodPrice{
+		{"month": month},
+		{"month": month, "year": {Price: 96, Enabled: true}},
+	} {
+		require.NoError(t, db.Create(&model.SubscriptionPlan{
+			Title: "Plan", LevelRank: rank + 1, Enabled: true, PeriodPrices: prices, CreemProductId: "creem-product",
+		}).Error)
+	}
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	GetSubscriptionPlans(c)
+
+	var response struct {
+		Data []SubscriptionPlanDTO `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.Len(t, response.Data, 2)
+	assert.Contains(t, response.Data[0].PaymentMethods, paymentMethodOption{Type: "epay:alipay"})
+	assert.Contains(t, response.Data[0].PaymentMethods, paymentMethodOption{Type: model.PaymentMethodCreem, Name: "Creem"})
+	assert.NotContains(t, response.Data[1].PaymentMethods, paymentMethodOption{Type: model.PaymentMethodCreem, Name: "Creem"})
+	assert.NotContains(t, recorder.Body.String(), "creem-product")
+}
+
 func TestEpayCallbacksVerifyBeforeSettlement(t *testing.T) {
 	setupEpayCallbackTest(t)
 	paymentSetting := operation_setting.GetPaymentSetting()

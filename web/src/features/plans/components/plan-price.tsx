@@ -28,7 +28,7 @@ import {
   PLAN_PERIOD_UNIT_KEYS,
 } from '../lib/pricing'
 import type { Plan, PlanPeriod } from '../types'
-import { PlanQuotaDeal } from './plan-quota-deal'
+import { PlanListPrice, PlanQuotaDeal } from './plan-quota-deal'
 
 /** Price of one plan and period, with what a longer period saves. */
 export function PlanPriceDisplay(props: { plan: Plan; period: PlanPeriod }) {
@@ -55,6 +55,7 @@ export function PlanPriceDisplay(props: { plan: Plan; period: PlanPeriod }) {
         <span className='text-muted-foreground text-sm'>
           {t(PLAN_PERIOD_UNIT_KEYS[props.period])}
         </span>
+        <PlanListPrice plan={props.plan} period={props.period} bare />
       </p>
       {months > 1 && (
         <p className='text-muted-foreground mt-1 text-xs tabular-nums'>

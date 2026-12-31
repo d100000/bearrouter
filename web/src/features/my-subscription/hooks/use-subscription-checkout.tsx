@@ -23,13 +23,13 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { publicPlansQueryOptions, type PlanPeriod } from '@/features/plans'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { useNow } from '@/hooks/use-now'
 
 import { UpgradePanel } from '../components/upgrade-panel'
 import type { CheckoutSearch } from '../lib/checkout-target'
 import { getExhaustedWindow } from '../lib/quota-left'
 import { getUpgradePlans } from '../lib/upgrade-plans'
 import type { CreateOrderResult, SubscriptionOverview } from '../types'
-import { useNow } from './use-now'
 
 export type SubscriptionCheckout = {
   openRenew: () => void

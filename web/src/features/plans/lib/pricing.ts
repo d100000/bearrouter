@@ -135,6 +135,21 @@ export function getQuotaSaving(
   return toQuotaSaving(getQuotaValueRatio(plan, period))
 }
 
+/**
+ * What the quota of the whole period costs as you go, in US dollars: the
+ * models are charged at the same prices then. Null when the plan saves nothing.
+ */
+export function getListPrice(
+  plan: QuotaPriced,
+  period: PlanPeriod
+): number | null {
+  if (!getQuotaSaving(plan, period)) return null
+  const { config } = getCurrencyDisplay()
+  return (
+    (plan.window_month_quota / config.quotaPerUnit) * PLAN_PERIOD_MONTHS[period]
+  )
+}
+
 /** The best case among the plans and the periods on sale. */
 export function getBestQuotaSaving(
   plans: readonly QuotaPriced[]
@@ -147,6 +162,64 @@ export function getBestQuotaSaving(
       )
     )
   )
+}
+
+/**
+ * Whether every plan saves the same in every period on sale, as a reader sees
+ * it: then the best case is simply the discount.
+ */
+export function isSameQuotaSaving(plans: readonly QuotaPriced[]): boolean {
+  const seen = plans.flatMap((plan) =>
+    getAvailablePeriods([plan]).map((period) => {
+      const saving = getQuotaSaving(plan, period)
+      return saving ? `${saving.percent}/${saving.tenths}` : ''
+    })
+  )
+  return new Set(seen).size === 1
+}
+
+/** A plan's quota measured against the lowest plan on offer. */
+export type QuotaMultiple<P> = { base: P; times: number }
+
+/**
+ * How many times the quota of the lowest plan this one holds, by the window
+ * that grows least and rounded down, so that it is true for all three. Null
+ * for the lowest plan itself and where the quota is no larger.
+ */
+export function getQuotaMultiple<
+  P extends Pick<
+    Plan,
+    | 'level_rank'
+    | 'window_5h_quota'
+    | 'window_week_quota'
+    | 'window_month_quota'
+  >,
+>(plan: P, plans: readonly P[]): QuotaMultiple<P> | null {
+  const base = plans.reduce(
+    (lowest, item) => (item.level_rank < lowest.level_rank ? item : lowest),
+    plan
+  )
+  const ratios = (
+    ['window_5h_quota', 'window_week_quota', 'window_month_quota'] as const
+  )
+    // Without a limit of its own a window is larger than any other.
+    .filter((key) => plan[key] > 0)
+    .map((key) => (base[key] > 0 ? plan[key] / base[key] : 0))
+  if (ratios.length === 0) return null
+  // The margin keeps a float a hair below a whole number from being cut.
+  const times = Math.floor(Math.min(...ratios) * 10 + 1e-9) / 10
+  return times > 1 ? { base, times } : null
+}
+
+/** The least a month costs, whatever the period; null with nothing on sale. */
+export function getLowestMonthlyPrice(plans: readonly Priced[]): number | null {
+  const prices = plans.flatMap((plan) =>
+    PLAN_PERIODS.flatMap((period) => {
+      const price = getPlanPrice(plan, period)
+      return price === null ? [] : [price / PLAN_PERIOD_MONTHS[period]]
+    })
+  )
+  return prices.length > 0 ? Math.min(...prices) : null
 }
 
 /** Show an internal quota as money, whatever the site's quota display unit. */

@@ -26,10 +26,10 @@ import {
   localizedField,
   type PublicPlan,
 } from '@/features/plans'
+import { useNow } from '@/hooks/use-now'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 
 import { useDisplayLocale } from '../hooks/use-display-locale'
-import { useNow } from '../hooks/use-now'
 import { useOrder } from '../hooks/use-order'
 import { usePurchase } from '../hooks/use-purchase'
 import { formatDate, formatDuration } from '../lib/format'

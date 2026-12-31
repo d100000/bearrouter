@@ -27,10 +27,10 @@ import {
 } from '@/components/ui/accordion'
 import { PlanQuotaDeal, type PlanPeriod } from '@/features/plans'
 import {
-  PlanModels,
   PlanPerks,
   PlanWindows,
 } from '@/features/plans/components/plan-details'
+import { PlanModels } from '@/features/plans/components/plan-models'
 
 import { vipQueryOptions } from '../api'
 import { useDisplayLocale } from '../hooks/use-display-locale'

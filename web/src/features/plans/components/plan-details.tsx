@@ -17,23 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import {
-  usePlanEstimates,
-  type PlanModelRow,
-} from '../hooks/use-plan-estimates'
 import { localizedField } from '../lib/localized'
 import { formatQuotaAsMoney } from '../lib/pricing'
-import type { Plan, PublicPlan } from '../types'
-
-const COLLAPSED_MODELS = 8
+import type { Plan } from '../types'
 
 /** The three rolling quotas of a plan side by side. */
 export function PlanWindows(props: { plan: Plan; className?: string }) {
@@ -96,107 +88,5 @@ export function PlanPerks(props: { plan: Plan }) {
         </li>
       ))}
     </ul>
-  )
-}
-
-/**
- * The models of a plan, each with what the monthly quota is good for. Without
- * a single number it is a plain list of names.
- */
-export function PlanModels(props: {
-  item: PublicPlan
-  /** Leave the numbers and their explanation out. */
-  namesOnly?: boolean
-}) {
-  const { t, i18n } = useTranslation()
-  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const [showAll, setShowAll] = useState(false)
-  const rows = usePlanEstimates(props.item)
-  const visible = showAll ? rows : rows.slice(0, COLLAPSED_MODELS)
-  const hasEstimates =
-    !props.namesOnly && rows.some((row) => row.codingTasks !== null)
-  const formatCount = (count: number | null) =>
-    count === null ? '–' : formatNumber(count, locale)
-
-  return (
-    <div className='flex flex-col items-start gap-3'>
-      {hasEstimates ? (
-        <>
-          <table className='w-full text-sm tabular-nums'>
-            <caption className='sr-only'>
-              {t('What the monthly quota is good for')}
-            </caption>
-            <thead>
-              <tr className='text-xs'>
-                <th scope='col' className='pb-2 text-start font-normal'>
-                  {t('Model')}
-                </th>
-                <th scope='col' className='ps-4 pb-2 text-end font-normal'>
-                  {t('Questions')}
-                </th>
-                <th scope='col' className='ps-4 pb-2 text-end font-normal'>
-                  {t('Coding tasks')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((row) => (
-                <tr key={row.name}>
-                  <th
-                    scope='row'
-                    className='border-t py-2.5 text-start font-normal'
-                  >
-                    <ModelName row={row} />
-                  </th>
-                  <td className='border-t py-2.5 ps-4 text-end'>
-                    {formatCount(row.questions)}
-                  </td>
-                  <td className='border-t py-2.5 ps-4 text-end'>
-                    {formatCount(row.codingTasks)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className='text-xs text-pretty'>
-            {t(
-              'Rough numbers: a whole month of quota spent on one model alone. A question counts as 1,000 tokens in and 500 out, a coding task as 200,000 in, 80% of them cached, and 8,000 out.'
-            )}
-          </p>
-        </>
-      ) : (
-        <ul className='flex flex-col gap-2.5 text-sm'>
-          {visible.map((row) => (
-            <li key={row.name}>
-              <ModelName row={row} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {rows.length > COLLAPSED_MODELS && (
-        <Button
-          variant='outline'
-          size='sm'
-          onClick={() => setShowAll(!showAll)}
-        >
-          {showAll
-            ? t('Show fewer')
-            : t('Show all {{count}} models', { count: rows.length })}
-        </Button>
-      )}
-    </div>
-  )
-}
-
-function ModelName(props: { row: PlanModelRow }) {
-  return (
-    <span className='flex min-w-0 items-center gap-2.5'>
-      {props.row.icon && (
-        <span aria-hidden='true' className='shrink-0'>
-          {props.row.icon}
-        </span>
-      )}
-      <span className='min-w-0 [overflow-wrap:anywhere]'>{props.row.name}</span>
-    </span>
   )
 }

@@ -32,10 +32,10 @@ import {
   type PublicPlan,
 } from '@/features/plans'
 import {
-  PlanModels,
   PlanPerks,
   PlanWindows,
 } from '@/features/plans/components/plan-details'
+import { PlanModels } from '@/features/plans/components/plan-models'
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+export { HolidayCountdown } from './components/holiday-countdown'
 export { HolidayCorner, HolidayPile } from './components/holiday-edge'
 export { HolidayFall } from './components/holiday-fall'
 export { HolidayGreeting } from './components/holiday-greeting'

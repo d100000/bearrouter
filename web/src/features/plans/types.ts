@@ -65,6 +65,8 @@ export type PublicPlan = {
   /** Models the plan can really use, after the site-wide model switch. */
   models: string[]
   model_count: number
+  /** The ways to pay that are open now; older servers leave them out. */
+  payment_methods?: { type: string; name: string }[] | null
 }
 
 export type SubscriptionWindow = {

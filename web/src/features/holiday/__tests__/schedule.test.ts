@@ -19,7 +19,12 @@ For commercial licensing, please contact support@quantumnous.com
 import { expect, test } from 'vitest'
 
 import { findTextLedges } from '../lib/ledges'
-import { getNextChange, getThemeAt, readHolidayStatus } from '../lib/schedule'
+import {
+  getHolidayEnd,
+  getNextChange,
+  getThemeAt,
+  readHolidayStatus,
+} from '../lib/schedule'
 
 const SCHEDULE = {
   amount: 'normal',
@@ -41,6 +46,25 @@ test('a page follows the timetable while it stays open', () => {
   expect(getThemeAt(status, 2_000_000)).toBe('newyear')
   expect(getThemeAt(status, 9_000_000)).toBeNull()
   expect(getNextChange(status, 9_000_000)).toBeNull()
+})
+
+test('a holiday ends with its last day, not with a shorter one inside it', () => {
+  const status = readHolidayStatus({
+    ...SCHEDULE,
+    themes: [
+      { theme: 'lunar', at: 1_000 },
+      { theme: 'valentine', at: 2_000 },
+      { theme: 'lunar', at: 3_000 },
+      { theme: '', at: 4_000 },
+      { theme: 'lunar', at: 9_000 },
+    ],
+  })
+  if (!status) throw new Error('The status must be readable')
+
+  expect(getHolidayEnd(status, 1_500_000)).toBe(4_000_000)
+  expect(getHolidayEnd(status, 2_500_000)).toBe(3_000_000)
+  expect(getHolidayEnd(status, 5_000_000)).toBeNull()
+  expect(getHolidayEnd(status, 9_500_000)).toBeNull()
 })
 
 test('a visitor whose clock is slow still gets the current theme', () => {

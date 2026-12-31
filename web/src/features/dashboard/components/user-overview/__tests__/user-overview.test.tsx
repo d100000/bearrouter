@@ -103,8 +103,7 @@ it('offers the plan cards in the plan step, without the rest of the plans page',
     await screen.findByRole('button', { name: 'Create API Key' })
   ).toBeVisible()
   await user.click(await screen.findByRole('button', { name: 'Copy key' }))
-  expect(await screen.findByRole('button', { name: 'Get Pro' })).toBeVisible()
-  await user.click(screen.getByRole('tab', { name: 'Starter' }))
+  expect(await screen.findByRole('button', { name: /^Get Pro/ })).toBeVisible()
 
   expect(screen.getByRole('region', { name: 'Starter' })).toHaveTextContent(
     '$10'

@@ -20,9 +20,9 @@ import { useTranslation } from 'react-i18next'
 
 import { Progress } from '@/components/ui/progress'
 import { formatQuotaAsMoney, type SubscriptionWindow } from '@/features/plans'
+import { useNow } from '@/hooks/use-now'
 
 import { useDisplayLocale } from '../hooks/use-display-locale'
-import { useNow } from '../hooks/use-now'
 import { getResetText } from '../lib/format'
 import { WINDOW_LABEL_KEYS } from '../lib/labels'
 

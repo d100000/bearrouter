@@ -22,7 +22,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { useHolidayStore } from '@/stores/holiday-store'
 
-import { HolidayGreeting, HolidayProvider } from '..'
+import { HolidayCountdown, HolidayGreeting, HolidayProvider } from '..'
 import {
   HOLIDAY_THEME_IDS,
   type HolidayArea,
@@ -58,6 +58,10 @@ function renderBar(area: HolidayArea, change: Partial<HolidayStatus> = {}) {
           BearRouter
           <HolidayGreeting />
         </header>
+        <HolidayCountdown
+          headline='Build it'
+          action={<button type='button'>Go</button>}
+        />
       </HolidayProvider>
     </QueryClientProvider>
   )
@@ -133,4 +137,30 @@ test('a person who turned the decoration off gets no greeting either', () => {
   act(() => vi.advanceTimersByTime(1000))
 
   expect(bar).toHaveTextContent(/^BearRouter$/)
+})
+
+test('the countdown runs to the end of the holiday and leaves with it', () => {
+  renderBar('public')
+  const readClock = () =>
+    screen.getByRole('timer', {
+      name: 'Merry Christmas, The holiday ends in',
+    }).textContent
+  expect(readClock()).toContain('00days04hr00min00sec')
+  expect(screen.getByText('Build it')).toBeVisible()
+
+  act(() => vi.advanceTimersByTime(61_000))
+  expect(readClock()).toContain('00days03hr58min59sec')
+
+  passHours(8.1)
+  expect(screen.queryByRole('timer')).toBeNull()
+  // What it says goes with it, not only the clock.
+  expect(screen.queryByText('Build it')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Go' })).toBeNull()
+})
+
+test('without a known end there is no countdown', () => {
+  const at = NOW.getTime() / 1000
+  renderBar('public', { themes: [{ theme: 'newyear', at: at - HOUR }] })
+
+  expect(screen.queryByRole('timer')).toBeNull()
 })

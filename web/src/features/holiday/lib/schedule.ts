@@ -59,3 +59,23 @@ export function getNextChange(
   const next = status.themes.find((entry) => entry.at * 1000 > now)
   return next ? next.at * 1000 : null
 }
+
+/**
+ * When the holiday of a time is over, in milliseconds, or null when that is
+ * not known or no theme is on. A day of another holiday inside a long one does
+ * not end the long one.
+ */
+export function getHolidayEnd(
+  status: HolidayStatus,
+  now: number
+): number | null {
+  const theme = getThemeAt(status, now)
+  if (!theme) return null
+  const past = status.themes.filter((entry) => entry.at * 1000 <= now)
+  const ahead = status.themes.slice(Math.max(1, past.length))
+  const plain = ahead.findIndex((entry) => entry.theme === '')
+  const festive = plain < 0 ? ahead : ahead.slice(0, plain)
+  const last = festive.map((entry) => entry.theme).lastIndexOf(theme)
+  const end = ahead[last + 1]
+  return end ? end.at * 1000 : null
+}
