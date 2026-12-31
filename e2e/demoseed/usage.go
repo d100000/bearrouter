@@ -10,7 +10,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
 
 // hours is how busy each hour of the day is.
@@ -91,14 +90,14 @@ func (s *seeder) randomTime(start int64) int64 {
 func (s *seeder) pick(plan *model.SubscriptionPlan, covered bool) demoModel {
 	for {
 		item := models[s.random.IntN(len(models))]
-		if s.random.IntN(26) >= item.weight {
+		if s.random.IntN(26) >= item.Weight {
 			continue
 		}
 		if plan == nil {
 			return item
 		}
 		terms := model.SubscriptionTerms{AllModels: plan.AllModels, Models: plan.Models}
-		if terms.AllowsModel(item.name, item.name == balanceOnly[0]) == covered {
+		if terms.AllowsModel(item.Name, item.Name == balanceOnly[0]) == covered {
 			return item
 		}
 	}
@@ -120,19 +119,18 @@ func (s *seeder) spend(item *member, start int64, target float64, subscription b
 			continue
 		}
 		used := s.pick(s.planOf(item, at), source == model.UsageBillingSubscription)
-		if source == model.UsageBillingWallet && used.name == balanceOnly[0] && item.sub != nil {
+		if source == model.UsageBillingWallet && used.Name == balanceOnly[0] && item.sub != nil {
 			reason = "balance_only"
 		}
 		prompt := 400 + int(math.Exp(s.random.NormFloat64()*1.1+8.9))
 		completion := 60 + int(math.Exp(s.random.NormFloat64()*0.8+6.7))
 		prompt, completion = min(prompt, 180_000), min(completion, 16_000)
-		ratio, _, _ := ratio_setting.GetModelRatio(used.name)
-		completionRatio := ratio_setting.GetCompletionRatio(used.name)
+		ratio, completionRatio := used.Ratio, used.CompletionRatio
 		base := (float64(prompt) + float64(completion)*completionRatio) * ratio
 		quota := base
 		vip := 1.0
 		if source == model.UsageBillingWallet && item.vipDays > 0 && at > s.ago(float64(30-item.vipDays%30)) {
-			if discount, ok := vipSetting.ModelDiscount(used.name); ok {
+			if discount, ok := vipSetting.ModelDiscount(used.Name); ok {
 				vip = discount
 				quota *= discount
 			}
@@ -143,7 +141,7 @@ func (s *seeder) spend(item *member, start int64, target float64, subscription b
 		}
 		spent += quota
 		s.record(item, request{
-			at: at, model: used, channel: used.channels[s.random.IntN(len(used.channels))], prompt: prompt, completion: completion,
+			at: at, model: used, channel: used.Channels[s.random.IntN(len(used.Channels))], prompt: prompt, completion: completion,
 			quota: int(quota), base: base, ratio: ratio, completionRatio: completionRatio, source: source, reason: reason, vip: vip, plan: s.planOf(item, at),
 		})
 		if err := s.flush(false); err != nil {
@@ -180,14 +178,14 @@ func (s *seeder) record(item *member, r request) {
 	token := item.tokens[s.random.IntN(len(item.tokens))]
 	ip := fmt.Sprintf("203.0.113.%d", 1+(item.user.Id*7+s.random.IntN(max(item.addresses, 1)))%250)
 	r.firstToken = int64(350 + s.random.ExpFloat64()*650)
-	r.latency = r.firstToken + int64(float64(r.completion)/r.model.tps*1000)
+	r.latency = r.firstToken + int64(float64(r.completion)/r.model.Tps*1000)
 	planId := 0
 	if r.plan != nil {
 		planId = r.plan.Id
 	}
 	cost := r.base * *channel.CostRatio
 	model.RecordUsage(model.UsageRecord{
-		At: r.at, UserId: item.user.Id, PlanId: planId, Source: r.source, ModelName: r.model.name, ChannelId: channel.Id,
+		At: r.at, UserId: item.user.Id, PlanId: planId, Source: r.source, ModelName: r.model.Name, ChannelId: channel.Id,
 		Requests: 1, Quota: int64(r.quota), Cost: cost, TokenId: token.Id, ClientIP: ip,
 	})
 	item.used += int64(r.quota)
@@ -219,7 +217,7 @@ func (s *seeder) record(item *member, r request) {
 	}
 
 	hour := r.at - r.at%3600
-	key := model.QuotaData{UserID: item.user.Id, Username: item.user.Username, ModelName: r.model.name, CreatedAt: hour, UseGroup: "default", TokenID: token.Id, ChannelID: channel.Id}
+	key := model.QuotaData{UserID: item.user.Id, Username: item.user.Username, ModelName: r.model.Name, CreatedAt: hour, UseGroup: "default", TokenID: token.Id, ChannelID: channel.Id}
 	row := s.hourly[key]
 	if row == nil {
 		copied := key
@@ -253,7 +251,7 @@ func (s *seeder) addLog(item *member, token model.Token, channel model.Channel, 
 	}
 	entry := model.Log{
 		UserId: item.user.Id, Username: item.user.Username, CreatedAt: r.at, Type: model.LogTypeConsume, TokenName: token.Name, TokenId: token.Id,
-		ModelName: r.model.name, Quota: r.quota, PromptTokens: r.prompt, CompletionTokens: r.completion, UseTime: int(r.latency / 1000), IsStream: true,
+		ModelName: r.model.Name, Quota: r.quota, PromptTokens: r.prompt, CompletionTokens: r.completion, UseTime: int(r.latency / 1000), IsStream: true,
 		ChannelId: channel.Id, Group: "default", Ip: ip, RequestId: common.NewRequestId(),
 	}
 	if failed {
@@ -267,10 +265,10 @@ func (s *seeder) addLog(item *member, token model.Token, channel model.Channel, 
 }
 
 func (s *seeder) addPerformance(r request, hour int64, failed bool) {
-	key := fmt.Sprintf("%s-%d", r.model.name, hour)
+	key := fmt.Sprintf("%s-%d", r.model.Name, hour)
 	metric := s.perf[key]
 	if metric == nil {
-		metric = &model.PerfMetric{ModelName: r.model.name, Group: "default", BucketTs: hour}
+		metric = &model.PerfMetric{ModelName: r.model.Name, Group: "default", BucketTs: hour}
 		s.perf[key] = metric
 	}
 	metric.RequestCount++
@@ -291,7 +289,7 @@ func (s *seeder) addEvent(channel model.Channel, r request, cost float64, userId
 	firstToken := r.firstToken
 	s.events = append(s.events, model.OverviewAttemptEvent{
 		ID: id + "-1", RequestID: id, Day: time.Unix(r.at, 0).UTC().Format(time.DateOnly), StartedAt: r.at, FinishedAt: r.at + r.latency/1000, Status: "ready",
-		ChannelID: channel.Id, ChannelName: channel.Name, GroupName: "default", ModelName: r.model.name, CostSource: "channel", CostRatio: channel.CostRatio,
+		ChannelID: channel.Id, ChannelName: channel.Name, GroupName: "default", ModelName: r.model.Name, CostSource: "channel", CostRatio: channel.CostRatio,
 		BaseQuota: &r.base, QuotaPerUnit: common.QuotaPerUnit, RevenueQuota: int64(r.quota), RawRevenueQuota: int64(r.quota), CostQuota: cost, CostKnown: true,
 		RevenueConfirmed: true, BillingSource: r.source, RequestComplete: true, IsFinal: true, Success: true, LatencyMS: r.latency, FirstTokenMS: &firstToken,
 		IsStream: true, InputTokens: int64(r.prompt), OutputTokens: int64(r.completion), UsageSource: "upstream", UpstreamStatusCode: 200, TagsJSON: "[]",
@@ -475,10 +473,10 @@ func (s *seeder) addCodes() error {
 	if err := add("开业活动 $10", 5, model.Redemption{Quota: int(usd(10))}); err != nil {
 		return err
 	}
-	if err := add("专业版月卡", 4, model.Redemption{PlanId: s.plans[1].Id, Period: "month"}); err != nil {
+	if err := add("Coding Pro 月卡", 4, model.Redemption{PlanId: s.plans[1].Id, Period: "month"}); err != nil {
 		return err
 	}
-	return add("入门版季卡", 3, model.Redemption{PlanId: s.plans[0].Id, Period: "quarter"})
+	return add("Coding Plus 月卡", 3, model.Redemption{PlanId: s.plans[0].Id, Period: "month"})
 }
 
 func (s *seeder) addInspections() error {

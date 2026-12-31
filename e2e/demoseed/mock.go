@@ -26,7 +26,7 @@ func serveMock(address string) error {
 	mux.HandleFunc("GET /v1/models", func(w http.ResponseWriter, _ *http.Request) {
 		data := make([]map[string]any, 0, len(models))
 		for _, model := range models {
-			data = append(data, map[string]any{"id": model.name, "object": "model"})
+			data = append(data, map[string]any{"id": model.Name, "object": "model"})
 		}
 		writeJSON(w, map[string]any{"object": "list", "data": data})
 	})

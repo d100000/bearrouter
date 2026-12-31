@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
@@ -181,16 +182,48 @@ func (s *seeder) addSettings() error {
 			options[name+"."+field] = text
 		}
 	}
+	if err := addPrices(options); err != nil {
+		return err
+	}
 	if err := model.UpdateOptionsBulk(options); err != nil {
 		return err
 	}
 	if err := service.GenerateRankingHeat(true); err != nil {
 		return err
 	}
-	for _, item := range models {
-		if ratio, ok, _ := ratio_setting.GetModelRatio(item.name); !ok || ratio <= 0 {
-			return fmt.Errorf("model %s has no built-in ratio", item.name)
+	return nil
+}
+
+// addPrices puts the prices of the demo models beside the built-in ones.
+func addPrices(options map[string]string) error {
+	ratios := map[string]map[string]float64{"ModelRatio": {}, "CompletionRatio": {}, "CacheRatio": {}}
+	for name, builtin := range map[string]string{
+		"ModelRatio": ratio_setting.ModelRatio2JSONString(), "CompletionRatio": ratio_setting.CompletionRatio2JSONString(), "CacheRatio": ratio_setting.CacheRatio2JSONString(),
+	} {
+		values := ratios[name]
+		if err := common.Unmarshal([]byte(builtin), &values); err != nil {
+			return err
 		}
+	}
+	modes, expressions := map[string]string{}, map[string]string{}
+	for _, item := range models {
+		ratios["ModelRatio"][item.Name] = item.Ratio
+		ratios["CompletionRatio"][item.Name] = item.CompletionRatio
+		ratios["CacheRatio"][item.Name] = item.CacheRatio
+		if item.BillingExpr != "" {
+			modes[item.Name], expressions[item.Name] = billing_setting.BillingModeTieredExpr, item.BillingExpr
+		}
+	}
+	values := map[string]any{"billing_setting.billing_mode": modes, "billing_setting.billing_expr": expressions}
+	for name, ratio := range ratios {
+		values[name] = ratio
+	}
+	for name, value := range values {
+		data, err := common.Marshal(value)
+		if err != nil {
+			return err
+		}
+		options[name] = string(data)
 	}
 	return nil
 }
@@ -198,14 +231,14 @@ func (s *seeder) addSettings() error {
 func (s *seeder) addChannels() error {
 	vendors := map[string]int{}
 	for _, item := range models {
-		if vendors[item.vendor] == 0 {
-			vendor := model.Vendor{Name: item.vendor, Icon: item.icon}
+		if item.Vendor != "" && vendors[item.Vendor] == 0 {
+			vendor := model.Vendor{Name: item.Vendor, Icon: item.Icon}
 			if err := vendor.Insert(); err != nil {
 				return err
 			}
-			vendors[item.vendor] = vendor.Id
+			vendors[item.Vendor] = vendor.Id
 		}
-		meta := model.Model{ModelName: item.name, Description: item.description, Icon: item.icon, Tags: item.tags, VendorID: vendors[item.vendor], Status: 1}
+		meta := model.Model{ModelName: item.Name, Description: item.Description, Icon: item.Icon, VendorID: vendors[item.Vendor], Status: 1}
 		if err := model.DB.Create(&meta).Error; err != nil {
 			return err
 		}
@@ -213,8 +246,8 @@ func (s *seeder) addChannels() error {
 	for index, item := range channels {
 		names := []string{}
 		for _, candidate := range models {
-			if slices.Contains(candidate.channels, index) {
-				names = append(names, candidate.name)
+			if slices.Contains(candidate.Channels, index) {
+				names = append(names, candidate.Name)
 			}
 		}
 		weight, priority, autoBan := uint(10), int64(0), 1

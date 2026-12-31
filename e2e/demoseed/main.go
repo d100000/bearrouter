@@ -29,6 +29,9 @@ import (
 //go:embed accounts.json
 var accountsJSON []byte
 
+//go:embed models.json
+var modelsJSON []byte
+
 func main() {
 	database := flag.String("db", "", "path of the SQLite database to create")
 	upstream := flag.String("upstream", "http://127.0.0.1:3402", "address the demo channels call")
